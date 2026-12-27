@@ -56,6 +56,137 @@ impl Drop for Work {
 }
 
 #[test]
+fn multi_source_file_operations_preserve_the_first_destination() {
+    for command in ["cp", "mv", "ln -f", "cp -b", "mv -b"] {
+        let w = Work::new();
+        w.check(
+            &["-c", &format!(r#"
+mkdir sub out
+printf one > a
+printf two > sub/a
+printf three > b
+printf old > out/a
+{command} a sub/a b out/
+"#)],
+            1,
+            "",
+        );
+        assert_eq!(fs::read(w.0.join("out/a")).unwrap(), b"one", "{command}");
+        assert_eq!(fs::read(w.0.join("sub/a")).unwrap(), b"two", "{command}");
+        assert_eq!(fs::read(w.0.join("out/b")).unwrap(), b"three", "{command}");
+    }
+    for command in ["cp --backup=numbered", "mv --backup=numbered", "cp -n", "mv -n"] {
+        let w = Work::new();
+        w.check(
+            &["-c", &format!("mkdir sub out; printf one > a; printf two > sub/a; {command} a sub/a out/")],
+            0,
+            "",
+        );
+        if command.ends_with("numbered") {
+            assert_eq!(fs::read(w.0.join("out/a")).unwrap(), b"two", "{command}");
+            assert_eq!(fs::read(w.0.join("out/a.~1~")).unwrap(), b"one", "{command}");
+        } else {
+            assert_eq!(fs::read(w.0.join("out/a")).unwrap(), b"one", "{command}");
+            assert_eq!(fs::read(w.0.join("sub/a")).unwrap(), b"two", "{command}");
+        }
+    }
+}
+
+#[test]
+fn sed_quit_ends_all_input_and_preserves_later_files() {
+    let w = Work::new();
+    w.write("g", "x\ny\nz\n");
+    for (args, status, expected) in [
+        (&["-i", "2q"][..], 0, "a\nb\n"),
+        (&["-i", "2Q7"][..], 7, "a\n"),
+        (&["-n", "-i", "1,2p;2q5"][..], 5, "a\nb\n"),
+    ] {
+        w.write("f", "a\nb\nc\n");
+        let script = format!("sed {} f g", args.iter().map(|arg| format!("'{arg}'")).collect::<Vec<_>>().join(" "));
+        w.check(&["-c", &script], status, "");
+        assert_eq!(fs::read(w.0.join("f")).unwrap(), expected.as_bytes());
+        assert_eq!(fs::read(w.0.join("g")).unwrap(), b"x\ny\nz\n");
+    }
+    w.check(&["-c", "sed -s 1q f g"], 0, "a\n");
+    w.check(&["-c", "sed -s 'w collected' f g >/dev/null"], 0, "");
+    assert_eq!(fs::read(w.0.join("collected")).unwrap(), b"a\nb\nx\ny\nz\n");
+}
+
+#[test]
+fn sed_backup_replaces_the_link_instead_of_writing_through_it() {
+    let w = Work::new();
+    w.write("other", "important\n");
+    w.write("f", "old\n");
+    fs::hard_link(w.0.join("other"), w.0.join("f.bak")).unwrap();
+    w.check(&["-c", "sed -i.bak s/old/new/ f"], 0, "");
+    assert_eq!(fs::read(w.0.join("f")).unwrap(), b"new\n");
+    assert_eq!(fs::read(w.0.join("f.bak")).unwrap(), b"old\n");
+    assert_eq!(fs::read(w.0.join("other")).unwrap(), b"important\n");
+
+    w.check(&["-c", "mkdir backups; sed -i'backups/*' s/new/edited/ f"], 0, "");
+    assert_eq!(fs::read(w.0.join("f")).unwrap(), b"edited\n");
+    assert_eq!(fs::read(w.0.join("backups/f")).unwrap(), b"new\n");
+    w.check(&["-c", "sed -i'missing/*' s/edited/lost/ f"], 2, "");
+    assert_eq!(fs::read(w.0.join("f")).unwrap(), b"edited\n");
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_walks_parent_components_before_mutating_files() {
+    let w = Work::new();
+    w.write("keep", "original\n");
+    w.write("source", "new\n");
+    for script in [
+        "echo bad > missing/../keep",
+        "echo bad > source/../keep",
+        "cp source missing/../keep",
+        "mv source missing/../keep",
+        "ln -f source missing/../keep",
+    ] {
+        w.check(&["-c", script], 1, "");
+        assert_eq!(fs::read(w.0.join("keep")).unwrap(), b"original\n");
+        assert_eq!(fs::read(w.0.join("source")).unwrap(), b"new\n");
+    }
+    w.check(&["-c", "sed -i s/original/bad/ missing/../keep"], 2, "");
+    w.check(&["-c", "rm -rf missing/../keep; rm -f *.no-match"], 0, "");
+    assert_eq!(fs::read(w.0.join("keep")).unwrap(), b"original\n");
+
+    fs::create_dir_all(w.0.join("target/sub")).unwrap();
+    w.check(&["-c", "printf valid > target/sub/../written"], 0, "");
+    assert_eq!(fs::read(w.0.join("target/written")).unwrap(), b"valid");
+    if std::os::windows::fs::symlink_dir(w.0.join("target/sub"), w.0.join("alias")).is_ok() {
+        w.check(&["-c", "printf linked > alias/../written"], 0, "");
+        assert!(!w.0.join("written").exists());
+        assert_eq!(fs::read(w.0.join("target/written")).unwrap(), b"linked");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_directory_operands_preserve_trailing_dot_and_space() {
+    let w = Work::new();
+    w.check(
+        &["-ec", r#"
+mkdir copies moves links
+for dir in copies moves links; do printf 'keep\n' > "$dir/a"; done
+printf 'dot\n' > a.
+printf 'space\n' > 'a '
+cp a. 'a ' copies/
+ln -f a. 'a ' links/
+mv a. 'a ' moves/
+for dir in copies moves links; do
+    cat "$dir/a" "$dir/a." "$dir/a "
+    rm "$dir/a." "$dir/a "
+done
+cp /dev/null copies/
+test -f copies/null && test ! -s copies/null
+"#],
+        0,
+        "keep\ndot\nspace\nkeep\ndot\nspace\nkeep\ndot\nspace\n",
+    );
+}
+
+#[test]
 fn noexec_checks_syntax_without_expansion_or_side_effects() {
     let w = Work::new();
     let script = "printf x > marker; echo $(echo bad)";

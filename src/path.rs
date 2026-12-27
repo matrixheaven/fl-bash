@@ -430,6 +430,34 @@ pub fn resolve(cwd: &Path, s: &str) -> PathBuf {
     resolve_native(cwd, &n)
 }
 
+/// Resolve a path for filesystem I/O. Win32 normally collapses `..` before checking whether
+/// the preceding component exists or is a symlink, which can direct writes to a different file.
+pub fn resolve_checked(cwd: &Path, s: &str) -> std::io::Result<PathBuf> {
+    #[cfg(windows)]
+    if s.split(['/', '\\']).any(|part| part == "..") {
+        use std::path::Component;
+
+        let native = posix_to_native_w(&decode_path(s), true, None).replace('/', "\\");
+        let path = Path::new(&native);
+        let has_prefix = matches!(path.components().next(), Some(Component::Prefix(_)));
+        let mut current = if has_prefix { PathBuf::new() } else { cwd.to_path_buf() };
+        for component in path.components() {
+            if component == Component::ParentDir {
+                let exact = win_verbatim_if_trailing(current);
+                if !std::fs::metadata(&exact)?.is_dir() {
+                    return Err(std::io::Error::from(std::io::ErrorKind::NotADirectory));
+                }
+                current = std::fs::canonicalize(exact)?;
+                current.pop();
+            } else {
+                current.push(component.as_os_str());
+            }
+        }
+        return Ok(win_verbatim_if_trailing(current));
+    }
+    Ok(resolve(cwd, s))
+}
+
 fn looks_posix_path(s: &str) -> bool {
     let b = s.as_bytes();
     (b.len() >= 3 && b[0] == b'/' && b[1].is_ascii_alphabetic() && b[2] == b'/')

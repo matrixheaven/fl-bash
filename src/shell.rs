@@ -7622,7 +7622,7 @@ impl Shell {
                     }
                 }
                 RedirOp::In => {
-                    let p = path::resolve(&self.cwd, &target);
+                    let p = path::resolve_checked(&self.cwd, &target).map_err(|e| err_target_io(&target, &e))?;
                     let f = File::open(&p).map_err(|e| err_target_io(&target, &e))?;
                     let f = Arc::new(f);
                     builtins::register_owned(&f);
@@ -7635,7 +7635,7 @@ impl Shell {
                 }
                 RedirOp::InOut => {
                     builtins::note_write_open();
-                    let p = path::resolve(&self.cwd, &target);
+                    let p = path::resolve_checked(&self.cwd, &target).map_err(|e| err_target_io(&target, &e))?;
                     let mut oo = std::fs::OpenOptions::new();
                     oo.read(true).write(true).create(true).truncate(false);
                     let f = crate::umask::open_create(&p, &oo)
@@ -7733,7 +7733,7 @@ impl Shell {
         if let Some(n) = dev_std_fd(target) {
             return cur.get_fd(n).cloned().ok_or_else(|| err_bad_fd(target));
         }
-        let p = path::resolve(&self.cwd, target);
+        let p = path::resolve_checked(&self.cwd, target).map_err(|e| err_target_io(target, &e))?;
         if self.opts.noclobber && !append && !clobber && p.is_file() {
             return Err(format!("{}: cannot overwrite existing file", target));
         }

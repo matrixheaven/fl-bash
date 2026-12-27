@@ -2,13 +2,14 @@
 //! Operates directly on raw byte slices (`Vec<u8>`) via `regex::bytes::Regex` so non-UTF-8
 //! encodings (such as GBK on Windows) pass through untouched without U+FFFD corruption.
 //! Includes a compact zero-dependency backtracking matcher for patterns containing `\1..\9`.
+use crate::applets::fs_ops::{same_dir_entry, StagedBackup};
 use crate::applets::grep::{bre_to_ere, ere_to_rust};
 use crate::path;
 use crate::shell::Io;
 use regex::bytes::{CaptureLocations, Regex as BytesRegex, RegexBuilder};
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, BufWriter, Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 // ===================================================================== regex engine
@@ -3627,6 +3628,21 @@ enum Flow {
     Quit(i32, bool),
 }
 
+enum StreamExit {
+    Complete(i32),
+    Quit(i32),
+}
+
+impl StreamExit {
+    fn code(self) -> i32 {
+        match self {
+            Self::Complete(code) | Self::Quit(code) => code,
+        }
+    }
+}
+
+type WriteFiles = Vec<(String, BufWriter<File>)>;
+
 struct ExecState<'a> {
     pat: Vec<u8>,
     had_sep: bool,
@@ -3641,7 +3657,7 @@ struct ExecState<'a> {
     sep: u8,
     last_re: Option<SedRegex>,
     appends: Vec<PendingAppend>,
-    wfiles: Vec<(String, BufWriter<File>)>,
+    wfiles: &'a mut WriteFiles,
     rfiles: Vec<(String, Option<BufReader<File>>)>,
     out: &'a mut dyn Write,
     src: &'a mut LineSource<'a>,
@@ -3692,7 +3708,8 @@ impl<'a> ExecState<'a> {
         match self.wfiles.iter().position(|(k, _)| k == fname) {
             Some(i) => Ok(i),
             None => {
-                let p = path::resolve(&self.cwd, fname);
+                let p = path::resolve_checked(&self.cwd, fname)
+                    .map_err(|e| format!("couldn't open file {}: {}", fname, crate::shell::io_err_text(&e)))?;
                 let f = crate::umask::open_create(&p, OpenOptions::new().create(true).write(true).truncate(true))
                     .map_err(|e| format!("couldn't open file {}: {}", fname, crate::shell::io_err_text(&e)))?;
                 self.wfiles.push((fname.to_string(), BufWriter::new(f)));
@@ -4139,10 +4156,11 @@ fn run_stream(
     io: &Io,
     abort_on_read_err: bool,
     unterminated_out: &mut bool,
+    wfiles: &mut WriteFiles,
     env_override: Option<&[(String, String)]>,
-) -> Result<i32, String> {
+) -> Result<StreamExit, String> {
     let mut src = LineSource::new(files, sep, stdin, io, abort_on_read_err)?;
-    run_stream_src(cmds, quiet, sep, &mut src, out, cwd, io, unterminated_out, env_override)
+    run_stream_src(cmds, quiet, sep, &mut src, out, cwd, io, unterminated_out, wfiles, env_override)
 }
 
 fn run_stream_src<'a>(
@@ -4154,8 +4172,9 @@ fn run_stream_src<'a>(
     cwd: PathBuf,
     io: &'a Io,
     unterminated_out: &mut bool,
+    wfiles: &'a mut WriteFiles,
     env_override: Option<&'a [(String, String)]>,
-) -> Result<i32, String> {
+) -> Result<StreamExit, String> {
     let mut st = ExecState {
         pat: Vec::new(),
         had_sep: true,
@@ -4170,7 +4189,7 @@ fn run_stream_src<'a>(
         sep,
         last_re: None,
         appends: Vec::new(),
-        wfiles: Vec::new(),
+        wfiles,
         rfiles: Vec::new(),
         out,
         src,
@@ -4200,14 +4219,14 @@ fn run_stream_src<'a>(
                         let hs = st.had_sep;
                         if let Err(e) = st.write_line(&p, hs) {
                             if is_broken_pipe(&e) {
-                                return Ok(141);
+                                return Ok(StreamExit::Complete(141));
                             }
                             return Err(e.to_string());
                         }
                     }
                     if let Err(e) = st.flush_appends() {
                         if is_broken_pipe(&e) {
-                            return Ok(141);
+                            return Ok(StreamExit::Complete(141));
                         }
                         return Err(e.to_string());
                     }
@@ -4243,26 +4262,26 @@ fn run_stream_src<'a>(
                         let _ = st.flush_appends();
                     }
                     *unterminated_out = st.unterminated_out;
-                    for (_, mut wf) in st.wfiles.drain(..) {
+                    for (_, wf) in st.wfiles.iter_mut() {
                         let _ = wf.flush();
                     }
                     let _ = st.out.flush();
-                    return Ok(if code == 0 && st.src.had_read_err { 2 } else { code });
+                    return Ok(StreamExit::Quit(if code == 0 && st.src.had_read_err { 2 } else { code }));
                 }
             }
         }
     }
     *unterminated_out = st.unterminated_out;
-    for (_, mut wf) in st.wfiles.drain(..) {
+    for (_, wf) in st.wfiles.iter_mut() {
         let _ = wf.flush();
     }
     if let Err(e) = st.out.flush() {
         if is_broken_pipe(&e) {
-            return Ok(141);
+            return Ok(StreamExit::Complete(141));
         }
         return Err(e.to_string());
     }
-    Ok(if st.src.had_read_err { 2 } else { 0 })
+    Ok(StreamExit::Complete(if st.src.had_read_err { 2 } else { 0 }))
 }
 
 fn is_broken_pipe(e: &std::io::Error) -> bool {
@@ -9173,10 +9192,10 @@ pub fn run_in_mem(args: &[String], input: &[u8], c_locale: bool, io: &Io, cwd: P
             return None;
         }
     };
-    let res = run_stream_src(&mut cmds, quiet, sep, &mut src, &mut out_buf, cwd, io, &mut unterminated, None);
+    let res = run_stream_src(&mut cmds, quiet, sep, &mut src, &mut out_buf, cwd, io, &mut unterminated, &mut Vec::new(), None);
     return_cached_sed_cmds(full_script, ere, c_locale, cmds);
     match res {
-        Ok(code) => Some((out_buf, code)),
+        Ok(exit) => Some((out_buf, exit.code())),
         Err(e) => {
             io.errf(format_args!("sed: {}\n", e));
             Some((out_buf, sed_err_code(&e)))
@@ -9361,6 +9380,7 @@ pub fn run_with_env(
         }
     };
 
+    let mut wfiles = Vec::new();
     if let Some(ref suf) = in_place {
         if files.is_empty() {
             io.err("sed: -i requires at least one file\n");
@@ -9368,75 +9388,46 @@ pub fn run_with_env(
         }
         let mut exit_code = 0;
         for fname in &files {
-            let p = path::resolve(&cwd, fname);
+            let p = match path::resolve_checked(&cwd, fname) {
+                Ok(p) => p,
+                Err(e) => {
+                    io.errf(format_args!("sed: {}\n", sed_cant_read(Path::new(fname), &e)));
+                    exit_code = 2;
+                    continue;
+                }
+            };
             let orig_perms = std::fs::symlink_metadata(&p).ok().map(|m| m.permissions());
             let mut out_buf: Vec<u8> = Vec::new();
             reset_cmds(&mut cmds);
             let mut unterminated = false;
             let r = match try_fast_subst(&cmds, quiet, sep, &[Some(p.clone())], None, &mut out_buf, io, true)
                 .or_else(|| try_fast_trans(&cmds, quiet, sep, &[Some(p.clone())], None, &mut out_buf, io, true))
-                .or_else(|| try_fast_range_print(&cmds, quiet, sep, &[Some(p.clone())], None, &mut out_buf, io, true))
+                // The two-command print fast path can quit. Use the interpreter to distinguish
+                // that from EOF before deciding whether to edit another file.
+                .or_else(|| {
+                    if cmds.len() == 1 {
+                        try_fast_range_print(&cmds, quiet, sep, &[Some(p.clone())], None, &mut out_buf, io, true)
+                    } else {
+                        None
+                    }
+                })
                 .or_else(|| try_fast_range_delete(&cmds, quiet, sep, &[Some(p.clone())], None, &mut out_buf, io, true))
                 .or_else(|| try_fast_regex_filter(&cmds, quiet, sep, &[Some(p.clone())], None, &mut out_buf, io, true))
             {
-                Some(res) => res,
-                None => run_stream(&mut cmds, quiet, sep, vec![(fname.clone(), Some(p.clone()))], None, &mut out_buf, cwd.clone(), io, true, &mut unterminated, env_override.as_deref()),
+                Some(res) => res.map(StreamExit::Complete),
+                None => run_stream(&mut cmds, quiet, sep, vec![(fname.clone(), Some(p.clone()))], None, &mut out_buf, cwd.clone(), io, true, &mut unterminated, &mut wfiles, env_override.as_deref()),
             };
             match r {
-                Ok(_) => {
-                    if !suf.is_empty() {
-                        let bak = PathBuf::from(format!("{}{}", p.to_string_lossy(), suf));
-                        if let Err(e) = std::fs::copy(&p, &bak) {
-                            io.errf(format_args!("sed: couldn't create backup {}: {}\n", bak.display(), crate::shell::io_err_text(&e)));
-                            exit_code = 2;
-                            continue;
-                        }
-                    }
-                    let parent = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| std::path::Path::new("."));
-                    let mut tmp_path = None;
-                    let mut tmp_file = None;
-                    for _ in 0..64 {
-                        let cand = parent.join(format!(".sed-{}-{}.tmp", std::process::id(), crate::shell::random_alnum(10)));
-                        match crate::shell::open_private_temp_file(&cand) {
-                            Ok(f) => {
-                                tmp_path = Some(cand);
-                                tmp_file = Some(f);
-                                break;
-                            }
-                            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                            Err(e) => {
-                                io.errf(format_args!("sed: couldn't write {}: {}\n", fname, crate::shell::io_err_text(&e)));
-                                exit_code = 2;
-                                break;
-                            }
-                        }
-                    }
-                    let (Some(tp), Some(mut tf)) = (tmp_path, tmp_file) else {
-                        if exit_code == 0 {
-                            io.errf(format_args!("sed: couldn't create temp file for {}\n", fname));
-                            exit_code = 2;
-                        }
-                        continue;
-                    };
-                    let write_res = tf.write_all(&out_buf).and_then(|_| tf.flush());
-                    drop(tf);
-                    if let Err(e) = write_res {
-                        let _ = std::fs::remove_file(&tp);
-                        io.errf(format_args!("sed: couldn't write {}: {}\n", fname, crate::shell::io_err_text(&e)));
+                Ok(exit) => {
+                    if let Err(e) = write_in_place(&cwd, &p, fname, suf, orig_perms, &out_buf) {
+                        io.errf(format_args!("sed: {}\n", e));
                         exit_code = 2;
-                        continue;
+                        if matches!(exit, StreamExit::Quit(_)) {
+                            return exit_code;
+                        }
                     }
-                    #[cfg(unix)]
-                    if let Some(perms) = orig_perms {
-                        let _ = std::fs::set_permissions(&tp, perms);
-                    }
-                    #[cfg(not(unix))]
-                    let _ = orig_perms;
-                    if let Err(e) = std::fs::rename(&tp, &p) {
-                        let _ = std::fs::remove_file(&tp);
-                        io.errf(format_args!("sed: couldn't replace {}: {}\n", fname, crate::shell::io_err_text(&e)));
-                        exit_code = 2;
-                        continue;
+                    if let StreamExit::Quit(code) = exit {
+                        return if code == 0 { exit_code } else { code };
                     }
                 }
                 Err(e) => {
@@ -9483,10 +9474,11 @@ pub fn run_with_env(
         for inp in inputs {
             reset_cmds(&mut cmds);
             let this_stdin = if inp.1.is_none() { stdin_opt.take() } else { None };
-            let r = run_stream(&mut cmds, quiet, sep, vec![inp], this_stdin, &mut out, cwd.clone(), io, false, &mut unterminated_out, env_override.as_deref());
+            let r = run_stream(&mut cmds, quiet, sep, vec![inp], this_stdin, &mut out, cwd.clone(), io, false, &mut unterminated_out, &mut wfiles, env_override.as_deref());
             match r {
-                Ok(141) => return 141,
-                Ok(c) if c != 0 => exit_code = c,
+                Ok(StreamExit::Quit(code)) => return if code == 0 { exit_code } else { code },
+                Ok(StreamExit::Complete(141)) => return 141,
+                Ok(StreamExit::Complete(code)) if code != 0 => exit_code = code,
                 Ok(_) => {}
                 Err(e) => {
                     io.errf(format_args!("sed: {}\n", e));
@@ -9509,7 +9501,7 @@ pub fn run_with_env(
             .or_else(|| try_fast_regex_filter(&cmds, quiet, sep, &fast_inputs, stdin_f.as_ref().and_then(|f| f.try_clone().ok()), &mut out, io, false))
     } {
         Some(res) => res,
-        None => run_stream(&mut cmds, quiet, sep, inputs, stdin_f, &mut out, cwd, io, false, &mut unterminated_out, env_override.as_deref()),
+        None => run_stream(&mut cmds, quiet, sep, inputs, stdin_f, &mut out, cwd, io, false, &mut unterminated_out, &mut wfiles, env_override.as_deref()).map(StreamExit::code),
     };
     let rc = match r {
         Ok(code) => code,
@@ -9521,6 +9513,66 @@ pub fn run_with_env(
     };
     return_cached_sed_cmds(full_script, ere, c_locale, cmds);
     rc
+}
+
+fn write_in_place(
+    cwd: &Path,
+    path: &Path,
+    name: &str,
+    suffix: &str,
+    permissions: Option<std::fs::Permissions>,
+    contents: &[u8],
+) -> Result<(), String> {
+    let parent = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    for _ in 0..64 {
+        let temp = parent.join(format!(".sed-{}-{}.tmp", std::process::id(), crate::shell::random_alnum(10)));
+        let mut file = match crate::shell::open_private_temp_file(&temp) {
+            Ok(file) => file,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("couldn't write {}: {}", name, crate::shell::io_err_text(&e))),
+        };
+        let write = file.write_all(contents).and_then(|_| file.flush());
+        drop(file);
+        let result = write
+            .map_err(|e| format!("couldn't write {}: {}", name, crate::shell::io_err_text(&e)))
+            .and_then(|_| {
+                #[cfg(unix)]
+                if let Some(perms) = permissions {
+                    std::fs::set_permissions(&temp, perms)
+                        .map_err(|e| format!("couldn't set permissions for {}: {}", name, crate::shell::io_err_text(&e)))?;
+                }
+                #[cfg(not(unix))]
+                let _ = permissions;
+
+                let backup = if suffix.is_empty() {
+                    None
+                } else {
+                    let backup_name = if suffix.contains('*') { suffix.replace('*', name) } else { format!("{}{}", name, suffix) };
+                    let dest = path::resolve_checked(cwd, &backup_name)
+                        .map_err(|e| format!("couldn't create backup {}: {}", backup_name, crate::shell::io_err_text(&e)))?;
+                    if same_dir_entry(path, &dest) {
+                        None
+                    } else {
+                        Some(StagedBackup::stage(path, &dest, name)?)
+                    }
+                };
+                if let Err(e) = std::fs::rename(&temp, path) {
+                    if let Some(backup) = backup {
+                        backup.rollback();
+                    }
+                    return Err(format!("couldn't replace {}: {}", name, crate::shell::io_err_text(&e)));
+                }
+                if let Some(backup) = backup {
+                    backup.commit();
+                }
+                Ok(())
+            });
+        if result.is_err() {
+            let _ = std::fs::remove_file(&temp);
+        }
+        return result;
+    }
+    Err(format!("couldn't create temp file for {}", name))
 }
 
 #[inline]
