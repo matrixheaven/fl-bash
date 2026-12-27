@@ -1,14 +1,13 @@
 # fl-bash（`flash-sh`）
 
-[![CI](https://github.com/LarryE135/fl-bash/actions/workflows/ci.yml/badge.svg)](https://github.com/LarryE135/fl-bash/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/LarryE135/fl-bash)](https://github.com/LarryE135/fl-bash/releases)
+[CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) · [上游发行版](https://github.com/LarryE135/fl-bash/releases) ·
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **简体中文** | [English](./README.en.md)
 
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell 解释器**（`flash-sh`），专为非交互式 CLI 与 AI Agent 工具调用打造——**无需安装 Git Bash、WSL 或 MSYS2**。
 
-本项目是 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）中 `fl-bash` 插件底层解释器 `flash-sh.exe` 的开源仓库。
+本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立私有仓库。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
 
 ---
 
@@ -107,11 +106,26 @@
 
 ## 快速开始
 
-### 下载预编译二进制（Windows x64）
+### 构建并运行 `bash.exe`（Windows x64）
 
-如需接入 MCP，请从 [GitHub Releases](https://github.com/LarryE135/fl-bash/releases) 下载 `fl-bash-mcp-1.2.3-win32-x64.zip`，按照包内 README 配置（需要 Node.js 22.15+）。独立运行解释器无需 Node.js。
+在 PowerShell 7 中运行以下命令。构建使用 Rust stable 的 Windows MSVC 工具链和 Visual Studio C++ Build Tools。克隆私有仓库前，请通过 GitHub CLI 登录有访问权限的账号。
 
-前往 [GitHub Releases](https://github.com/LarryE135/fl-bash/releases) 下载 `flash-sh.exe` 或 `flash-sh-1.2.3-win32-x64.zip`，核对 `SHA256SUMS.txt` 后即可直接运行：
+```powershell
+gh repo clone matrixheaven/fl-bash
+Set-Location fl-bash
+cargo build --release --locked
+Copy-Item .\target\release\flash-sh.exe .\target\release\bash.exe
+.\target\release\bash.exe --version
+.\target\release\bash.exe -lc 'echo hello | tr a-z A-Z'
+```
+
+`bash.exe` 可按路径用于非交互式命令和脚本。`-l` 仅用于兼容现有调用参数。
+
+### 上游预编译二进制（Windows x64）
+
+[上游 Releases](https://github.com/LarryE135/fl-bash/releases) 提供 `flash-sh.exe`、Windows x64 压缩包和 MCP 包。要使用本仓库的修复，请按上面的步骤从源码构建。下载上游二进制后可用 `SHA256SUMS.txt` 核对文件。
+
+如需接入 MCP，请下载上游提供的 `fl-bash-mcp-1.2.3-win32-x64.zip` 并按包内 README 配置。MCP 需要 Node.js 22.15+，解释器可独立运行。
 
 ```powershell
 .\flash-sh.exe --version
@@ -151,7 +165,11 @@ BUILD_STD=1 ./build-dist.sh x86_64-pc-windows-gnu
 
 ## 运行测试
 
-脚本文件、`-c`、CLI 参数和单次预热协议的差分与回归测试，见[边界测试说明](tests/compat-edge/README.md)；`v1.2.3` 全套件兼容性实测情况、脱敏日志、剩余差异与跨设备续测指南见 [docs/compat/README.md](docs/compat/README.md)。
+本仓库修复了批量 `cp`、`mv` 和 `ln` 中的同名覆盖、`sed -i` 在 `q` 后继续改写后续文件、备份硬链接被写穿，以及相关的 Windows 路径解析问题。回归测试覆盖了尾随点和空格的文件名，以及路径中缺失目录后接 `..` 的情况。
+
+修复提交 `4b13fa0` 通过了 Windows 和 Linux CI。本地 Windows x64 的 Rust 测试通过 164 项，Windows 专项测试通过 30 项，进程树测试通过 35 项。与 Git Bash 5.3.20 对照时，490 项中有 479 项一致。
+
+脚本文件、`-c`、CLI 参数和单次预热协议的差分测试见[边界测试说明](tests/compat-edge/README.md)。上游 v1.2.3 的兼容性基线和跨设备复跑指南见 [docs/compat/README.md](docs/compat/README.md)。
 
 ```bash
 # Rust 单元与回归测试

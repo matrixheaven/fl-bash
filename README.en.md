@@ -1,14 +1,13 @@
 # fl-bash (`flash-sh`)
 
-[![CI](https://github.com/LarryE135/fl-bash/actions/workflows/ci.yml/badge.svg)](https://github.com/LarryE135/fl-bash/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/LarryE135/fl-bash)](https://github.com/LarryE135/fl-bash/releases)
+[CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) · [Upstream releases](https://github.com/LarryE135/fl-bash/releases) ·
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 [简体中文](./README.md) | **English**
 
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust for non-interactive CLI & AI agent tool execution — with **no Git Bash, WSL, or MSYS2 dependency**.
 
-Built as the open-source native shell interpreter behind the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
+This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
 ---
 
@@ -107,11 +106,26 @@ End-to-end round-trip over the `FSHR` + `FSH1` pipe frame protocol (same per-com
 
 ## Quick Start
 
-### Download Prebuilt Binary (Windows x64)
+### Build and Run `bash.exe` (Windows x64)
 
-For MCP clients, download `fl-bash-mcp-1.2.3-win32-x64.zip` from [GitHub Releases](https://github.com/LarryE135/fl-bash/releases) and follow the included README (Node.js 22.15+). For standalone use, no Node.js runtime is needed.
+Run the following in PowerShell 7 with the stable Rust Windows MSVC toolchain and Visual Studio C++ Build Tools installed. Sign in to GitHub CLI with an account that can access this private repository before cloning.
 
-Download `flash-sh.exe` or `flash-sh-1.2.3-win32-x64.zip` from [GitHub Releases](https://github.com/LarryE135/fl-bash/releases), verify the SHA-256 checksum (`SHA256SUMS.txt`), and run directly:
+```powershell
+gh repo clone matrixheaven/fl-bash
+Set-Location fl-bash
+cargo build --release --locked
+Copy-Item .\target\release\flash-sh.exe .\target\release\bash.exe
+.\target\release\bash.exe --version
+.\target\release\bash.exe -lc 'echo hello | tr a-z A-Z'
+```
+
+Run `bash.exe` by path for non-interactive commands and scripts. The shell accepts `-l` for CLI compatibility only.
+
+### Upstream Prebuilt Binaries (Windows x64)
+
+[Upstream releases](https://github.com/LarryE135/fl-bash/releases) provide `flash-sh.exe`, Windows x64 archives, and the MCP package. Build from this repository to use its fixes. Verify upstream binary downloads against `SHA256SUMS.txt`.
+
+For MCP clients, download the upstream `fl-bash-mcp-1.2.3-win32-x64.zip` and follow the included README. MCP requires Node.js 22.15+. The standalone interpreter runs on its own.
 
 ```powershell
 .\flash-sh.exe --version
@@ -151,7 +165,11 @@ See [build-dist.sh](./build-dist.sh) and [env.sh.example](./env.sh.example) for 
 
 ## Testing
 
-See the [edge-case suite](tests/compat-edge/README.md) for differential tests of script files, `-c`, CLI flags and the one-shot standby protocol, and [docs/compat/README.md](docs/compat/README.md) for the `v1.2.3` compatibility status, sanitized baseline logs, remaining diffs, and cross-device testing guide.
+This repository fixes destination collisions in multi-source `cp`, `mv`, and `ln`, writes through hard-linked backup paths, and related Windows path handling. Multi-file `sed -i` now stops processing files when it executes `q`. Regression tests cover trailing dots and spaces in filenames and paths containing a missing directory before `..`.
+
+Fix commit `4b13fa0` passed Windows and Linux CI. Local Windows x64 testing passed 164 Rust tests, 30 Windows-specific tests, and 35 process-tree tests. The comparison with Git Bash 5.3.20 matched 479 of 490 cases.
+
+See the [edge-case suite](tests/compat-edge/README.md) for differential tests of script files, `-c`, CLI flags, and the one-shot standby protocol. See [docs/compat/README.md](docs/compat/README.md) for the upstream v1.2.3 baseline and cross-device testing guide.
 
 ```bash
 # Rust unit & regression tests
