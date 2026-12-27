@@ -5,6 +5,8 @@
 
 **简体中文** | [English](./README.en.md)
 
+[Windows 原生交互式 Shell 开发路线图](./docs/ROADMAP.md) · v1.3 至 v2.0 的任务清单、验收方法和性能预算
+
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell 解释器**（`flash-sh`），专为非交互式 CLI 与 AI Agent 工具调用打造——**无需安装 Git Bash、WSL 或 MSYS2**。
 
 本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立私有仓库。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。

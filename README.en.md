@@ -5,6 +5,8 @@
 
 [简体中文](./README.md) | **English**
 
+[Native Windows interactive shell roadmap (Chinese)](./docs/ROADMAP.md) · Tasks, acceptance tests, and performance targets for v1.3 through v2.0
+
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust for non-interactive CLI & AI agent tool execution — with **no Git Bash, WSL, or MSYS2 dependency**.
 
 This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
