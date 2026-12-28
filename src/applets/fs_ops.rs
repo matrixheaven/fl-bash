@@ -62,7 +62,7 @@ fn clear_readonly(p: &Path) {
 }
 
 /// Return `(dev/volume, ino/file_index, nlink)` for `p` (`follow` = follow symlinks).
-fn file_id_nlink(p: &Path, follow: bool) -> Option<(u64, u64, u64)> {
+pub(super) fn file_id_nlink(p: &Path, follow: bool) -> Option<(u64, u64, u64)> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -71,32 +71,15 @@ fn file_id_nlink(p: &Path, follow: bool) -> Option<(u64, u64, u64)> {
     }
     #[cfg(windows)]
     {
-        use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+        use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
         use windows_sys::Win32::Storage::FileSystem::{
-            CreateFileW, GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+            GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
             FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-            FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
         };
-        let wide: Vec<u16> = p.as_os_str().encode_wide().chain(Some(0)).collect();
         let flags = FILE_FLAG_BACKUP_SEMANTICS | if follow { 0 } else { FILE_FLAG_OPEN_REPARSE_POINT };
-        let h = unsafe {
-            CreateFileW(
-                wide.as_ptr(),
-                0,
-                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                std::ptr::null(),
-                OPEN_EXISTING,
-                flags,
-                std::ptr::null_mut(),
-            )
-        };
-        if h == INVALID_HANDLE_VALUE {
-            return None;
-        }
+        let file = OpenOptions::new().access_mode(0).custom_flags(flags).open(p).ok()?;
         let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
-        let ok = unsafe { GetFileInformationByHandle(h, &mut info) };
-        unsafe { CloseHandle(h) };
+        let ok = unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) };
         if ok == 0 {
             return None;
         }
@@ -2554,7 +2537,7 @@ fn epoch_to_systime(secs: i64, ns: u32) -> SystemTime {
     }
 }
 
-fn systime_to_epoch(st: SystemTime) -> (i64, u32) {
+pub(super) fn systime_to_epoch(st: SystemTime) -> (i64, u32) {
     match st.duration_since(UNIX_EPOCH) {
         Ok(d) => (d.as_secs() as i64, d.subsec_nanos()),
         Err(e) => {

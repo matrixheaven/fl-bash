@@ -2,6 +2,14 @@
 
 All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
 
+## [1.5.0]
+
+- Unified Windows executable lookup across the shell and `env`. Track `PATHEXT` changes, handle drive-relative paths, and launch `.ps1` files with PowerShell 7. The standalone Windows entry point is `fsh.exe`.
+- Added `stat`, `chmod`, and `install`. Windows reports the read-only attribute as a synthetic mode, rejects unsupported Unix permissions, and preserves the destination DACL during replacement.
+- Added grapheme-aware `rev`, UTF-8 line-ending filters `dos2unix` and `unix2dos`, read-only `hostname`, and `winpath` and `unixpath` as defaults for `cygpath`.
+- Added `--doctor` and `--doctor --json` for executable, terminal, command conflict, and optional dependency diagnostics.
+- Added Windows CI coverage with an empty candidate PATH and with in-process applets both enabled and disabled. The [v1.5 support notes](docs/ROADMAP.md#v15) list platform behavior and deferred tools.
+
 ## [1.4.0]
 
 - Added automatic terminal detection, explicit interactive and login modes, and isolated startup configuration with `~/.fshrc` as the default. Script, static analysis, and standby entry points retain their startup behavior.
@@ -463,7 +471,7 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ### Performance
 - **Linear-space `diff`, worst-case heuristic & streaming `-q` (`src/applets/diff.rs`)**:
-  - Replaced Myers per-iteration state cloning ($\Theta((N+M)\cdot D)$ memory) with zero-copy `Line<'a>` (`memchr_iter`), open-addressed `u32` line-key interning, missing-line pruning, linear-space bidirectional Myers (1986 §4b), GNU `too_expensive` heuristic (`sqrt(n+m).max(256)`), and incremental $O(N)$ `unified()` hunk tracking (`diff_perm_20k` **49.4×**, `diff_bswap_20k` **15.2×**, `diff_repeat_50k` **12.9×**, `diff` 50k/500 edits peak RAM **110×** lower).
+  - Replaced Myers per-iteration state cloning ($\Theta((N+M)\cdot D)$ memory) with zero-copy `Line<'a>` (`memchr_iter`), open-addressed `u32` line-key interning, missing-line pruning, linear-space bidirectional Myers (1986 `4b), GNU `too_expensive` heuristic (`sqrt(n+m).max(256)`), and incremental $O(N)$ `unified()` hunk tracking (`diff_perm_20k` **49.4×**, `diff_bswap_20k` **15.2×**, `diff_repeat_50k` **12.9×**, `diff` 50k/500 edits peak RAM **110×** lower).
   - Extended streaming `diff -q` to `-` stdin (`100.0 → 0.9 MiB`, **111×** less RAM) and added streaming normalized-line `diff -q` for `-i`/`-b`/`-w`/`-B`/`--strip-trailing-cr` (`56.7 → 0.8 MiB`, **71×** less RAM, **1.46×** faster).
 - **Constant-memory streaming for 12 text applets & faster `cmp`/`grep`/`sort` (`src/applets/{text,small,grep}.rs`)**:
   - Converted `head` (negative `-n`/`-c`), `tail`, `uniq`, `nl`, `fold`, `tac`, `comm`, `paste`, `join`, `split`, `base64 -d`, and `od` to constant-memory streaming (**`0.77–1.53 MiB`** peak RAM on 16–128 MiB inputs, **65×–648×** memory reduction; `cut` 100k **-47.3%**).

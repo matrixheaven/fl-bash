@@ -116,7 +116,8 @@ pub fn is_stateless_applet(name: &str, args: &[String]) -> bool {
         | "basename" | "dirname" | "yes" | "mkdir" | "rm" | "rmdir" | "cp" | "mv" | "touch"
         | "ls" | "ln" | "readlink" | "realpath" | "mktemp" | "du" | "date" | "uname" | "whoami"
         | "grep" | "egrep" | "fgrep" | "diff" | "cygpath" | "md5sum"
-        | "sha256sum" | "nproc" | "cmp" => true,
+        | "sha256sum" | "nproc" | "cmp" | "stat" | "chmod" | "install" | "rev" | "dos2unix" | "unix2dos"
+        | "hostname" | "winpath" | "unixpath" => true,
         "sed" => !sed_needs_shell_env(args),
         "awk" | "gawk" => !awk_needs_shell_env(args),
         "jq" => !jq_needs_shell_env(args),
@@ -130,6 +131,8 @@ pub fn is_stateless_applet(name: &str, args: &[String]) -> bool {
 pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io) -> Option<i32> {
     let args = &argv[1..];
     match argv[0].as_str() {
+        "rev" | "dos2unix" | "unix2dos" => Some(crate::applets::workflow::run(&argv[0], args, io, cwd)),
+        "hostname" => Some(crate::applets::workflow::hostname(args, io)),
         // Text utilities
         "cat" => Some(text::cat(args, io, cwd)),
         "head" => Some(text::head(args, io, cwd)),
@@ -169,6 +172,9 @@ pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io)
         "realpath" => Some(fs_ops::realpath(args, io, cwd)),
         "mktemp" => Some(fs_ops::mktemp(args, io, cwd)),
         "du" => Some(fs_ops::du_with_block_env(args, io, cwd, tz)),
+        "stat" => Some(crate::applets::metadata::stat(args, io, cwd)),
+        "chmod" => Some(crate::applets::metadata::chmod(args, io, cwd)),
+        "install" => Some(crate::applets::metadata::install(args, io, cwd)),
         // System & time utilities
         "date" => Some(sys_ops::date(args, io, cwd, tz)),
         "uname" => Some(sys_ops::uname(args, io)),
@@ -187,7 +193,7 @@ pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io)
         "awk" | "gawk" if !awk_needs_shell_env(args) => Some(crate::applets::awk::run(args.to_vec(), io, cwd.to_path_buf())),
         "diff" => Some(crate::applets::diff::run(args.to_vec(), io, cwd.to_path_buf())),
         "jq" if !jq_needs_shell_env(args) => Some(crate::applets::jq::run(args.to_vec(), io, cwd.to_path_buf())),
-        "cygpath" => Some(crate::path::cygpath(args, io)),
+        "cygpath" | "winpath" | "unixpath" => Some(crate::path::cygpath_as(&argv[0], args, io, cwd)),
         "md5sum" => Some(crate::applets::sums::run(crate::applets::sums::Algo::Md5, args.to_vec(), io, cwd.to_path_buf())),
         "sha256sum" => Some(crate::applets::sums::run(crate::applets::sums::Algo::Sha256, args.to_vec(), io, cwd.to_path_buf())),
         "nproc" => Some(small::nproc_with_omp(args, io, tz)),

@@ -3,6 +3,7 @@
 //! `uu_sleep`, `uu_env`, `uu_printenv`, `uu_uname`, `uu_whoami`.
 use crate::path;
 use crate::shell::Io;
+#[cfg(not(windows))]
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -1954,7 +1955,7 @@ struct EnvSpec {
 }
 
 /// Split a GNU `env -S` / `--split-string` argument into separate arguments.
-fn split_env_string(s: &str, lookup: &dyn Fn(&str) -> Option<String>) -> Result<Vec<String>, String> {
+pub(crate) fn split_env_string(s: &str, lookup: &dyn Fn(&str) -> Option<String>) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = Vec::new();
     let mut cur = String::new();
     let mut in_word = false;
@@ -2282,6 +2283,7 @@ pub fn env_inproc(args: &[String], io: &Io, env: Vec<(String, String)>) -> Optio
     Some(emit_env_list(map, spec.nul, io))
 }
 
+#[cfg(any(not(windows), test))]
 fn env_list_get<'a>(env_list: &'a [(String, String)], key: &str) -> Option<&'a str> {
     env_list
         .iter()
@@ -2290,6 +2292,7 @@ fn env_list_get<'a>(env_list: &'a [(String, String)], key: &str) -> Option<&'a s
         .map(|(_, v)| v.as_str())
 }
 
+#[cfg(any(not(windows), test))]
 fn env_allows_applet(prog: &str, env_list: &[(String, String)]) -> bool {
     if env_list_get(env_list, "FLASH_SH_NO_APPLETS").is_some() {
         return false;
@@ -2303,6 +2306,7 @@ fn env_allows_applet(prog: &str, env_list: &[(String, String)]) -> bool {
     !crate::applets::path_first(prog)
 }
 
+#[cfg(any(not(windows), test))]
 fn env_is_self_shell(prog: &str, env_list: &[(String, String)]) -> bool {
     if prog != "sh" && prog != "bash" {
         return false;
@@ -2344,15 +2348,49 @@ pub fn env_main(args: &[String], io: &Io) -> i32 {
         std::env::current_dir().unwrap_or_default()
     };
 
+    #[cfg(windows)]
+    {
+        let mut sh = crate::shell::Shell::new("env", Vec::new());
+        sh.cwd = cwd;
+        // Keep the traditional fallback for shell builtins that have no executable on PATH.
+        let cmd = match sh.build_env_command(&spec.cmd_args, &env_list) {
+            Err((127, _)) if matches!(prog.as_str(), "pwd" | "echo" | "printf" | "true" | "false" | "test" | "[") => {
+                let mut argv = vec!["fsh".to_owned(), "-c".to_owned(), format!("{prog} \"$@\""), "_".to_owned()];
+                argv.extend_from_slice(rest);
+                sh.build_env_command(&argv, &env_list)
+            }
+            result => result,
+        };
+        return match cmd {
+            Ok(mut cmd) => match crate::proc::status(&mut cmd) {
+                Ok(s) => crate::proc::status_code(s),
+                Err(e) => {
+                    io.errf(format_args!("env: {prog}: {}\n", crate::shell::io_err_text(&e)));
+                    if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 }
+                }
+            },
+            Err((code, msg)) => {
+                io.errf(format_args!("env: {msg}\n"));
+                code
+            }
+        };
+    }
+
+    #[cfg(not(windows))]
+    return env_exec_unix(prog, rest, cwd, &env_list, io);
+}
+
+#[cfg(not(windows))]
+fn env_exec_unix(prog: &str, rest: &[String], cwd: PathBuf, env_list: &[(String, String)], io: &Io) -> i32 {
     // Apply env changes to a Command; resolve flash-sh applets, sh/bash self-shell, and Windows /bin/* fallbacks
     // using the effective child environment (`env_list`), not only inherited std::env.
     let eff_prog = crate::shell::win_unix_bin_cmd(prog)
         .filter(|_| !path::resolve(&cwd, prog).exists())
-        .unwrap_or(prog.as_str());
-    let no_pathconv = path::IS_WIN && path::is_no_pathconv(env_list_get(&env_list, "MSYS_NO_PATHCONV"));
-    let arg_conv_excl = if path::IS_WIN { env_list_get(&env_list, "MSYS2_ARG_CONV_EXCL") } else { None };
-    let is_applet = env_allows_applet(eff_prog, &env_list);
-    let is_self_shell = !is_applet && env_is_self_shell(eff_prog, &env_list);
+        .unwrap_or(prog);
+    let no_pathconv = path::IS_WIN && path::is_no_pathconv(env_list_get(env_list, "MSYS_NO_PATHCONV"));
+    let arg_conv_excl = if path::IS_WIN { env_list_get(env_list, "MSYS2_ARG_CONV_EXCL") } else { None };
+    let is_applet = env_allows_applet(eff_prog, env_list);
+    let is_self_shell = !is_applet && env_is_self_shell(eff_prog, env_list);
     let mut cmd = if is_applet {
         let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("flash-sh"));
         let mut c = std::process::Command::new(exe);
@@ -2374,7 +2412,7 @@ pub fn env_main(args: &[String], io: &Io) -> i32 {
     crate::umask::apply_to_command(&mut cmd);
     cmd.env_clear();
     let pass_encoded_env = is_applet || is_self_shell;
-    for (k, v) in &env_list {
+    for (k, v) in env_list {
         if pass_encoded_env {
             cmd.env(k, v);
         } else if !crate::shell::has_raw_tunnel(v) {
@@ -2425,7 +2463,7 @@ pub fn env_main(args: &[String], io: &Io) -> i32 {
             fb.current_dir(&cwd);
             crate::umask::apply_to_command(&mut fb);
             fb.env_clear();
-            for (k, v) in &env_list {
+            for (k, v) in env_list {
                 fb.env(k, v);
             }
             fb.env_remove("FLASH_SH_APPLET");

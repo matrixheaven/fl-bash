@@ -1048,13 +1048,20 @@ fn dev_std_fd(target: &str) -> Option<usize> {
 /// `sh` and `bash` run this flash-sh. Always on Windows (there is no sh there, and `bash` on
 /// PATH is usually System32\bash.exe, the WSL launcher); elsewhere only when PATH has neither
 /// (FLASH_SH_SELF_SH=1 forces it, for tests). FLASH_SH_SELF_SH=0 turns it off.
-pub fn self_shell(name: &str) -> bool {
+pub(crate) fn self_shell(name: &str) -> bool {
+    self_shell_with(name, std::env::var("FLASH_SH_SELF_SH").ok().as_deref())
+}
+
+fn self_shell_with(name: &str, setting: Option<&str>) -> bool {
+    if path::IS_WIN && name == "fsh" {
+        return true;
+    }
     if name != "sh" && name != "bash" {
         return false;
     }
-    match std::env::var("FLASH_SH_SELF_SH").as_deref() {
-        Ok("0") => false,
-        Ok("1") => true,
+    match setting {
+        Some("0") => false,
+        Some("1") => true,
         _ => path::IS_WIN,
     }
 }
@@ -1163,7 +1170,11 @@ impl Shell {
                     }
                 }
             }
-            let k = if path::IS_WIN && k.eq_ignore_ascii_case("PATH") { "PATH".to_string() } else { k };
+            let k = if path::IS_WIN && k.eq_ignore_ascii_case("PATH") {
+                "PATH".to_owned()
+            } else if path::IS_WIN && k.eq_ignore_ascii_case("PATHEXT") {
+                "PATHEXT".to_owned()
+            } else { k };
             if k == "FUNCNEST" {
                 sh.has_funcnest = true;
             }
@@ -6914,7 +6925,7 @@ impl Shell {
                 win_unix_bin_cmd(&name_dec).filter(|c| applets::has(c))
             };
             if let Some(c) = cand {
-                if matches!(self.resolve_command_with_path(name, temp_path(temps)), Resolved::Applet) {
+                if matches!(self.resolve_for_command(name, temp_path(temps), temps, false), Resolved::Applet) {
                     Some(c.to_string())
                 } else {
                     None
@@ -7333,15 +7344,32 @@ impl Shell {
     }
 
     pub fn resolve_command(&self, name: &str) -> Resolved {
-        self.resolve_command_with_path(name, None)
+        self.resolve_for_command(name, None, &[], false)
     }
 
-    pub fn resolve_command_with_path(&self, name: &str, path_override: Option<&str>) -> Resolved {
+    fn lookup_var(&self, key: &str, temps: &[(String, String)], clear_env: bool) -> Option<String> {
+        temp_var(temps, key)
+            .map(str::to_owned)
+            .or_else(|| (!clear_env).then(|| self.get_str(key)).flatten())
+    }
+
+    fn resolve_for_command(
+        &self,
+        name: &str,
+        path_override: Option<&str>,
+        temps: &[(String, String)],
+        clear_env: bool,
+    ) -> Resolved {
         let name_dec = path::decode_path(name);
-        let has_sep = name_dec.contains('/') || (path::IS_WIN && name_dec.contains('\\'));
+        let has_sep = path::is_explicit(&name_dec);
+        let lookup_ext = || if path::IS_WIN { self.lookup_var("PATHEXT", temps, clear_env) } else { None };
+        let skip_applets = || self.lookup_var("FLASH_SH_NO_APPLETS", temps, clear_env).is_some();
+        let path_first = |name| name == "jq"
+            && self.lookup_var("FLASH_SH_JQ", temps, clear_env).as_deref() != Some("builtin");
+        let cache = !clear_env && path_override.is_none() && temps.is_empty();
         let lookup_name: &str = if has_sep {
             let p = path::resolve(&self.cwd, name);
-            if let Some(f) = find_exe_variant(&p, self) {
+            if let Some(f) = find_exe(&p, exe_extensions(lookup_ext().as_deref())) {
                 return Resolved::Path(f);
             }
             if let Some(cmd) = win_unix_bin_cmd(&name_dec) {
@@ -7352,39 +7380,47 @@ impl Shell {
         } else {
             name
         };
-        if path_override.is_none() && !has_sep {
+        if cache && !has_sep {
             if let Some(p) = self.rare.as_deref().and_then(|r| r.hash_tbl.get(lookup_name)) {
                 let pb = PathBuf::from(p);
                 if !crate::builtins::shopt_is_enabled(&self.opts, "checkhash")
-                    || find_exe_variant(&pb, self).is_some()
+                    || find_exe(&pb, exe_extensions(lookup_ext().as_deref())).is_some()
                 {
                     return Resolved::Path(pb);
                 }
             }
         }
-        if applets::has(lookup_name) && !applets::path_first(lookup_name) && std::env::var_os("FLASH_SH_NO_APPLETS").is_none() {
+        let applet = applets::has(lookup_name);
+        let prefer_external = applet && skip_applets();
+        // The shell can fall back to its tools after searching PATH. env's explicit
+        // environment can disable the embedded tools outright.
+        let use_applet = applet && !(clear_env && prefer_external);
+        if use_applet && !prefer_external && !path_first(lookup_name) {
             return Resolved::Applet;
         }
-        if self_shell(lookup_name) {
+        let self_setting = matches!(lookup_name, "sh" | "bash")
+            .then(|| self.lookup_var("FLASH_SH_SELF_SH", temps, clear_env)).flatten();
+        if self_shell_with(lookup_name, self_setting.as_deref()) {
             return Resolved::SelfShell;
         }
         let owned_path;
         let pathv: &str = match path_override {
             Some(p) => p,
             None => {
-                owned_path = self.get_str("PATH").unwrap_or_default();
+                owned_path = self.lookup_var("PATH", temps, clear_env).unwrap_or_default();
                 &owned_path
             }
         };
+        let ext = lookup_ext();
+        let exts = exe_extensions(ext.as_deref());
         // Remembered lookups (like bash's `hash`): a PATH search costs one file-system probe per
         // directory and per PATHEXT extension, hundreds on Windows. A hit is re-checked with a
         // single probe; the table is dropped when PATH (or, for relative entries, the cwd) changes.
-        if path_override.is_none() {
-            if let Some(cached) = cmd_cache_get(pathv, &self.cwd, lookup_name) {
-                return match cached {
-                    Some(p) => Resolved::Path(p),
-                    None => Resolved::Applet,
-                };
+        if cache {
+            match cmd_cache_get(pathv, ext.as_deref(), &self.cwd, lookup_name) {
+                Some(Some(cached)) => return Resolved::Path(cached),
+                Some(None) if use_applet => return Resolved::Applet,
+                _ => {}
             }
         }
         for dir in split_path_list(pathv) {
@@ -7392,20 +7428,20 @@ impl Shell {
                 continue;
             }
             let d = path::resolve(&self.cwd, &dir);
-            if let Some(f) = find_exe_variant(&path::join_raw(&d, lookup_name), self) {
-                if path_override.is_none() {
-                    cmd_cache_put(pathv, &self.cwd, lookup_name, Some(&f));
+            if let Some(f) = find_exe(&path::join_raw(&d, lookup_name), exts) {
+                if cache {
+                    cmd_cache_put(pathv, ext.as_deref(), &self.cwd, lookup_name, Some(&f));
                 }
                 return Resolved::Path(f);
             }
         }
-        if applets::has(lookup_name) {
-            if path_override.is_none() && applets::path_first(lookup_name) {
-                cmd_cache_put(pathv, &self.cwd, lookup_name, None);
+        if use_applet {
+            if cache {
+                cmd_cache_put(pathv, ext.as_deref(), &self.cwd, lookup_name, None);
             }
             return Resolved::Applet;
         }
-        if (lookup_name == "sh" || lookup_name == "bash") && std::env::var("FLASH_SH_SELF_SH").as_deref() != Ok("0") {
+        if !clear_env && matches!(lookup_name, "sh" | "bash") && self_setting.as_deref() != Some("0") {
             return Resolved::SelfShell;
         }
         Resolved::NotFound
@@ -7414,14 +7450,16 @@ impl Shell {
     /// Every PATH entry that has an executable `name` (for `type -a` / `which -a`).
     pub fn all_path_hits(&self, name: &str) -> Vec<PathBuf> {
         let pathv = self.get_str("PATH").unwrap_or_default();
+        let ext = if path::IS_WIN { self.get_str("PATHEXT") } else { None };
+        let exts = exe_extensions(ext.as_deref());
         let mut v: Vec<PathBuf> = vec![];
         for dir in split_path_list(&pathv) {
             if dir.is_empty() {
                 continue;
             }
             let d = path::resolve(&self.cwd, &dir);
-            if let Some(f) = find_exe_variant(&path::join_raw(&d, name), self) {
-                if !v.contains(&f) {
+            if let Some(f) = find_exe(&path::join_raw(&d, name), exts) {
+                if !v.iter().any(|p| same_command_path(p, &f)) {
                     v.push(f);
                 }
             }
@@ -7438,7 +7476,17 @@ impl Shell {
     }
 
     pub fn build_command(&self, argv: &[String], temps: &[(String, String)]) -> Result<std::process::Command, (i32, String)> {
-        self.build_resolved(argv, temps, self.resolve_command_with_path(&argv[0], temp_path(temps)))
+        self.build_resolved(argv, temps, self.resolve_for_command(&argv[0], temp_path(temps), temps, false))
+    }
+
+    #[cfg(windows)]
+    pub fn build_env_command(&self, argv: &[String], env: &[(String, String)]) -> Result<std::process::Command, (i32, String)> {
+        let resolved = self.resolve_for_command(&argv[0], Some(temp_path(env).unwrap_or("")), env, true);
+        let mut cmd = self.build_resolved_opts(argv, env, resolved, true, None)?;
+        if !env.iter().any(|(k, _)| k.eq_ignore_ascii_case("HOME")) {
+            cmd.env("FLASH_SH_NO_HOME", "1");
+        }
+        Ok(cmd)
     }
 
     fn build_resolved(&self, argv: &[String], temps: &[(String, String)], resolved: Resolved) -> Result<std::process::Command, (i32, String)> {
@@ -7455,7 +7503,7 @@ impl Shell {
     ) -> Result<std::process::Command, (i32, String)> {
         let name = &argv[0];
         let is_applet = matches!(resolved, Resolved::Applet);
-        let is_self_shell = matches!(resolved, Resolved::SelfShell);
+        let mut is_self_shell = matches!(resolved, Resolved::SelfShell);
         let eff_var = |key: &str| -> Option<String> {
             temps
                 .iter()
@@ -7469,7 +7517,7 @@ impl Shell {
         let mut cmd = match resolved {
             Resolved::NotFound => {
                 let name_dec = path::decode_path(name);
-                let has_sep = name_dec.contains('/') || (path::IS_WIN && name_dec.contains('\\'));
+                let has_sep = path::is_explicit(&name_dec);
                 if has_sep {
                     let full = path::resolve(&self.cwd, name);
                     if full.is_dir() {
@@ -7488,15 +7536,8 @@ impl Shell {
                 let name_dec = path::decode_path(name);
                 let app_name = win_unix_bin_cmd(&name_dec).unwrap_or(name.as_str());
                 c.arg(app_name);
-                // These applets either handle paths themselves or take text.
-                // In particular, /x/,/x/p is a sed program, not a drive path.
-                if matches!(app_name, "basename" | "dirname" | "expr" | "seq" | "tr" | "yes" | "printenv"
-                    | "uname" | "whoami" | "sleep" | "sed" | "grep" | "egrep" | "fgrep"
-                    | "cat" | "head" | "tail" | "wc" | "cut" | "od" | "sort" | "expand") {
-                    c.args(&argv[1..]);
-                } else {
-                    for x in &argv[1..] { c.arg(path::convert_arg_with_env(x, no_pathconv, arg_conv_excl.as_deref())); }
-                }
+                // Applets receive shell syntax, raw-byte tunnels and POSIX paths intact.
+                c.args(&argv[1..]);
                 c
             }
             Resolved::SelfShell => {
@@ -7508,36 +7549,36 @@ impl Shell {
                 c
             }
             Resolved::Path(p) => {
-                let mut c = None;
-                if path::IS_WIN {
-                    if let Some((interp, extra)) = shebang_for(&p, self) {
-                        let mut cc = std::process::Command::new(interp);
-                        for e in extra {
-                            cc.arg(e);
-                        }
-                        cc.arg(&p);
-                        c = Some(cc);
-                    }
-                }
-                let mut c = c.unwrap_or_else(|| std::process::Command::new(&p));
-                for x in &argv[1..] {
-                    let conv = path::convert_arg_with_env(x, no_pathconv, arg_conv_excl.as_deref());
-                    if !has_raw_tunnel(&conv) {
-                        c.arg(conv);
-                    } else {
-                        #[cfg(unix)]
-                        {
-                            use std::os::unix::ffi::OsStrExt;
-                            let dec = decode_raw_bytes(&conv);
-                            c.arg(std::ffi::OsStr::from_bytes(&dec));
-                        }
-                        #[cfg(not(unix))]
-                        {
-                            let dec = decode_raw_bytes(&conv);
-                            if let Ok(s) = std::str::from_utf8(&dec) {
-                                c.arg(s);
-                            } else {
-                                c.arg(conv);
+                let mut c = if path::IS_WIN {
+                    let (command, own_script) = native_command(&p, self, temps, clear_env)
+                        .map_err(|e| (126, format!("{name}: {e}")))?;
+                    is_self_shell = own_script;
+                    command
+                } else {
+                    std::process::Command::new(&p)
+                };
+                if is_self_shell {
+                    c.args(&argv[1..]);
+                } else {
+                    for x in &argv[1..] {
+                        let conv = path::convert_arg_with_env(x, no_pathconv, arg_conv_excl.as_deref());
+                        if !has_raw_tunnel(&conv) {
+                            c.arg(conv);
+                        } else {
+                            #[cfg(unix)]
+                            {
+                                use std::os::unix::ffi::OsStrExt;
+                                let dec = decode_raw_bytes(&conv);
+                                c.arg(std::ffi::OsStr::from_bytes(&dec));
+                            }
+                            #[cfg(not(unix))]
+                            {
+                                let dec = decode_raw_bytes(&conv);
+                                if let Ok(s) = std::str::from_utf8(&dec) {
+                                    c.arg(s);
+                                } else {
+                                    c.arg(conv);
+                                }
                             }
                         }
                     }
@@ -7619,7 +7660,7 @@ impl Shell {
     ) -> R<i32> {
         let path_override = temp_path(temps);
         let arg0_dec = path::decode_path(&argv[0]);
-        let arg0_has_sep = arg0_dec.contains('/') || (path::IS_WIN && arg0_dec.contains('\\'));
+        let arg0_has_sep = path::is_explicit(&arg0_dec);
         let checkhash = crate::builtins::shopt_is_enabled(&self.opts, "checkhash");
         let stale_hash = path_override.is_none()
             && checkhash
@@ -7634,7 +7675,7 @@ impl Shell {
                 r.hash_tbl.remove(&argv[0]);
             }
         }
-        let resolved = self.resolve_command_with_path(&argv[0], path_override);
+        let resolved = self.resolve_for_command(&argv[0], path_override, temps, false);
         if stale_hash {
             if let Resolved::Path(ref p) = resolved {
                 self.rare
@@ -10019,50 +10060,43 @@ pub(crate) fn win_unix_bin_cmd(name: &str) -> Option<&str> {
 struct CmdCache {
     path: String,
     cwd: PathBuf,
-    /// `Some(path)` = cached external executable on PATH; `None` = cached `path_first` applet fallback.
+    extensions: Option<String>,
+    // None caches an applet reached after searching PATH.
     map: Vec<(String, Option<PathBuf>)>,
 }
 
 static CMD_CACHE: Mutex<Option<CmdCache>> = Mutex::new(None);
 
 fn path_has_relative(pathv: &str) -> bool {
-    split_path_list(pathv).iter().any(|d| d.is_empty() || !(d.starts_with('/') || std::path::Path::new(d).is_absolute()))
+    split_path_list(pathv).iter().any(|d| !std::path::Path::new(d).is_absolute())
 }
 
-fn cmd_cache_get(pathv: &str, cwd: &std::path::Path, name: &str) -> Option<Option<PathBuf>> {
+fn cmd_cache_get(pathv: &str, ext: Option<&str>, cwd: &std::path::Path, name: &str) -> Option<Option<PathBuf>> {
     let g = CMD_CACHE.lock().ok()?;
     let c = g.as_ref()?;
-    if c.path != pathv || (c.cwd != cwd && path_has_relative(pathv)) {
+    if c.path != pathv || c.extensions.as_deref() != ext || (c.cwd != cwd && path_has_relative(pathv)) {
         return None;
     }
-    let (_, entry) = c.map.iter().find(|(k, _)| k == name)?;
-    match entry {
-        Some(p) => {
-            if p.is_file() {
-                Some(Some(p.clone()))
-            } else {
-                None
-            }
-        }
+    let (_, p) = c.map.iter().find(|(k, _)| k == name)?;
+    match p {
+        Some(p) => p.is_file().then(|| Some(p.clone())),
         None => Some(None),
     }
 }
 
-fn cmd_cache_put(pathv: &str, cwd: &std::path::Path, name: &str, p: Option<&std::path::Path>) {
+fn cmd_cache_put(pathv: &str, ext: Option<&str>, cwd: &std::path::Path, name: &str, p: Option<&std::path::Path>) {
     if let Ok(mut g) = CMD_CACHE.lock() {
-        let fresh = match g.as_ref() {
-            Some(c) => c.path != pathv || c.cwd != cwd,
-            None => true,
-        };
+        let fresh = g.as_ref().is_none_or(|c| c.path != pathv || c.extensions.as_deref() != ext || c.cwd != cwd);
         if fresh {
-            *g = Some(CmdCache { path: pathv.to_string(), cwd: cwd.to_path_buf(), map: Vec::new() });
+            *g = Some(CmdCache {
+                path: pathv.to_owned(), extensions: ext.map(str::to_owned), cwd: cwd.to_path_buf(), map: Vec::new(),
+            });
         }
         if let Some(c) = g.as_mut() {
-            let val = p.map(|x| x.to_path_buf());
             if let Some(slot) = c.map.iter_mut().find(|(k, _)| k == name) {
-                slot.1 = val;
+                slot.1 = p.map(std::path::Path::to_path_buf);
             } else {
-                c.map.push((name.to_string(), val));
+                c.map.push((name.to_owned(), p.map(std::path::Path::to_path_buf)));
             }
         }
     }
@@ -10097,75 +10131,68 @@ pub fn io_err_text(e: &std::io::Error) -> String {
 }
 
 pub fn split_path_list(v: &str) -> Vec<String> {
-    if path::IS_WIN {
-        let mut out = vec![];
-        for piece in v.split(';') {
-            if !piece.contains(':') {
-                out.push(piece.to_string());
-                continue;
-            }
-            // Split on ':' except when it is a Windows drive prefix like `C:\...` or `C:/...`
-            let bytes = piece.as_bytes();
-            let mut start = 0usize;
-            let mut i = 0usize;
-            while i < bytes.len() {
-                if bytes[i] == b':' {
-                    let is_drive = i == start + 1
-                        && bytes[start].is_ascii_alphabetic()
-                        && (i + 1 == bytes.len() || bytes[i + 1] == b'\\' || bytes[i + 1] == b'/');
-                    if !is_drive {
-                        out.push(piece[start..i].to_string());
-                        start = i + 1;
-                    }
-                }
-                i += 1;
-            }
-            out.push(piece[start..].to_string());
-        }
-        out
-    } else {
-        v.split(':').map(|s| s.to_string()).collect()
-    }
+    if path::IS_WIN { split_windows_path_list(v) } else { v.split(':').map(str::to_owned).collect() }
 }
 
-fn pathext(sh: &Shell) -> Vec<String> {
-    sh.get_str("PATHEXT")
-        .unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into())
-        .split(';')
-        .filter(|s| !s.is_empty())
-        .map(|s| s.to_ascii_lowercase())
-        .collect()
+pub(crate) fn split_windows_path_list(v: &str) -> Vec<String> {
+    let mut out = vec![];
+    for piece in v.split(';') {
+        let piece = piece.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or(piece);
+        let bytes = piece.as_bytes();
+        let mut start = 0;
+        for (i, &byte) in bytes.iter().enumerate() {
+            let drive = i == start + 1 && bytes[start].is_ascii_alphabetic();
+            if byte == b':' && !drive {
+                out.push(piece[start..i].to_owned());
+                start = i + 1;
+            }
+        }
+        out.push(piece[start..].to_owned());
+    }
+    out
+}
+
+fn exe_extensions(value: Option<&str>) -> &str {
+    value.unwrap_or(".COM;.EXE;.BAT;.CMD")
+}
+
+fn temp_var<'a>(temps: &'a [(String, String)], key: &str) -> Option<&'a str> {
+    temps.iter().rev()
+        .find(|(k, _)| if path::IS_WIN { k.eq_ignore_ascii_case(key) } else { k == key })
+        .map(|(_, v)| v.as_str())
 }
 
 fn temp_path(temps: &[(String, String)]) -> Option<&str> {
-    temps.iter().rev().find(|(k, _)| k == "PATH").map(|(_, v)| v.as_str())
+    temp_var(temps, "PATH")
+}
+
+fn same_command_path(a: &std::path::Path, b: &std::path::Path) -> bool {
+    a == b || (path::IS_WIN && a.as_os_str().eq_ignore_ascii_case(b.as_os_str()))
 }
 
 fn find_exe_variant(p: &std::path::Path, sh: &Shell) -> Option<PathBuf> {
+    let ext = if path::IS_WIN { sh.get_str("PATHEXT") } else { None };
+    find_exe(p, exe_extensions(ext.as_deref()))
+}
+
+/// Find one executable per PATH entry. A full filename works independently of PATHEXT.
+pub(crate) fn find_exe(p: &std::path::Path, extensions: &str) -> Option<PathBuf> {
     if !path::IS_WIN {
-        if p.is_file() {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                if let Ok(m) = p.metadata() {
-                    if m.permissions().mode() & 0o111 == 0 {
-                        return None;
-                    }
-                }
-            }
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
+        let m = p.metadata().ok()?;
+        #[cfg(unix)]
+        if m.permissions().mode() & 0o111 == 0 { return None; }
+        return m.is_file().then(|| p.to_path_buf());
+    }
+    if let Some(ext) = p.extension().and_then(|s| s.to_str()) {
+        if (native_extension(ext) || extension_list(extensions).any(|e| e[1..].eq_ignore_ascii_case(ext)))
+            && p.is_file()
+        {
             return Some(p.to_path_buf());
         }
-        return None;
     }
-    let exts = pathext(sh);
-    let has_ext = p
-        .extension()
-        .map(|e| exts.contains(&format!(".{}", e.to_string_lossy().to_ascii_lowercase())))
-        .unwrap_or(false);
-    if has_ext && p.is_file() {
-        return Some(p.to_path_buf());
-    }
-    for e in &exts {
+    for e in extension_list(extensions) {
         let mut s = p.as_os_str().to_owned();
         s.push(e);
         let c = PathBuf::from(s);
@@ -10173,62 +10200,113 @@ fn find_exe_variant(p: &std::path::Path, sh: &Shell) -> Option<PathBuf> {
             return Some(c);
         }
     }
-    // extension-less script with a shebang
-    if p.is_file() && shebang_for(p, sh).is_some() {
+    if p.is_file() && shebang_line(p).is_some() {
         return Some(p.to_path_buf());
     }
     None
 }
 
-/// Windows only: how to run a `#!` script. Returns (program, extra args).
-fn shebang_for(p: &std::path::Path, sh: &Shell) -> Option<(PathBuf, Vec<String>)> {
-    thread_local! {
-        static SHEBANG_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    }
-    struct Guard;
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            SHEBANG_DEPTH.with(|d| d.set(d.get().saturating_sub(1)));
-        }
-    }
-    let depth = SHEBANG_DEPTH.with(|d| {
-        let cur = d.get();
-        d.set(cur + 1);
-        cur
-    });
-    let _guard = Guard;
-    if depth >= 8 {
+pub(crate) fn extension_list(list: &str) -> impl Iterator<Item = &str> {
+    list.split(';').map(str::trim)
+        .filter(|s| s.len() > 1 && s.starts_with('.') && !s.contains(['/', '\\', ':']))
+}
+
+fn native_extension(ext: &str) -> bool {
+    ["exe", "com", "bat", "cmd", "ps1"].iter().any(|s| s.eq_ignore_ascii_case(ext))
+}
+
+fn shebang_line(p: &std::path::Path) -> Option<String> {
+    let mut buf = [0; 1024];
+    let n = File::open(p).ok()?.read(&mut buf).ok()?;
+    let bytes = &buf[..n];
+    let line = bytes.strip_prefix(b"#!")?.split(|&b| b == b'\n').next()?;
+    if n == buf.len() && !bytes.contains(&b'\n') {
         return None;
     }
-    let mut f = File::open(p).ok()?;
-    let mut buf = [0u8; 256];
-    let n = f.read(&mut buf).ok()?;
-    if n < 2 || &buf[..2] != b"#!" {
-        return None;
+    Some(std::str::from_utf8(line).ok()?.trim().to_owned())
+}
+
+fn native_command(
+    p: &std::path::Path, sh: &Shell, temps: &[(String, String)], clear_env: bool,
+) -> Result<(std::process::Command, bool), String> {
+    use std::process::Command;
+
+    if p.extension().and_then(|s| s.to_str()).is_some_and(|ext| native_extension(ext) && !ext.eq_ignore_ascii_case("ps1")) {
+        return Ok((Command::new(p), false));
     }
-    let line = String::from_utf8_lossy(&buf[2..n]);
-    let line = line.lines().next()?.trim().to_string();
-    let mut parts = line.split_whitespace().map(|s| s.to_string());
-    let mut prog = parts.next()?;
-    let mut rest: Vec<String> = parts.collect();
-    let base = |s: &str| s.rsplit(['/', '\\']).next().unwrap_or(s).to_string();
-    if base(&prog) == "env" && !rest.is_empty() {
-        prog = rest.remove(0);
-        while rest.first().map_or(false, |a| a.starts_with('-')) {
-            rest.remove(0);
+    let pathv = sh.lookup_var("PATH", temps, clear_env).unwrap_or_default();
+    let extensions = sh.lookup_var("PATHEXT", temps, clear_env);
+    let exts = exe_extensions(extensions.as_deref());
+    let find = |name| find_on_path(&sh.cwd, &pathv, name, exts).next();
+    let is_ps1 = |p: &std::path::Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("ps1"));
+    let mut own_script = false;
+    let mut cmd;
+    if is_ps1(p) {
+        let pwsh = find("pwsh.exe")
+            .ok_or("PowerShell 7 is required for .ps1 scripts (pwsh.exe not found on PATH)")?;
+        cmd = Command::new(pwsh);
+        cmd.args(["-NoProfile", "-File"]).arg(p);
+    } else if !p.extension().and_then(|s| s.to_str()).is_some_and(native_extension) {
+        if let Some(line) = shebang_line(p) {
+            let bad = || format!("invalid shebang in {}", p.display());
+            let (program, argument) = line.split_once(char::is_whitespace)
+                .map_or((line.as_str(), ""), |(p, a)| (p, a.trim()));
+            let mut program = program.to_owned();
+            let mut args = Vec::new();
+            if program == "env" || win_unix_bin_cmd(&program) == Some("env") {
+                if let Some(split) = argument.strip_prefix("-S ").or_else(|| argument.strip_prefix("-S\t")) {
+                    args = applets::sys_ops::split_env_string(split, &|k| sh.lookup_var(k, temps, clear_env))?;
+                } else if !argument.is_empty() && !argument.contains(char::is_whitespace) {
+                    args.push(argument.to_owned());
+                }
+                if args.first().is_none_or(|a| a.starts_with('-')) {
+                    return Err(bad());
+                }
+                program = args.remove(0);
+            } else if !argument.is_empty() {
+                args.push(argument.to_owned());
+            }
+            if program.is_empty() { return Err(bad()); }
+            let basename = program.rsplit(['/', '\\']).next().unwrap_or_default();
+            let setting = sh.lookup_var("FLASH_SH_SELF_SH", temps, clear_env);
+            let explicit_unix_shell = win_unix_bin_cmd(&program).is_some() && matches!(basename, "sh" | "bash");
+            own_script = (self_shell_with(basename, setting.as_deref())
+                && (!path::is_explicit(&program) || explicit_unix_shell || (basename == "fsh" && win_unix_bin_cmd(&program).is_some())))
+                || basename == "flash-sh" && !path::is_explicit(&program);
+            let interp = if own_script {
+                self_exe()?
+            } else {
+                let found = if path::is_explicit(&program) {
+                    let literal = find_exe(&path::resolve(&sh.cwd, &program), exts);
+                    if win_unix_bin_cmd(&program).is_some() { literal.or_else(|| find(basename)) } else { literal }
+                } else {
+                    find(&program)
+                };
+                found.ok_or_else(|| format!("shebang interpreter {program} not found"))?
+            };
+            // Script-to-script chains are not supported. Do not pass the script as a native executable.
+            if !own_script && (is_ps1(&interp) || shebang_line(&interp).is_some()) {
+                return Err(format!("shebang interpreter {program} is a script"));
+            }
+            cmd = Command::new(interp);
+            cmd.args(args).arg(p);
+        } else {
+            cmd = Command::new(p);
         }
+    } else {
+        cmd = Command::new(p);
     }
-    let b = base(&prog);
-    if matches!(b.as_str(), "sh" | "bash" | "dash" | "zsh" | "flash-sh") {
-        return Some((std::env::current_exe().ok()?, rest));
-    }
-    let candidates = if b.starts_with("python") { vec![b.clone(), "python".to_string(), "py".to_string()] } else { vec![b.clone()] };
-    for c in candidates {
-        if let Resolved::Path(pp) = sh.resolve_command(&c) {
-            return Some((pp, rest));
-        }
-    }
-    None
+    Ok((cmd, own_script))
+}
+
+pub(crate) fn find_on_path<'a>(
+    cwd: &'a std::path::Path, pathv: &str, name: &'a str, extensions: &'a str,
+) -> impl Iterator<Item = PathBuf> + 'a {
+    split_path_list(pathv).into_iter().filter(|d| !path::IS_WIN || !d.is_empty())
+        .filter_map(move |d| {
+            let dir = if d.is_empty() { cwd.to_path_buf() } else { path::resolve(cwd, &d) };
+            find_exe(&path::join_raw(&dir, name), extensions)
+        })
 }
 
 pub fn quote_for_trace(s: &str) -> String {

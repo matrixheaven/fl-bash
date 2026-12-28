@@ -7,14 +7,16 @@ pub mod find;
 pub mod fs_ops;
 pub mod grep;
 pub mod jq;
+pub mod metadata;
 pub mod sed;
 pub mod small;
 pub mod sums;
 pub mod sys_ops;
 pub mod text;
+pub mod workflow;
 pub mod xargs;
 
-const BUILTIN_APPLETS: &str = "awk base64 basename cat cmp comm cp cut cygpath date diff dirname du egrep env expand expr fgrep find fold gawk grep head join jq ln ls md5sum mkdir mktemp mv nl nproc od paste printenv readlink realpath rm rmdir sed seq sha256sum shuf sleep sort split tac tail tee timeout touch tr uname uniq wc whoami xargs yes";
+const BUILTIN_APPLETS: &str = "awk base64 basename cat chmod cmp comm cp cut cygpath date diff dirname dos2unix du egrep env expand expr fgrep find fold gawk grep head hostname install join jq ln ls md5sum mkdir mktemp mv nl nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
 
 /// Applets that only stand in when the real program is not on PATH (a minimal jq must never
 /// shadow a real one). `FLASH_SH_JQ=builtin` forces flash-sh's own.
@@ -25,13 +27,13 @@ pub fn path_first(name: &str) -> bool {
 pub fn has(name: &str) -> bool {
     matches!(
         name,
-        "awk" | "base64" | "basename" | "cat" | "cmp" | "comm" | "cp" | "cut" | "cygpath" | "date"
+        "awk" | "base64" | "basename" | "cat" | "chmod" | "cmp" | "comm" | "cp" | "cut" | "cygpath" | "date"
             | "diff" | "dirname" | "du" | "egrep" | "env" | "expand" | "expr" | "fgrep" | "find" | "fold"
-            | "gawk" | "grep" | "head" | "join" | "jq" | "ln" | "ls" | "md5sum" | "mkdir"
+            | "gawk" | "grep" | "head" | "install" | "join" | "jq" | "ln" | "ls" | "md5sum" | "mkdir"
             | "mktemp" | "mv" | "nl" | "nproc" | "od" | "paste" | "printenv" | "readlink" | "realpath" | "rm"
-            | "rmdir" | "sed" | "seq" | "sha256sum" | "shuf" | "sleep" | "sort" | "split" | "tac"
+            | "rmdir" | "sed" | "seq" | "sha256sum" | "shuf" | "sleep" | "sort" | "split" | "stat" | "tac"
             | "tail" | "tee" | "timeout" | "touch" | "tr" | "uname" | "uniq" | "wc" | "whoami"
-            | "xargs" | "yes"
+            | "xargs" | "yes" | "rev" | "dos2unix" | "unix2dos" | "hostname" | "winpath" | "unixpath"
     )
 }
 

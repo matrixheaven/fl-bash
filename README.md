@@ -11,7 +11,7 @@
 
 本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立私有仓库。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
 
-当前源码版本为 **1.4.0**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。具体行为和限制见 [v1.4 兼容矩阵](docs/ROADMAP.md#v14)。
+当前源码版本为 **1.5.0**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。Windows 原生工具新增 `stat`、`chmod`、`install`、`rev`、换行转换和路径转换。运行 `fsh --doctor --json` 可检查 PATH 冲突、终端和可选依赖。Windows 的权限映射和 PowerShell 脚本运行条件见 [v1.5 支持范围](docs/ROADMAP.md#v15)。交互与 Bash 语义见 [v1.4 兼容矩阵](docs/ROADMAP.md#v14)。
 
 ---
 

@@ -7407,7 +7407,7 @@ fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i32 {
     };
     for a in &args[ai..] {
         if pforce {
-            let mut hits: Vec<String> = if a.contains('/') || (path::IS_WIN && a.contains('\\')) {
+            let mut hits: Vec<String> = if path::is_explicit(&path::decode_path(a)) {
                 match sh.resolve_command(a) {
                     crate::shell::Resolved::Path(p) => vec![path::to_posix(&p)],
                     _ => vec![],
@@ -7449,7 +7449,7 @@ fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i32 {
             if sh.is_builtin_enabled(a) {
                 all.push(("builtin".into(), a.clone()));
             }
-            let has_sep = a.contains('/') || (path::IS_WIN && a.contains('\\'));
+            let has_sep = path::is_explicit(&path::decode_path(a));
             if !has_sep {
                 match sh.resolve_command(a) {
                     crate::shell::Resolved::Applet => all.push(("applet".into(), a.clone())),

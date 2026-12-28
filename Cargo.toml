@@ -1,6 +1,6 @@
 [package]
 name = "flash-sh"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/LarryE135/fl-bash"
@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 memchr = "2"
+unicode-segmentation = "1"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 rustc-hash = "2"
 md-5 = { version = "0.11", default-features = false }
@@ -29,7 +30,6 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_Console", "Win32_Security", "Win32_Security_Cryptography",
   "Win32_Storage_FileSystem", "Win32_System_Pipes",
 ] }
-unicode-segmentation = "1"
 unicode-width = { version = "0.2", default-features = false }
 
 [profile.release]

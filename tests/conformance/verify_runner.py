@@ -10,13 +10,14 @@ from run import KNOWN_CASES, classify
 
 
 def verify_known_differences():
-    for (platform, name), (_, reference, candidate) in KNOWN_CASES.items():
-        bash = (0, reference, "")
-        flash = (0, candidate, "")
+    for (platform, name), (_, bash, flash) in KNOWN_CASES.items():
+        status, output, error = flash
         assert classify(name, bash, flash, False, platform)[0] == "known-difference", name
         assert classify(name, bash, bash, True, platform)[0] == "match", name
-        for changed in ((1, candidate, ""), (0, candidate + "new\n", ""), (0, candidate, "error\n")):
+        for changed in ((status + 1, output, error), (status, output + "new\n", error), (status, output, error + "error\n")):
             assert classify(name, bash, changed, False, platform)[0] == "behavior-difference", name
+        assert classify(name, bash, flash, False, "linux")[0] == "behavior-difference", name
+        assert classify(name, (bash[0], bash[1], "changed reference\n"), flash, False, platform)[0] == "behavior-difference", name
 
 
 def main():

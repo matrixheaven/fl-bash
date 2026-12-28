@@ -166,10 +166,18 @@ pub fn native_to_posix_w(s: &str, win: bool) -> String {
     if !win {
         return s.to_string();
     }
-    let s = s.strip_prefix(r"\\?\").unwrap_or(s);
+    let s = if let Some(rest) = s.strip_prefix(r"\\?\") {
+        if rest.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("UNC\\")) {
+            return format!("//{}", rest[4..].replace('\\', "/"));
+        }
+        rest
+    } else { s };
     let b = s.as_bytes();
     if b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
         let drive = (b[0] as char).to_ascii_lowercase();
+        if b.get(2).is_none_or(|&b| b != b'\\' && b != b'/') {
+            return s.replace('\\', "/");
+        }
         let rest = s[2..].replace('\\', "/");
         let rest = rest.trim_end_matches('/');
         return if rest.is_empty() { format!("/{}", drive) } else { format!("/{}{}", drive, if rest.starts_with('/') { rest.to_string() } else { format!("/{}", rest) }) };
@@ -352,14 +360,49 @@ pub fn win_verbatim_if_trailing(p: PathBuf) -> PathBuf {
     p
 }
 
+/// A drive-relative filename is explicit even without a slash.
+pub fn is_explicit(s: &str) -> bool {
+    s.contains('/') || (IS_WIN && (s.contains('\\') || drive_prefix(s).is_some()))
+}
+
+fn drive_prefix(s: &str) -> Option<u8> {
+    let b = s.as_bytes();
+    (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':').then(|| b[0].to_ascii_uppercase())
+}
+
+#[cfg(windows)]
+fn resolve_drive_relative(cwd: &Path, p: &Path, drive: u8) -> PathBuf {
+    use std::path::{Component, Prefix};
+    let same_drive = matches!(cwd.components().next(), Some(Component::Prefix(pr))
+        if matches!(pr.kind(), Prefix::Disk(d) | Prefix::VerbatimDisk(d) if d.to_ascii_uppercase() == drive));
+    if same_drive {
+        let mut relative = p.components();
+        relative.next();
+        cwd.join(relative.as_path())
+    } else {
+        // GetFullPathNameW (via std) consults Windows' drive-specific current directory.
+        std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf())
+    }
+}
+
 fn resolve_native(cwd: &Path, n: &str) -> PathBuf {
+    win_verbatim_if_trailing(join_native(cwd, n))
+}
+
+fn join_native(cwd: &Path, n: &str) -> PathBuf {
     // POSIX 4.13: an empty pathname shall never resolve to `cwd`; return an empty PathBuf
     // so filesystem syscalls consistently fail with ENOENT (`No such file or directory`).
     if n.is_empty() {
         return PathBuf::new();
     }
     let p = Path::new(n);
-    let out = if p.is_absolute() || n == "NUL" {
+    #[cfg(windows)]
+    if !p.has_root() {
+        if let Some(drive) = drive_prefix(n) {
+            return resolve_drive_relative(cwd, p, drive);
+        }
+    }
+    if p.is_absolute() || n == "NUL" {
         p.to_path_buf()
     } else if IS_WIN && (n.starts_with('/') || n.starts_with('\\')) {
         // rooted but no drive: use the cwd's drive prefix if present
@@ -370,8 +413,7 @@ fn resolve_native(cwd: &Path, n: &str) -> PathBuf {
         PathBuf::from(format!("{}{}", prefix, n))
     } else {
         cwd.join(p)
-    };
-    win_verbatim_if_trailing(out)
+    }
 }
 
 #[cfg(windows)]
@@ -439,9 +481,28 @@ pub fn resolve_checked(cwd: &Path, s: &str) -> std::io::Result<PathBuf> {
 
         let native = posix_to_native_w(&decode_path(s), true, None).replace('/', "\\");
         let path = Path::new(&native);
-        let has_prefix = matches!(path.components().next(), Some(Component::Prefix(_)));
-        let mut current = if has_prefix { PathBuf::new() } else { cwd.to_path_buf() };
-        for component in path.components() {
+        let mut components = path.components();
+        let mut current = match components.next() {
+            Some(Component::Prefix(prefix)) if !path.has_root() => {
+                let drive = prefix.as_os_str().to_str().and_then(drive_prefix);
+                if let Some(drive) = drive {
+                    resolve_drive_relative(cwd, Path::new(prefix.as_os_str()), drive)
+                } else {
+                    PathBuf::from(prefix.as_os_str())
+                }
+            }
+            Some(Component::Prefix(_) | Component::RootDir) => {
+                // Retain the original native components, including '..' in verbatim paths.
+                components = path.components();
+                if path.is_absolute() { PathBuf::new() }
+                else { cwd.components().next().map(|c| PathBuf::from(c.as_os_str())).unwrap_or_default() }
+            }
+            _ => {
+                components = path.components();
+                cwd.to_path_buf()
+            }
+        };
+        for component in components {
             if component == Component::ParentDir {
                 let exact = win_verbatim_if_trailing(current);
                 if !std::fs::metadata(&exact)?.is_dir() {
@@ -721,8 +782,9 @@ mod tests {
 
 /// `cygpath [-u|-w|-m|-a] PATH...` like Git for Windows: -u -> /c/x, -w -> C:\x, -m -> C:/x.
 #[inline(never)]
-pub fn cygpath(args: &[String], io: &crate::shell::Io) -> i32 {
-    let mut mode = 'u';
+pub fn cygpath_as(name: &str, args: &[String], io: &crate::shell::Io, cwd: &Path) -> i32 {
+    let mut mode = if name == "winpath" { 'w' } else { 'u' };
+    let mut list = false;
     let mut abs = false;
     let mut paths = vec![];
     let mut done = false;
@@ -740,7 +802,9 @@ pub fn cygpath(args: &[String], io: &crate::shell::Io) -> i32 {
             "-w" | "--windows" => mode = 'w',
             "-m" | "--mixed" => mode = 'm',
             "-a" | "--absolute" => abs = true,
-            "-p" | "--path" | "-l" | "--long-name" => {}
+            "-p" | "--path" => list = true,
+            "-l" | "--long-name" => {}
+            "--help" => return if io.out("Usage: cygpath|winpath|unixpath [-u|-w|-m] [-a] [-p] PATH...\n") { 0 } else { 141 },
             s if s.starts_with("--") => {
                 io.err(&format!("cygpath: unrecognized option '{}'\n", s));
                 return 1;
@@ -750,7 +814,8 @@ pub fn cygpath(args: &[String], io: &crate::shell::Io) -> i32 {
                     match c {
                         'u' | 'w' | 'm' => mode = c,
                         'a' => abs = true,
-                        'p' | 'l' => {}
+                        'p' => list = true,
+                        'l' => {}
                         _ => {
                             io.err(&format!("cygpath: invalid option -- '{}'\n", c));
                             return 1;
@@ -766,29 +831,24 @@ pub fn cygpath(args: &[String], io: &crate::shell::Io) -> i32 {
         return 1;
     }
     let mut out = String::new();
-    for p in paths {
-        let mut p = p;
-        if abs {
-            let cwd = std::env::current_dir().unwrap_or_default();
-            p = resolve(&cwd, &p).to_string_lossy().to_string();
-        } else if IS_WIN && crate::shell::has_raw_tunnel(&p) {
-            p = decode_native_path(&p).into_owned();
-        }
-        let native = posix_to_native_w(&p, true, None);
-        let r = match mode {
-            'w' => native.replace('/', "\\"),
-            'm' => native.replace('\\', "/"),
-            _ => {
-                if native.as_bytes().get(1) == Some(&b':') {
-                    native_to_posix_w(&native, true)
-                } else {
-                    p.replace('\\', "/")
-                }
+    for operand in paths {
+        let entries = if list { crate::shell::split_windows_path_list(&operand) } else { vec![operand] };
+        for (i, mut entry) in entries.into_iter().enumerate() {
+            if i > 0 { out.push(if mode == 'u' { ':' } else { ';' }); }
+            if abs && !entry.is_empty() {
+                entry = resolve(cwd, &entry).to_string_lossy().into_owned();
+            } else if IS_WIN && crate::shell::has_raw_tunnel(&entry) {
+                entry = decode_native_path(&entry).into_owned();
             }
-        };
-        out.push_str(&r);
+            let native = posix_to_native_w(&entry, true, None);
+            let r = match mode {
+                'w' => native.replace('/', "\\"),
+                'm' => native.replace('\\', "/"),
+                _ => native_to_posix_w(&native, true),
+            };
+            out.push_str(&r);
+        }
         out.push('\n');
     }
-    io.out(&out);
-    0
+    if io.out(&out) { 0 } else { 141 }
 }

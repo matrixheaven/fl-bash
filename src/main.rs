@@ -4,6 +4,7 @@ mod arith;
 mod ast;
 mod builtins;
 mod check;
+mod doctor;
 mod expand;
 mod fast;
 mod interactive;
@@ -46,6 +47,7 @@ options:
   --timeout SECS     kill the whole process tree after SECS seconds, exit 124
   --check=read-only  statically verify script is read-only without executing (0=safe, 1=denied, 2=error)
   --inspect          statically inspect script AST and print JSON summary without executing
+  --doctor [--json]  report the native environment without launching programs
   --json             emit JSON output for --check=read-only
   --applets          list built-in commands (coreutils/grep/sed/find/xargs)
   --version          print version
@@ -87,6 +89,23 @@ fn main() {
     }
 
     let mut arg = args.next();
+    if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
+        let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {
+            (Some("--doctor"), None, None) => false,
+            (Some("--doctor"), Some("--json"), None) | (Some("--doctor=json"), None, None) => true,
+            _ => {
+                eprintln!("Usage: fsh --doctor [--json]");
+                std::process::exit(2);
+            }
+        };
+        match doctor::run(json) {
+            Ok(code) => std::process::exit(code),
+            Err(e) => {
+                eprintln!("flash-sh: --doctor: {e}");
+                std::process::exit(2);
+            }
+        }
+    }
     if arg.as_deref() == Some("--standby") && args.len() == 0 {
         run_standby();
     }

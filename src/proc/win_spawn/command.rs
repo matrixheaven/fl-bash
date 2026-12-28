@@ -53,15 +53,7 @@ fn resolve(name: &OsStr, path: Option<&OsStr>) -> io::Result<PathBuf> {
         return Err(invalid("invalid program path"));
     }
     if bytes.iter().any(|b| matches!(b, b'/' | b'\\' | b':')) {
-        let file = Path::new(name);
-        if !file.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe")) {
-            let mut exe = name.to_owned();
-            exe.push(".exe");
-            if Path::new(&exe).is_file() {
-                return Ok(exe.into());
-            }
-        }
-        return Ok(file.to_owned());
+        return Ok(PathBuf::from(name));
     }
     let mut file = name.to_owned();
     if !bytes.contains(&b'.') {

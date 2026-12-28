@@ -6,7 +6,6 @@ from collections import Counter
 import json
 import os
 from pathlib import Path
-import re
 import signal
 import subprocess
 import sys
@@ -17,18 +16,25 @@ WINDOWS = os.name == "nt"
 PLATFORM_CASES = {
     "p3-defer-crlf-lines": ("read strips CR on Windows", "2\n2\n", "1\n1\n"),
 }
-# Recorded compatibility gaps. Scope each entry to the host and both full
-# stdout strings, with zero status and empty stderr on both sides.
+# Intentional platform differences. Match both full exit statuses and both streams.
+WINDOWS_MODE_ERROR = ("chmod: this Unix mode cannot be enforced with Windows ACLs; "
+                      "use a-w/a+w for the read-only attribute\n")
 KNOWN_CASES = {
-    ("win32", "umask-cp-new-and-existing"): (
-        "native cp and Git Bash cp report different Windows file modes (W04)",
-        "new 640\nold 640\n", "new 644\nold 644\n",
+    ("win32", "umask-subshell-applies"): (
+        "umask shell state is inherited; Windows file modes are attribute projections",
+        (0, "0077\n0077\n0022\na 644\nd 755\nd/e 755\nr 644\nc 644\nt 644\next 644\nb 644\n", ""),
+        (0, "0077\n0077\n0022\na 666\nd 777\nd/e 777\nr 666\nc 666\nt 666\next 666\nb 666\n", WINDOWS_MODE_ERROR),
     ),
-}
-MISSING_STAT = {
-    "umask-subshell-applies": ("0077\n0077\n0022\n", ("chmod", "stat")),
-    "umask-cmdsubst-pipeline": ("0007\n0022\n", ("stat",)),
-    "umask-cp-new-and-existing": ("", ("chmod", "chmod", "stat")),
+    ("win32", "umask-cmdsubst-pipeline"): (
+        "umask shell state is inherited; Windows does not apply Unix creation modes",
+        (0, "0007\n0022\ncs 644\np 644\ntop 644\n", ""),
+        (0, "0007\n0022\ncs 666\np 666\ntop 666\n", ""),
+    ),
+    ("win32", "umask-cp-new-and-existing"): (
+        "Windows rejects Unix chmod modes and reports the file read-only attribute",
+        (0, "new 640\nold 640\n", ""),
+        (0, "new 666\nold 666\n", WINDOWS_MODE_ERROR * 2),
+    ),
 }
 
 
@@ -113,7 +119,7 @@ def classify(name, bash, flash, raw_match, platform):
     known = KNOWN_CASES.get((platform, name))
     if known:
         reason, before, after = known
-        if bash == (0, before, "") and flash == (0, after, ""):
+        if bash == before and flash == after:
             return "known-difference", reason
     if windows and bash[0] == flash[0] == 0:
         if name in PLATFORM_CASES:
@@ -126,11 +132,6 @@ def classify(name, bash, flash, raw_match, platform):
         if ("jq: command not found" in bash[2] and bash[1].endswith(bash_tail)
                 and flash[1] == bash[1][:-len(bash_tail)] + flash_tail):
             return "missing-reference", "reference has no jq"
-    if windows and name in MISSING_STAT and (bash[0], flash[0]) == (0, 127):
-        out, tools = MISSING_STAT[name]
-        missing = tuple(re.findall(r": (\w+): command not found$", flash[2], re.M))
-        if flash[1] == out and missing == tools and len(flash[2].splitlines()) == len(tools):
-            return "missing-candidate", "missing Windows tools: " + ", ".join(dict.fromkeys(tools))
     return "behavior-difference", "exit status or standard output differs"
 
 
