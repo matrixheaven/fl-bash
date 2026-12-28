@@ -87,12 +87,12 @@ class Console:
 
     @classmethod
     @contextmanager
-    def open(cls, argv, cwd, env):
+    def open(cls, argv, cwd, env, *, columns=100, rows=25):
         session = cls()
         with ExitStack() as stack:
             inputs = stack.enter_context(pipe())
             outputs = stack.enter_context(pipe())
-            check_hresult(create_console(Coord(100, 25), inputs[0], outputs[1], 0, c.byref(session.console)))
+            check_hresult(create_console(Coord(columns, rows), inputs[0], outputs[1], 0, c.byref(session.console)))
             stack.callback(session.close_host)
             for pair, index in ((inputs, 0), (outputs, 1)):
                 win.CloseHandle(pair[index])

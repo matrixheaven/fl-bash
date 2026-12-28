@@ -322,8 +322,22 @@ pub(super) mod win {
         }
 
         pub fn column(&self) -> usize {
-            self.info()
-                .map_or(0, |info| info.dwCursorPosition.X.max(0) as usize)
+            self.cursor_position().0
+        }
+
+        pub fn cursor_position(&self) -> (usize, usize) {
+            self.info().map_or((0, 0), |info| (
+                info.dwCursorPosition.X.max(0) as usize,
+                info.dwCursorPosition.Y.max(0) as usize,
+            ))
+        }
+
+        pub fn row_geometry(&self) -> (usize, usize, usize) {
+            self.info().map_or((80, 0, 25), |info| (
+                info.dwSize.X.clamp(2, 32767) as usize,
+                info.dwCursorPosition.Y.max(0) as usize,
+                info.dwSize.Y.max(1) as usize,
+            ))
         }
 
         fn info(&self) -> Option<CONSOLE_SCREEN_BUFFER_INFO> {

@@ -6,7 +6,7 @@ use super::terminal::{
 use crate::shell::Shell;
 use std::fmt::Write as _;
 use unicode_segmentation::UnicodeSegmentation;
-use unicode_width::UnicodeWidthStr;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 #[derive(Clone, Default)]
 struct Buffer {
@@ -68,6 +68,19 @@ struct Position {
 }
 
 impl Position {
+    fn wraps(self, grapheme: &str, width: usize) -> bool {
+        if grapheme == "\t" { return self.col == width; }
+        if grapheme.contains(['\r', '\n']) { return false; }
+        let cells = grapheme.width();
+        let extra_margin = grapheme.chars().nth(1).is_some() && self.col > 0;
+        self.col + cells > width
+            // ConHost can advance to the next row while writing a combining
+            // scalar after its base filled the last cell. Wrap the cluster as
+            // a unit while there is room to draw it on the next row.
+            || (extra_margin
+                && self.col + grapheme.chars().map(|c| c.width().unwrap_or(0).max(1)).sum::<usize>() >= width)
+    }
+
     fn advance(&mut self, grapheme: &str, width: usize, screen: &mut String) {
         if matches!(grapheme, "\r\n" | "\n") {
             self.row += 1;
@@ -81,7 +94,7 @@ impl Position {
             return;
         }
         let tab = grapheme == "\t";
-        if tab && self.col == width {
+        if self.wraps(grapheme, width) {
             screen.push_str("\r\n");
             self.row += 1;
             self.col = 0;
@@ -91,11 +104,6 @@ impl Position {
         } else {
             grapheme.width()
         };
-        if self.col + cells > width {
-            screen.push_str("\r\n");
-            self.row += 1;
-            self.col = 0;
-        }
         if tab {
             screen.extend(std::iter::repeat_n(' ', cells));
         } else {
@@ -119,6 +127,7 @@ struct Screen<'a> {
     pos: Position,
     end: Position,
     width: usize,
+    origin_row: usize,
 }
 
 impl Screen<'_> {
@@ -132,11 +141,17 @@ impl Screen<'_> {
     }
 
     fn draw(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool) {
-        self.width = self.console.width();
+        let (width, row, height) = self.console.row_geometry();
+        self.width = width;
         let mut out = String::new();
         if redraw {
-            Self::move_to(&mut out, self.pos, Position::default());
+            self.origin_row = self.origin_row.min(height - 1);
+            // The host can reflow the old edit on resize. Its live cursor row
+            // supersedes the previous width's logical cursor offset.
+            Self::move_to(&mut out, Position { row, col: 0 }, Position { row: self.origin_row, col: 0 });
             out.push_str("\x1b[J");
+        } else {
+            self.origin_row = row;
         }
         // Explicit CR keeps the prompt position stable even if the last command
         // did not end with a newline. The caller starts a fresh row in that case.
@@ -146,9 +161,7 @@ impl Screen<'_> {
         for (at, g) in line.text.grapheme_indices(true) {
             if line.cursor == at {
                 target = end;
-                if (g == "\t" && end.col == self.width)
-                    || (g != "\t" && !g.contains('\n') && end.col + g.width() > self.width)
-                {
+                if end.wraps(g, self.width) {
                     target = Position {
                         row: end.row + 1,
                         col: 0,
@@ -156,16 +169,37 @@ impl Screen<'_> {
                 }
             }
             end.advance(g, self.width, &mut out);
+            if g.chars().nth(1).is_some() && !g.contains(['\r', '\n']) {
+                // Console hosts can charge cells for combining marks and ZWJ
+                // sequences differently. Keep the cluster intact and use the
+                // column the host actually moved to for the rest of this draw.
+                self.console.write(&out);
+                out.clear();
+                let (column, live_row) = self.console.cursor_position();
+                if live_row < self.origin_row + end.row {
+                    self.origin_row = live_row.saturating_sub(end.row);
+                } else {
+                    end.row = live_row.saturating_sub(self.origin_row);
+                }
+                end.col = column;
+            }
         }
         if line.cursor == line.text.len() {
             target = end;
         }
-        if target != end {
-            Self::move_to(&mut out, end, target);
-        }
         self.pos = target;
         self.end = end;
         self.console.write(&out);
+        let (_, live_end_row, _) = self.console.row_geometry();
+        self.origin_row = live_end_row.saturating_sub(end.row);
+        if target != end {
+            out.clear();
+            Self::move_to(&mut out, Position { row: live_end_row, col: 0 }, Position {
+                row: (self.origin_row + target.row).min(height - 1),
+                col: target.col.min(width - 1),
+            });
+            self.console.write(&out);
+        }
     }
 
     fn append(&mut self, c: char) -> bool {
@@ -218,6 +252,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell) -> Option<Inp
         pos: Position::default(),
         end: Position::default(),
         width: console.width(),
+        origin_row: 0,
     };
     if console.column() != 0 {
         console.write("\r\n");
@@ -476,11 +511,11 @@ mod tests {
         for g in "ab中e\u{301}".graphemes(true) {
             pos.advance(g, 3, &mut out);
         }
-        assert_eq!(out, "ab\r\n中e\u{301}");
-        assert_eq!(pos, Position { row: 1, col: 3 });
+        assert_eq!(out, "ab\r\n中\r\ne\u{301}");
+        assert_eq!(pos, Position { row: 2, col: 1 });
         pos.advance("\t", 3, &mut out);
         assert_eq!(pos, Position { row: 2, col: 3 });
-        assert!(out.ends_with("\r\n   "));
+        assert!(out.ends_with("e\u{301}  "));
     }
 
     #[test]
