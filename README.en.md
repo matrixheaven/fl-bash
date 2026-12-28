@@ -7,7 +7,7 @@
 
 [Native Windows interactive shell roadmap (Chinese)](./docs/ROADMAP.md) · Tasks, acceptance tests, and performance targets for v1.3 through v2.0
 
-A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust for non-interactive CLI & AI agent tool execution — with **no Git Bash, WSL, or MSYS2 dependency**.
+A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust. It supports native interactive terminals, scripts, and CLI and AI agent workloads. It requires no Git Bash, WSL, or MSYS2.
 
 This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
@@ -15,8 +15,8 @@ This standalone private repository is based on [LarryE135/fl-bash](https://githu
 
 ## Highlights
 
-- **Single static binary (~3.12 MiB)**: Only **17** normal Rust crate dependencies on `x86_64-pc-windows-gnu` (all permissive MIT / Apache-2.0 / Unlicense; zero uutils, ICU4X, MinGW runtime DLLs, or network DLLs).
-  - Standard stable release build (`cargo build --release`): ~3.7 MB
+- **Single static binary** with **19** permissively licensed Rust crate dependencies on `x86_64-pc-windows-gnu`. It requires no uutils, ICU4X, MinGW runtime DLLs, or network DLLs.
+  - Standard MSVC stable build (`cargo build --release`): about 3.8 MiB for the v1.3 candidate
   - Nightly `build-std` size-optimized build (`BUILD_STD=1 ./build-dist.sh`): **3.12 MiB** (`3,276,800 B` in `v1.2.3`)
 - **Bash-compatible subset**: incremental line-by-line parsing, pipelines, redirections, heredocs & here-strings, process substitution `<(cmd)`, command substitution `$(...)`, parameter expansion (`${var:-x}`, `${#v}`, `${v%x}`, `${v//a/b}`, `${v:1:2}`, `${v@a}`), arithmetic `$((...))`, indexed & associative arrays, functions & `local` / `readonly -f` / `export -f`, `alias` / `unalias` / `BASH_ALIASES`, `[[ ]]` with `=~`, `trap`, `set -euo pipefail`, `shopt`, `read` (peek + deferred-drain without over-reading pipes/files), `mapfile` / `readarray`, `eval`, `source`, `getopts`, `time`, and streaming `-s` stdin.
 - **All-in-process built-in applets** (zero subprocess overhead for standard text/file pipelines, including in-process fast paths for `xargs` / `find -exec`):
@@ -108,7 +108,7 @@ End-to-end round-trip over the `FSHR` + `FSH1` pipe frame protocol (same per-com
 
 ## Quick Start
 
-### Build and Run `bash.exe` (Windows x64)
+### Build and Run `fsh.exe` (Windows x64)
 
 Run the following in PowerShell 7 with the stable Rust Windows MSVC toolchain and Visual Studio C++ Build Tools installed. Sign in to GitHub CLI with an account that can access this private repository before cloning.
 
@@ -116,12 +116,22 @@ Run the following in PowerShell 7 with the stable Rust Windows MSVC toolchain an
 gh repo clone matrixheaven/fl-bash
 Set-Location fl-bash
 cargo build --release --locked
-Copy-Item .\target\release\flash-sh.exe .\target\release\bash.exe
-.\target\release\bash.exe --version
-.\target\release\bash.exe -lc 'echo hello | tr a-z A-Z'
+Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
+.\target\release\fsh.exe --version
+.\target\release\fsh.exe -lc 'echo hello | tr a-z A-Z'
+.\target\release\fsh.exe
 ```
 
-Run `bash.exe` by path for non-interactive commands and scripts. The shell accepts `-l` for CLI compatibility only.
+These commands only write to the build directory. The separate `fsh.exe` name leaves any existing `bash.exe` in place.
+
+### Interactive Mode
+
+- Launch with terminal stdin and stderr for an interactive session. Use `-i` to force it and `-ic 'command'` to load configuration and run one command. `-c`, `-lc`, and scripts keep their batch startup and `BASH_ENV` behavior.
+- The default configuration is `~/.fshrc`. Use `--bashrc` for `~/.bashrc`, `--rcfile FILE` for a custom file, or `--norc` to skip it. Interactive login mode (`-il`) loads the first readable user login profile, unless you pass `--noprofile`. Windows has no system-wide profile mapping.
+- The Windows editor supports Unicode grapheme clusters, basic Tab completion, arrow-key history, Ctrl+R search, Ctrl+C cancellation, and Ctrl+D on an empty line. `--nolineediting` switches to system line input. Unix uses system line input.
+- Configure `PS1`, `PS2`, and `PROMPT_COMMAND` in your startup file. History defaults to `~/.fsh_history`. Start a command with a space to skip recording it or set `HISTFILE=` to disable persistence. Text entered at `read -s` is hidden and stays out of history.
+
+See the [v1.3 verification record](./docs/ROADMAP.md#v13-acceptance) for test commands and terminal coverage. Readline configuration, programmable completion, and full job control remain on the roadmap.
 
 ### Upstream Prebuilt Binaries (Windows x64)
 
@@ -209,5 +219,5 @@ pwsh -File winsuite/run.ps1 -FlashSh target/release/flash-sh.exe -NoBench
 ## License & Third-Party Notices
 
 - `flash-sh` is licensed under the [MIT License](./LICENSE).
-- See [NOTICE](./NOTICE), [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md), and [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt) for the complete list and license texts of all 17 third-party crates statically linked in the Windows x64 binary (18 total in `Cargo.lock`, including Unix-only `libc`).
+- See [NOTICE](./NOTICE), [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md), and [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt) for the 19 third-party crates linked in the Windows x64 binary and their licenses. `Cargo.lock` lists 20 third-party crates including Unix-only `libc`.
 - See [SECURITY.md](./SECURITY.md) for the process-isolation model and vulnerability reporting, and [CHANGELOG.md](./CHANGELOG.md) for release history.

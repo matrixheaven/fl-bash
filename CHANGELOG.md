@@ -2,6 +2,13 @@
 
 All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
 
+## [Unreleased] · v1.3 interactive shell
+
+- Added automatic terminal detection, explicit interactive and login modes, and isolated startup configuration with `~/.fshrc` as the default. Script, static analysis, and standby entry points retain their startup behavior.
+- Added a persistent session with multiline syntax, `PS1`, `PS2`, `PROMPT_COMMAND`, and recovery from editing and foreground interrupts. The Windows console adapter restores modes when handing input to commands and when the shell exits.
+- Added Windows Unicode line editing, basic Tab completion, and history with filtering and concurrent saves. System line input remains available via `--nolineediting`. The Windows editor adds two permissive Unicode dependencies.
+- Added startup, ConPTY, and Win32 console regression tests and a Windows interactive benchmark. See the [verification record](docs/ROADMAP.md#v13-acceptance) for supported scenarios and remaining terminal checks.
+
 ## [1.2.3] - 2026-12-27
 
 ### Fixed

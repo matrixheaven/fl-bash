@@ -7,7 +7,7 @@
 
 [Windows 原生交互式 Shell 开发路线图](./docs/ROADMAP.md) · v1.3 至 v2.0 的任务清单、验收方法和性能预算
 
-一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell 解释器**（`flash-sh`），专为非交互式 CLI 与 AI Agent 工具调用打造——**无需安装 Git Bash、WSL 或 MSYS2**。
+一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell**（`flash-sh`）。支持原生交互终端，也可运行脚本、CLI 和 AI Agent 工具调用。无需安装 Git Bash、WSL 或 MSYS2。
 
 本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立私有仓库。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
 
@@ -15,8 +15,8 @@
 
 ## 核心特性
 
-- **单文件静态产物（约 3.12 MiB）**：`x86_64-pc-windows-gnu` 目标仅静态链接 **17 个**宽松许可（MIT / Apache-2.0 / Unlicense）Rust crate，零 uutils / ICU4X / MinGW 运行时 DLL，也不链接任何网络 DLL。
-  - 标准 stable 构建（`cargo build --release`）：约 3.7 MB
+- **单文件静态产物**：`x86_64-pc-windows-gnu` 目标静态链接 **19 个**宽松许可（MIT / Apache-2.0 / Unlicense）Rust crate，零 uutils / ICU4X / MinGW 运行时 DLL，也不链接任何网络 DLL。
+  - 标准 MSVC stable 构建（`cargo build --release`）：v1.3 候选约 3.8 MiB
   - Nightly `build-std` 体积优化构建（`BUILD_STD=1 ./build-dist.sh`）：**3.12 MiB**（`v1.2.3` 实测 `3,276,800 B`）
 - **高兼容 Bash 语法子集**：增量逐行解析、管道、重定向、Heredoc 与 Here-string、进程替换 `<(cmd)`、命令替换 `$(...)`、参数展开（`${var:-x}` / `${#v}` / `${v%x}` / `${v//a/b}` / `${v:1:2}` / `${v@a}`）、算术展开 `$((...))`、索引与关联数组、函数与 `local` / `readonly -f` / `export -f`、`alias` / `unalias` / `BASH_ALIASES`、`[[ ]]` 与 `=~` 正则、`trap`、`set -euo pipefail`、`shopt`、`read`（无过读管道/文件）、`mapfile` / `readarray`、`eval`、`source`、`getopts`、`time` 及流式 `-s` 标准输入。
 - **全内置就地执行 Applet**（常用文本/文件管道不再反复创建子进程，含 `xargs`/`find -exec` 进程内快路径）：
@@ -108,7 +108,7 @@
 
 ## 快速开始
 
-### 构建并运行 `bash.exe`（Windows x64）
+### 构建并运行 `fsh.exe`（Windows x64）
 
 在 PowerShell 7 中运行以下命令。构建使用 Rust stable 的 Windows MSVC 工具链和 Visual Studio C++ Build Tools。克隆私有仓库前，请通过 GitHub CLI 登录有访问权限的账号。
 
@@ -116,12 +116,22 @@
 gh repo clone matrixheaven/fl-bash
 Set-Location fl-bash
 cargo build --release --locked
-Copy-Item .\target\release\flash-sh.exe .\target\release\bash.exe
-.\target\release\bash.exe --version
-.\target\release\bash.exe -lc 'echo hello | tr a-z A-Z'
+Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
+.\target\release\fsh.exe --version
+.\target\release\fsh.exe -lc 'echo hello | tr a-z A-Z'
+.\target\release\fsh.exe
 ```
 
-`bash.exe` 可按路径用于非交互式命令和脚本。`-l` 仅用于兼容现有调用参数。
+以上命令只写入构建目录。使用独立的 `fsh.exe` 可以保留系统中已有的 `bash.exe`。
+
+### 交互模式
+
+- 直接启动时，标准输入和标准错误都连接终端便进入交互模式。`-i` 可强制启用，`-ic '命令'` 加载配置后执行一次。`-c`、`-lc` 和脚本保留原有批处理与 `BASH_ENV` 行为。
+- 默认读取 `~/.fshrc`。`--bashrc` 使用 `~/.bashrc`，`--rcfile FILE` 指定配置，`--norc` 跳过。交互登录模式（`-il`）读取首个可读的用户登录配置，可用 `--noprofile` 跳过。Windows 没有系统级 profile 映射。
+- Windows 原生编辑支持 Unicode 字符簇、Tab 基础补全、方向键历史、Ctrl+R 搜索、Ctrl+C 取消和空行 Ctrl+D 退出。`--nolineediting` 使用系统行输入。Unix 使用系统行输入。
+- `PS1`、`PS2` 和 `PROMPT_COMMAND` 可配置。历史默认保存在 `~/.fsh_history`，行首空格可跳过该条命令。设置 `HISTFILE=` 可关闭保存。`read -s` 的回答不会回显或记入历史。
+
+当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP.md#v13-acceptance)。Readline 配置、可编程补全和完整作业控制仍在路线图中。
 
 ### 上游预编译二进制（Windows x64）
 
@@ -209,5 +219,5 @@ pwsh -File winsuite/run.ps1 -FlashSh target/release/flash-sh.exe -NoBench
 ## 许可与声明
 
 - `flash-sh` 采用 [MIT License](./LICENSE) 开源。
-- Windows x64 静态产物链接的全部 17 个第三方 crate（`Cargo.lock` 含 Unix 专属 `libc` 共 18 个）清单与完整许可文本见 [NOTICE](./NOTICE)、[THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md) 与 [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt)。
+- Windows x64 静态产物链接的全部 19 个第三方 crate（`Cargo.lock` 含 Unix 专属 `libc` 共 20 个）清单与完整许可文本见 [NOTICE](./NOTICE)、[THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md) 与 [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt)。
 - 进程隔离边界与漏洞上报见 [SECURITY.md](./SECURITY.md)，版本演进记录见 [CHANGELOG.md](./CHANGELOG.md)。

@@ -1,6 +1,6 @@
 # 第三方组件许可清单（`flash-sh.exe` / `x86_64-pc-windows-gnu`）
 
-`flash-sh.exe` 由本仓库（https://github.com/LarryE135/fl-bash ）的 Rust 源码（MIT）静态编译而成。下表是 `x86_64-pc-windows-gnu` 目标下实际进入构建图的全部 normal 依赖 crate（`cargo metadata --filter-platform x86_64-pc-windows-gnu`，共 17 个；`Cargo.lock` 中另含仅用于 Unix 目标的 `libc`）。
+`flash-sh.exe` 由 Rust 源码（MIT）静态编译而成。`cargo metadata --filter-platform x86_64-pc-windows-gnu` 确认 Windows 构建图有 19 个常规依赖。下表另外列出 `Cargo.lock` 中仅用于 Unix 目标的 `libc`。
 
 多许可（`A OR B`）的 crate 按其中任一许可使用；发行二进制选用 MIT（有 MIT 选项时），否则 Apache-2.0。
 各 crate 所选许可的**全文与版权声明**见同目录的 [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt)。
@@ -23,5 +23,7 @@
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | https://github.com/rust-lang/rustc-hash |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | typenum | 1.20.1 | MIT OR Apache-2.0 | https://github.com/paholg/typenum |
+| unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
+| unicode-width | 0.2.2 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-width |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |

@@ -1669,9 +1669,11 @@ impl Parser {
                         (_, None) => push_lit(&mut parts, '\\'),
                         (_, Some('\n')) => {
                             self.pos += 1;
+                            self.trailing_cont |= self.pos == self.s.len();
                         }
                         (_, Some('\r')) if self.peek_at(1) == Some('\n') => {
                             self.pos += 2;
+                            self.trailing_cont |= self.pos == self.s.len();
                         }
                         (Mode::Normal | Mode::Assign | Mode::Param, Some(n)) => {
                             self.pos += 1;

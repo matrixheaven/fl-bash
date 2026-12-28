@@ -1,6 +1,6 @@
 # fl-bash 开发路线图 · Windows 原生交互式 Shell
 
-> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　I01，分流启动模式。
+> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　补齐 I09 的真实输入法和缩放显示验收，以及 I12 的 VS Code 终端验收。
 >
 > **使用方法**　从最早的未勾选任务开始。做完一项，补上测试、提交号和验收记录，再勾选并更新「下一项」。版本号表示建议的交付顺序，尚未发布的行为均为设计目标。
 
@@ -81,7 +81,7 @@
 
 | 现有实现 | 可以复用的能力 | 建议修改的位置 |
 |---|---|---|
-| [main.rs](../src/main.rs) | 参数解析、`run_bash_env`、`execute_stdin`、`finish_execute` | 在执行前一次性决定模式。当前 `-i` 和 `-l` 仅被接受，未启用对应语义 |
+| [main.rs](../src/main.rs) | 参数解析、`run_bash_env`、`execute_stdin`、`finish_execute` | 在执行前一次性决定交互和登录模式 |
 | [parser.rs](../src/parser.rs) 与 [shell.rs](../src/shell.rs) | `parse_next_line`、`ParseError.incomplete`、`run_stdin_stream`、`run_top_line` | 提取可共享的完整性判断。交互层处理重试，脚本入口保留退出策略 |
 | [expand.rs](../src/expand.rs) | `prompt_expand` 的部分提示符转义、`process_subst` | 拆分提示符内容和显示宽度，分离流式传输与文件回退 |
 | [builtins.rs](../src/builtins.rs) 与 [jobs.rs](../src/jobs.rs) | `read`、`mapfile`、`jobs`、`wait`、`disown`、作业表及取消标记 | 统一标准输入交接，区分前台、后台和进程替换任务 |
@@ -89,11 +89,11 @@
 | [path.rs](../src/path.rs)、[fast.rs](../src/fast.rs)、[applets](../src/applets/mod.rs) | 路径转换、进程内执行、工具注册 | 补全与实际执行共享查找规则，新增工具同时验证多种执行路径 |
 | [check.rs](../src/check.rs) 与 [安全边界](../SECURITY.md) | 静态检查与 AST 摘要 | 新语法同步更新检查器，分析过程不运行配置、补全或提示符命令 |
 
-建议新建 `src/interactive/`，将会话循环、终端适配、编辑、提示符、历史和补全按职责拆开。会话持有一个长期存在的 `Shell`。编辑缓冲区、终端句柄和历史缓存只归会话所有，避免在管道或子 Shell 克隆时复制。优先使用已有 `windows-sys`，新增依赖要对照[依赖约定](../CONTRIBUTING.md)记录体积与许可证变化。
+[`src/interactive/`](../src/interactive/) 将会话循环、终端适配、编辑、提示符、历史和补全按职责拆开。会话持有一个长期存在的 `Shell`。编辑缓冲区、终端句柄和历史缓存只归会话所有，避免在管道或子 Shell 克隆时复制。Windows 编辑器复用 `windows-sys`，并用 `unicode-segmentation` 和 `unicode-width` 计算字符簇与列宽。[依赖许可](../THIRD_PARTY_LICENSES.md)
 
 ### 2.2 启动行为矩阵
 
-以下是 v1.3 的建议默认值。将「输入来自哪里」「是否交互」「是否登录」「能否使用行编辑」分成四个独立判断，避免组合参数互相覆盖。
+以下是 v1.3 的启动规则。输入来源、交互模式、登录状态和行编辑能力分别判断。
 
 | 入口 | 会话与配置 | 可观察的结果 |
 |---|---|---|
@@ -102,11 +102,11 @@
 | `fsh -i` 或 `fsh -il` | 强制交互。后者加载登录配置 | 无可用控制台时退到逐行输入，避免向管道发送屏幕控制序列 |
 | `fsh -ic '…'` | 交互语义，命令来自 `-c` | 加载相应配置，只执行一次，完成后退出，不等待下一行 |
 | `fsh -c '…'`、脚本、管道输入 | 非交互，保留现有 `BASH_ENV` 规则 | 不初始化编辑器、历史、主题或 Git 查询 |
-| `fsh -lc '…'` | 建议默认沿用本项目的快速启动行为 | 不突然执行用户登录脚本。完整登录兼容行为需显式启用并单测 |
+| `fsh -lc '…'` | 默认沿用非交互快速启动 | `shopt -q login_shell` 返回成功，保留 `BASH_ENV`，跳过登录配置 |
 | `--standby`、工具多调用入口 | 保持各自的输入契约 | 预热握手前没有提示输出，单次命令读不到协议流 |
 | `--check=read-only`、`--inspect`、`-n` | 禁止执行用户启动脚本和交互钩子 | 放入会写标记文件的配置，分析后标记仍不存在 |
 
-**启动文件建议**　独立入口 `fsh` 的非登录交互会话优先读取 `~/.fshrc`。提供显式 Bash 兼容配置以读取 `~/.bashrc`，或让用户在 `.fshrc` 中自行 `source`。登录兼容模式按顺序选取首个可读的 `~/.bash_profile`、`~/.bash_login`、`~/.profile`，退出时验证 `~/.bash_logout`。列出 Windows 对系统级 profile 的映射。支持 `--norc`、`--noprofile` 与显式配置路径。默认不自动加载两套用户配置。此处和 `-lc` 的选择属于待验证的产品决策，需要写入发行说明。
+**启动文件**　非登录交互会话默认读取 `~/.fshrc`。`--bashrc` 改用 `~/.bashrc`，`--rcfile FILE` 指定配置，`--norc` 跳过。交互登录模式按顺序选取首个可读的 `~/.bash_profile`、`~/.bash_login`、`~/.profile`，退出时读取 `~/.bash_logout`。`--noprofile` 跳过登录和退出配置。Unix 先读 `/etc/profile`，Windows 没有系统级 profile 映射。
 
 ### 2.3 终端所有权
 
@@ -131,7 +131,7 @@
 
 - **差分。** Git Bash 对照原始一致 479/490，规范化后 483/490。剩余 7 项包含 3 项 Windows 行为差异、3 项候选缺少工具和 1 项参照缺少 jq。故意改变退出码与两端同时超时，均由严格模式判为失败。[运行器验证](../tests/conformance/verify_runner.py)
 - **CI 差分基线。** Windows CI 的 PATH 包含本机测试缺少的工具，规范化后为 485/490。两项 `umask` 差异与上次 CI 的退出码和输出相同，分别由 C05 和 W04 跟踪。Linux 固定参照 GNU Bash 5.3.0 后为 489/490，剩余 `p4-defer-test-t-and-p` 检查了错误的标准输入描述符，由 C01 跟踪。三项只有在平台、退出码及两个输出流都符合记录时才归类为 `known-difference`，仍保留在报告中。
-- **终端。** 回显、100 → 72 列缩放、Ctrl+C 和两种启动形式均通过。当前 `fsh` 和 `fsh -i` 的 `$-` 都没有 `i`。I01 实现后在 CI 将冒烟测试切换为 `--expect-interactive`。[终端冒烟测试](../tests/windows/terminal_smoke.py)
+- **终端。** 准备阶段的回显、100 → 72 列缩放、Ctrl+C 和两种启动形式均通过。当时 `fsh` 和 `fsh -i` 的 `$-` 都没有 `i`。v1.3 的 CI 已切换为 `--expect-interactive`。[终端冒烟测试](../tests/windows/terminal_smoke.py)
 - **清理。** 用旧二进制复现超时及 Ctrl+C 均可留下 `.ps` 文件。新二进制在同样测试中只保留预先放入的哨兵文件。调用外部 Python 按路径打开临时文件仍能成功，超时时待执行的输出消费者不会被启动。[清理测试](../tests/compat-edge/procsub_cleanup.py)
 - **基础回归。** Windows Rust 164 项、内置 jq 181 项、Windows 进程树 35 项及预热 5 项通过。
 
@@ -156,11 +156,11 @@ B05 将临时文件登记和退出清理放在同一把锁内，避免超时与�
 
 先用系统行输入验证执行循环，保留一个不依赖高级编辑功能的回退路径。
 
-- [ ] **I01 分流启动模式。** 按第 2 节矩阵为参数组合和句柄类型写表驱动测试。实现 `-i`、`-l`、`--login` 及组合参数，更新 `$-`、`shopt -q login_shell` 和帮助。验证 `-c`、脚本、`-s`、静态分析、预热协议没有新增输出。
-- [ ] **I02 建立终端适配层。** 保存输入和输出模式、光标状态，支持读取、换行、刷新与恢复。用会修改控制台模式的测试子程序覆盖正常退出、非零退出和无法启动。父终端应恢复回显，重定向文件中不得出现 VT 控制字符。
-- [ ] **I03 复用解析器完成会话循环。** 每轮区分完整、待续和错误三种结果。待续使用 `PS2`，错误清空本次输入并设置状态 2，成功只执行一次。覆盖引号、反斜杠续行、`if`、函数、管道、Heredoc，验证同一会话的变量、别名、函数、工作目录和退出码能够保留。
-- [ ] **I04 分离错误与退出。** 为 `Flow` 各分支写出交互和脚本预期，覆盖错误展开、命令不存在、`return`、`set -e`、`exit 7` 与 EOF。按 GNU Bash 参照验证哪些错误应回到提示符。显式退出必须只运行一次 `EXIT` trap，并向父进程返回正确状态。
-- [ ] **I05 实现前台中断。** 编辑时 Ctrl+C 放弃整段输入，包括等待中的 Heredoc。执行时中断当前前台作业，包括内置循环、阻塞读取、原生子进程和混合管道。无自定义 trap 时下一条 `echo $?` 应得到 130，后台哨兵继续运行，非交互超时仍返回 124。
+- [x] **I01 分流启动模式。** 按第 2 节矩阵为参数组合和句柄类型写表驱动测试。实现 `-i`、`-l`、`--login` 及组合参数，更新 `$-`、`shopt -q login_shell` 和帮助。验证 `-c`、脚本、`-s`、静态分析、预热协议没有新增输出。
+- [x] **I02 建立终端适配层。** 保存输入和输出模式、光标状态，支持读取、换行、刷新与恢复。用会修改控制台模式的测试子程序覆盖正常退出、非零退出和无法启动。父终端应恢复回显，重定向文件中不得出现 VT 控制字符。
+- [x] **I03 复用解析器完成会话循环。** 每轮区分完整、待续和错误三种结果。待续使用 `PS2`，错误清空本次输入并设置状态 2，成功只执行一次。覆盖引号、反斜杠续行、`if`、函数、管道、Heredoc，验证同一会话的变量、别名、函数、工作目录和退出码能够保留。
+- [x] **I04 分离错误与退出。** 为 `Flow` 各分支写出交互和脚本预期，覆盖错误展开、命令不存在、`return`、`set -e`、`exit 7` 与 EOF。按 GNU Bash 参照验证哪些错误应回到提示符。显式退出必须只运行一次 `EXIT` trap，并向父进程返回正确状态。
+- [x] **I05 实现前台中断。** 编辑时 Ctrl+C 放弃整段输入，包括等待中的 Heredoc。执行时中断当前前台作业，包括内置循环、阻塞读取、原生子进程和混合管道。无自定义 trap 时下一条 `echo $?` 应得到 130，后台哨兵继续运行，非交互超时仍返回 124。
 
 Windows 的 `CTRL_C_EVENT` 无法可靠地限制到指定的进程组。控制台回调只记录事件并唤醒等待者，由会话代码处理取消。分别验证共享控制台广播、可协作取消的内置命令和独立前台 Job Object，避免向整个共享控制台重复广播。用超时兜底时只回收当前前台任务。将 Ctrl+Break、窗口关闭和父进程消失作为独立用例。
 
@@ -183,15 +183,45 @@ exit 7
 
 ### 4.2 配置、编辑与日常操作
 
-- [ ] **I06 实现启动文件。** 按第 2 节约定，在临时 HOME 中给每个配置写入不同标记，验证加载顺序、只加载一次、缺失或不可读时的诊断，以及 `--norc`、`--noprofile`、`--rcfile`。用含空格的中文 HOME 和两个并行会话复测。
-- [ ] **I07 实现提示符。** 支持 `PS1`、`PS2`、`PROMPT_COMMAND` 和常用转义。测试 `\u`、`\h`、`\w`、`\W`、`\$` 与 `\[...\]` 的不可见区域。后者不占显示列。验证上一条命令的状态可被提示符读取，重绘和窗口缩放不会重复执行钩子。
-- [ ] **I08 行编辑。** 支持左右移动、Home、End、退格、Delete、Ctrl+A/E/U/K/W、Ctrl+L。空行 Ctrl+D 退出，非空行按编辑语义处理。用纯按键序列测试行首、行尾、撤销和跨行删除，原始缓冲区与最终执行文本须一致。
+- [x] **I06 实现启动文件。** 按第 2 节约定，在临时 HOME 中给每个配置写入不同标记，验证加载顺序、只加载一次、缺失或不可读时的诊断，以及 `--norc`、`--noprofile`、`--rcfile`。用含空格的中文 HOME 和两个并行会话复测。
+- [x] **I07 实现提示符。** 支持 `PS1`、`PS2`、`PROMPT_COMMAND` 和常用转义。测试 `\u`、`\h`、`\w`、`\W`、`\$` 与 `\[...\]` 的不可见区域。后者不占显示列。验证上一条命令的状态可被提示符读取，重绘和窗口缩放不会重复执行钩子。
+- [x] **I08 行编辑。** 支持左右移动、Home、End、退格、Delete、Ctrl+A/E/U/K/W、Ctrl+L。空行 Ctrl+D 退出，非空行按编辑语义处理。用纯按键序列测试行首、行尾、撤销和跨行删除，原始缓冲区与最终执行文本须一致。
 - [ ] **I09 中文与宽字符。** 分开记录 UTF-8 字节位置、可编辑的字符簇和终端显示列。覆盖中文输入法提交、组合音标、Emoji、制表符和窄窗口换行。缩放后再插入或删除字符，确保光标位置正确、没有残影或半个字符。
-- [ ] **I10 历史记录。** 先做内存历史、上下键、草稿恢复、Ctrl+R 搜索和 `history`，再支持 `HISTFILE`、`HISTSIZE`、`HISTFILESIZE`、`HISTCONTROL` 和 `HISTIGNORE`。默认独立历史文件。验证关闭持久化、并发追加、多行命令和防止敏感输入落盘，`read -s` 的回答不得写入历史。
-- [ ] **I11 基础 Tab 补全。** 识别命令位置和参数位置，覆盖函数、内建命令、Applet、PATH、文件和目录。验证引号、空格、中文、盘符、反斜杠和重复候选。按 Tab 不执行当前行中的命令替换。候选插入后用打印参数的程序核对实际参数。
+- [x] **I10 历史记录。** 先做内存历史、上下键、草稿恢复、Ctrl+R 搜索和 `history`，再支持 `HISTFILE`、`HISTSIZE`、`HISTFILESIZE`、`HISTCONTROL` 和 `HISTIGNORE`。默认独立历史文件。验证关闭持久化、并发追加、多行命令和防止敏感输入落盘，`read -s` 的回答不得写入历史。
+- [x] **I11 基础 Tab 补全。** 识别命令位置和参数位置，覆盖函数、内建命令、Applet、PATH、文件和目录。验证引号、空格、中文、盘符、反斜杠和重复候选。按 Tab 不执行当前行中的命令替换。候选插入后用打印参数的程序核对实际参数。
 - [ ] **I12 终端交接与发布回归。** 轮流运行 `read -r`、读取标准输入的外部程序、嵌套 `fsh` 和全屏程序。每次退出后继续编辑命令。将首次验收脚本加入 CI，补齐 Windows Terminal、传统控制台和 VS Code 的人工测试记录。
 
 **v1.3 完成条件**　B01–B05 与 I01–I12 有验收记录。同一会话连续中断 100 次仍能输入，关闭会话后没有遗留的测试子进程或临时文件。脚本模式不读取交互配置，不新增常驻线程。
+
+<a id="v13-acceptance"></a>
+
+### 4.3 v1.3 候选验收记录
+
+| 项目 | 已验证 | 待确认或边界 |
+|---|---|---|
+| I01、I06 启动 | 自动与强制交互、登录配置顺序、中文空格 HOME、缺失与读取失败、`-c`、`-lc`、`-s`、脚本及静态模式隔离 | `-lc` 保留项目原有快速启动 |
+| I02、I12 终端交接 | ConPTY 中的 `read`、外部标准输入、嵌套 Shell、全屏测试程序，以及子程序失败或更改输入模式后的恢复。独立 Win32 控制台与 Windows Terminal 1.25.3551.0 通过会话、Ctrl+C、退出码和模式恢复测试 | VS Code 集成终端未测。正常退出回收了测试子进程。宿主窗口关闭和父进程异常退出仍需单独验收 |
+| I03、I04 会话状态 | 多行结构、Heredoc、反斜杠续行、错误后继续输入、变量、别名、函数、目录和进程号保留。`exit 7` 与 EOF 均验证返回值和一次 `EXIT` trap | 显式启用 `set -e` 后，未受保护的失败会结束交互会话 |
+| I05 前台中断 | 编辑与 Heredoc 取消，`sleep`、内置循环、阻塞 `read`、原生进程和混合管道中断，Ctrl+Break，连续 100 次取消和后台哨兵存活。超时仍返回 124 | Windows 进程按测试覆盖的控制台场景取消。暂停、继续和完整作业控制由 C07–C08 跟踪 |
+| I07、I08 编辑 | `PS1`、`PS2`、常用转义、`PROMPT_COMMAND` 保留上一条状态，重绘不额外运行钩子。基础光标移动、删除、撤销、清屏、搜索和空行 Ctrl+D；`--nolineediting` 可回退 | Unix 使用系统行输入。提示符支持状态和简单变量插值，命令可放进 `PROMPT_COMMAND`。Readline 配置由 C11 跟踪 |
+| I09 Unicode | 通过已提交的中文、组合音标、Emoji 和字符簇测试。窄窗口缩放后编辑，外部程序收到的参数正确 | 实际输入法组合和终端画面尚未验收。已换行的编辑区在部分宿主缩放时可能留下残影 |
+| I10、I11 历史与补全 | 多行历史、大小限制、过滤、并行追加和关闭持久化。`read -s` 回答不回显、不落盘。Tab 支持字面命令和路径候选，覆盖带空格、中文、引号和 Windows 路径，补全过程不运行命令替换 | 仅支持基础候选和 `history [-c] [count]`；可编程补全由 C10 跟踪 |
+
+本机 Windows 回归覆盖 Rust 169 项、内置 jq 181 项、路径与进程专项 30 项、作业与进程树 35 项、预热 5 项以及进程替换清理。本地 Git Bash 5.3.20 的 490 项文件模式差分仍为原始 479 项一致，规范化后 483 项一致，无新增差异或超时。报告 `target/conformance-v13.json` 保留 3 项平台差异、3 项候选缺少工具和 1 项参照缺少 jq。进程被强制结束或临时文件被独占时，仍可能残留进程替换文件。
+
+**本机资源测量**　Windows 11 10.0.26300、MSVC x64 release 构建。产物为 3,945,472 字节，较基线 `6f4b19c` 增加 90,624 字节（2.35%）。两轮交互首屏中位数分别为 24.14 和 24.06 ms，P95 分别为 24.90 和 38.63 ms。工作集中位数 4.70 MiB、私有提交量 0.60 MiB，60 秒空闲测量中 CPU 时间增量为 0 ms。最新一轮 1,000 次按键的 ConPTY 往返 P95 为 16.04 ms，未达到 5 ms 目标。仅用 Win32 API 回显的对照程序在同样的 ConPTY 下测得 16.05 ms。此次测量无法将 Shell 处理时间与终端链路开销分开。
+
+普通启动的进程树峰值内存与基线均约 5.1 MiB。下表为非交互耗时中位数的变化，每轮每版本测 21 次。按第 9 节的判断口径，五项负载均未出现三轮中两轮回退超过 5%。
+
+| 负载 | 第 1 轮 | 第 2 轮 | 第 3 轮 |
+|---|---:|---:|---:|
+| `-c` 启动 | −7.57% | −1.34% | +2.06% |
+| `-lc` 启动 | −3.51% | +0.34% | +5.48% |
+| 内置管道 | −6.66% | +1.76% | +1.72% |
+| 外部进程 | −4.09% | −0.08% | +0.52% |
+| 预热往返 | +3.07% | +2.68% | −8.15% |
+
+原始样本保存在 `target/v13-before-after.json` 和 `target/v13-interactive.json`。交互延迟包括 ConPTY 内部传输与渲染，测量范围截至收到回显。
 
 <a id="v14"></a>
 
@@ -311,13 +341,13 @@ exit 7
 3. 对每个工作负载计算 `(候选中位数 / 基线中位数 - 1) × 100%`。若三轮中至少两轮超标，复跑并定位。若同一版本自测的波动也超过阈值，先排除测量噪声。
 4. 分别测量关闭增强、默认配置和全部增强。冷启动时的配置读取、按键时的解析、按 Tab 时的文件枚举要能独立计时。新增依赖或可选 Cargo feature 要记录对体积、首屏和非交互调用的影响。
 
-[基线工具](../bench/verify_baseline.py)已覆盖三轮非交互测量。[ConPTY 驱动](../tests/windows/conpty.py)可用于增加交互首屏和按键延迟测量。交互长时资源采样留到 R03。
+[基线工具](../bench/verify_baseline.py)覆盖三轮非交互测量。[Windows 交互测量](../bench/interactive_windows.py)覆盖首屏、至少 1,000 次按键，以及 60 秒的工作集、私有提交量和空闲 CPU 时间。长时资源采样留到 R03。
 
 <a id="verify"></a>
 
 ## 10. 验证命令
 
-以下命令从仓库根目录运行。Windows 使用 PowerShell 7。前几节的交互验收依赖未来实现，本节使用现有仓库入口。输出报告放在 `target/`，分享前删除用户名、绝对路径和环境中的敏感值。
+以下命令从仓库根目录运行。Windows 使用 PowerShell 7。输出报告放在 `target/`，分享前删除用户名、绝对路径和环境中的敏感值。
 
 ### 10.1 Windows 构建与快速回归
 
@@ -340,13 +370,21 @@ python tests/windows/job_control.py $exe
 if ($LASTEXITCODE -ne 0) { throw '进程树测试失败' }
 python tests/compat-edge/standby.py $exe
 if ($LASTEXITCODE -ne 0) { throw '预热协议测试失败' }
-python tests/windows/terminal_smoke.py $exe
+python tests/interactive/startup.py $exe
+if ($LASTEXITCODE -ne 0) { throw '启动配置测试失败' }
+python tests/windows/terminal_smoke.py $exe --expect-interactive
 if ($LASTEXITCODE -ne 0) { throw '终端冒烟测试失败' }
+python tests/windows/interactive_session.py $exe
+if ($LASTEXITCODE -ne 0) { throw '交互会话测试失败' }
+python tests/windows/classic_console.py $exe
+if ($LASTEXITCODE -ne 0) { throw 'Win32 控制台测试失败' }
 python tests/compat-edge/procsub_cleanup.py $exe
 if ($LASTEXITCODE -ne 0) { throw '进程替换清理测试失败' }
 ```
 
 [Windows 旧专项测试](../tests/windows/wintest.py)目前会按映像名结束 `ping.exe`，可能影响其他任务。只在隔离的 CI 或测试虚拟机运行 `python tests/windows/wintest.py $exe --json target/wintest.json`。后续改用本次创建的进程句柄，参考 `job_control.py`。
+
+装有 Windows Terminal 的桌面可加跑 `python tests/windows/classic_console.py $exe --windows-terminal`。该命令会打开一个单独的测试窗口。
 
 ### 10.2 纯 Windows 冒烟测试
 
@@ -396,6 +434,8 @@ python bench/verify_baseline.py $exe --ref $ref --target $target --warmup 3 --ru
 if ($LASTEXITCODE -ne 0) { throw '同产物性能对照失败' }
 python bench/verify_baseline.py $exe --ref $ref --target $target --against target/flash-sh-prep-before.exe --warmup 3 --runs 21 --json target/prep-before-after.json
 if ($LASTEXITCODE -ne 0) { throw '修改前后性能对照失败' }
+python bench/interactive_windows.py $exe --control-keys 1000 --json target/v13-interactive.json
+if ($LASTEXITCODE -ne 0) { throw '交互性能测量失败' }
 ```
 
 ### 10.4 Linux 参照

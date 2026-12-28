@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-pub const BUILTINS: &str = ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs ulimit disown help times caller enable";
+pub const BUILTINS: &str = ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs ulimit disown help times caller enable history";
 
 pub fn is_special_builtin(name: &str) -> bool {
     matches!(
@@ -24,7 +24,7 @@ pub fn is_builtin(name: &str) -> bool {
             | "set" | "shift" | "exit" | "return" | "break" | "continue" | "eval" | "source" | "." | "test" | "[" | "read" | "type"
             | "command" | "which" | "hash" | "wait" | "trap" | "getopts" | "let" | "shopt" | "exec" | "pushd" | "popd" | "dirs"
             | "umask" | "alias" | "unalias" | "mapfile" | "readarray" | "builtin" | "kill" | "jobs" | "ulimit" | "disown" | "help"
-            | "times" | "caller" | "enable"
+            | "times" | "caller" | "enable" | "history"
     )
 }
 
@@ -53,6 +53,7 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
     Ok(match name {
         ":" | "true" => 0,
         "false" => 1,
+        "history" => crate::interactive::history_builtin(sh, args, io),
         "echo" => echo(sh, args, io),
         "printf" => return printf_builtin(sh, args, io),
         "cd" => cd(sh, args, io),
@@ -3737,6 +3738,7 @@ const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend +extquote +progcomp
 
 pub fn shopt_is_enabled(opts: &crate::shell::Opts, name: &str) -> bool {
     match name {
+        "login_shell" => opts.login_shell,
         "nullglob" => opts.nullglob,
         "dotglob" => opts.dotglob,
         "globstar" => opts.globstar,
@@ -3818,8 +3820,7 @@ pub fn bashopts_string(sh: &Shell) -> String {
     }
     for e in SHOPT_MISC.split(' ') {
         let name = &e[1..];
-        let default_on = e.as_bytes()[0] == b'+';
-        if default_on ^ sh.opts.misc_shopt.iter().any(|x| x == name) {
+        if shopt_is_enabled(&sh.opts, name) {
             names.push(name);
         }
     }
@@ -4014,7 +4015,7 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         ];
         for e in SHOPT_MISC.split(' ') {
             let n = &e[1..];
-            let v = (e.as_bytes()[0] == b'+') ^ sh.opts.misc_shopt.iter().any(|x| x == n);
+            let v = shopt_is_enabled(&sh.opts, n);
             list.push((n, v));
         }
         crate::applets::sort_cold(&mut list, |a, b| a.0.cmp(b.0));
@@ -4052,6 +4053,11 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
             *s
         } else if let Some(entry) = SHOPT_MISC.split(' ').find(|e| &e[1..] == n) {
             let default_on = entry.as_bytes()[0] == b'+';
+            if n == "login_shell" && on.is_some() {
+                sh.err_kv2(io, "shopt", &n, "cannot set option");
+                st = 1;
+                continue;
+            }
             if let Some(v) = on {
                 if n == "extglob" {
                     crate::parser::EXTGLOB.store(v, std::sync::atomic::Ordering::Relaxed);
@@ -4060,7 +4066,7 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                 if v != default_on { sh.opts.misc_shopt.push(n.into()); }
                 continue;
             }
-            default_on ^ sh.opts.misc_shopt.iter().any(|x| x == n)
+            shopt_is_enabled(&sh.opts, n)
         } else {
             sh.err_kv2(io, "shopt", &(n), "invalid shell option name");
             st = 1;
@@ -5322,7 +5328,8 @@ impl<'a> ByteSrc<'a> {
                     match f.read(&mut b) {
                         Ok(0) => return None,
                         Ok(_) => return Some(b[0]),
-                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted
+                            && !crate::proc::interactive_interrupt() => continue,
                         Err(_) => return None,
                     }
                 }
@@ -5652,6 +5659,7 @@ pub fn read_fast(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, io: 
 fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inline_input: Option<&[u8]>, io: &Io) -> R<i32> {
     let mut timeout: Option<std::time::Duration> = None;
     let mut raw = false;
+    let mut silent = false;
     let mut prompt: Option<&str> = None;
     let mut arr: Option<&str> = None;
     let mut delim: Option<u8> = Some(b'\n');
@@ -5692,7 +5700,8 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
                 };
                 match b {
                     b'r' => raw = true,
-                    b's' | b'e' => {}
+                    b's' => silent = true,
+                    b'e' => {}
                     b'i' => {
                         if take(&mut i, k).is_none() {
                             sh.errf(io, format_args!("read: -i: option requires an argument"));
@@ -5792,6 +5801,11 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
         i += 1;
     }
     let total_extra = extra_len + extra_spill.len();
+    let _quiet = if silent && inline_input.is_none() {
+        crate::interactive::suppress_echo(io, fd)
+    } else {
+        None
+    };
     let extra_at = |idx: usize| -> &str {
         if idx < extra_len { extra_buf[idx] } else { extra_spill[idx - extra_len] }
     };
@@ -8273,7 +8287,7 @@ mod builtin_table_tests {
             assert!(super::is_builtin(b), "{}", b);
             count += 1;
         }
-        assert_eq!(count, 52);
+        assert_eq!(count, 53);
         assert!(!super::is_builtin("ls") && !super::is_builtin("") && !super::is_builtin("[["));
     }
 }

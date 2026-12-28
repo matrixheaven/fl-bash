@@ -1452,7 +1452,7 @@ impl Shell {
                                 msg
                             };
                             self.errf(io, format_args!("{}: {}", pe.name, msg));
-                            return Err(Flow::Exit(self.fatal_status()));
+                            return Err(self.expansion_error());
                         }
                     }
                 }
@@ -1722,7 +1722,7 @@ impl Shell {
                         let msg = self.expand_nosplit(w, io)?;
                         let msg = if msg.is_empty() { "parameter null or not set".to_string() } else { msg };
                         self.errf(io, format_args!("{}: {}", shown, msg));
-                        return Err(Flow::Exit(self.fatal_status()));
+                        return Err(self.expansion_error());
                     }
                     _ => {}
                 }
@@ -1759,7 +1759,7 @@ impl Shell {
         if self.opts.nounset {
             let shown = indirect_shown(pe);
             self.errf(io, format_args!("{}: unbound variable", shown));
-            return Err(Flow::Exit(self.fatal_status()));
+            return Err(self.expansion_error());
         }
         Ok(())
     }
@@ -1776,7 +1776,7 @@ impl Shell {
                 }
             };
             self.errf(io, format_args!("{}: unbound variable", shown));
-            return Err(Flow::Exit(self.fatal_status()));
+            return Err(self.expansion_error());
         }
         Ok(())
     }

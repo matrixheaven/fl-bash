@@ -276,12 +276,17 @@ fn unsupported(err: &io::Error) -> bool {
 
 pub(crate) fn spawn(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option<bool>) -> io::Result<Child> {
     let mut launch = command::Launch::new(cmd)?;
+    let background = super::in_interactive_session()
+        && (matches!(kind, CommandKind::Background) || crate::jobs::current().is_some());
     let tree = CommandTree::prepare(kind, keep_desc)?;
     let streams = Stdio::new(io, launch.is_self)?;
     if let Some(ef) = streams.extra_fds_env() {
         launch.append_env("FLASH_SH_EXTRA_FDS", &ef);
     }
-    create(&launch, &streams, tree, false)
+    if background && launch.is_self {
+        launch.append_env("FLASH_SH_BACKGROUND_CONSOLE", "1");
+    }
+    create(&launch, &streams, tree, false, background)
 }
 
 fn create(
@@ -289,6 +294,7 @@ fn create(
     streams: &Stdio,
     tree: Option<CommandTree>,
     mut suspended: bool,
+    background: bool,
 ) -> io::Result<Child> {
     let handles: Vec<_> = streams.copies.iter().map(AsRawHandle::as_raw_handle).collect();
     let job = tree.as_ref().map(|t| t.job.as_raw_handle());
@@ -315,6 +321,8 @@ fn create(
         let mut flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT;
         if !super::console_attached() {
             flags |= CREATE_NO_WINDOW;
+        } else if background {
+            flags |= CREATE_NEW_PROCESS_GROUP;
         }
         if suspended {
             flags |= CREATE_SUSPENDED;

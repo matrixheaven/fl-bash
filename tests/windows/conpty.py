@@ -106,6 +106,7 @@ class Console:
             job = create_job(None, None)
             checked(job)
             stack.callback(win.CloseHandle, job)
+            session.started_at = time.perf_counter()
             session.process = session._spawn(argv, cwd, env, job)
             stack.callback(win.CloseHandle, session.process)
             stack.callback(terminate_job, job, 1)
@@ -173,13 +174,26 @@ class Console:
     def interrupt(self):
         self.keys(b"\x03")
 
-    def expect(self, pattern, seconds=5):
+    def expect(self, pattern, seconds=5, *, plain=False):
         end = time.monotonic() + seconds
         with self._changed:
             while True:
-                match = re.search(pattern, bytes(self._output[self._offset:]))
+                chunk = bytes(self._output[self._offset:])
+                spans = []
+                if plain:
+                    last = removed = 0
+                    text = bytearray()
+                    for control in re.finditer(rb"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]", chunk):
+                        text.extend(chunk[last:control.start()])
+                        removed += control.end() - control.start()
+                        spans.append((len(text), removed))
+                        last = control.end()
+                    text.extend(chunk[last:])
+                    chunk = bytes(text)
+                match = re.search(pattern, chunk)
                 if match:
-                    self._offset += match.end()
+                    skipped = max((n for i, n in spans if i < match.end()), default=0)
+                    self._offset += match.end() + skipped
                     return match
                 remaining = end - time.monotonic()
                 if remaining <= 0 or self._eof:

@@ -36,7 +36,7 @@ fn probe() -> io::Result<command::Launch> {
 fn suspended_fallback_assigns_before_resume() -> io::Result<()> {
     let tree = CommandTree::prepare(CommandKind::Timeout, None)?.unwrap();
     let job = tree.job.try_clone()?;
-    let mut child = create(&probe()?, &Stdio::new(&Io::default(), false)?, Some(tree), true)?;
+    let mut child = create(&probe()?, &Stdio::new(&Io::default(), false)?, Some(tree), true, false)?;
     assert!(child.wait_for(5000)?.unwrap().success());
     let mut info = JOBOBJECT_BASIC_ACCOUNTING_INFORMATION::default();
     check(unsafe {
@@ -57,7 +57,7 @@ fn suspended_fallback_rejects_a_sealed_job() -> io::Result<()> {
     let tree = CommandTree::prepare(CommandKind::External, None)?.unwrap();
     assert!(CommandTree::set_limits(&tree.job, true));
     let job = tree.job.try_clone()?;
-    assert!(create(&probe()?, &Stdio::new(&Io::default(), false)?, Some(tree), true).is_err());
+    assert!(create(&probe()?, &Stdio::new(&Io::default(), false)?, Some(tree), true, false).is_err());
     assert_eq!(CommandTree::active(&job), Some(0));
     Ok(())
 }

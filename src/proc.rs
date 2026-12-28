@@ -29,6 +29,7 @@ static IGNORED_SIGS: AtomicU64 = AtomicU64::new(0);
 static HAS_TRAP: AtomicBool = AtomicBool::new(false);
 /// PID of the active foreground child process (used on Unix to interrupt a waited child on trapped signals).
 static FG_CHILD_PID: AtomicU32 = AtomicU32::new(0);
+static INTERACTIVE: AtomicBool = AtomicBool::new(false);
 #[cfg(unix)]
 static UNIX_PENDING_SIGS: AtomicU64 = AtomicU64::new(0);
 
@@ -48,7 +49,34 @@ pub(crate) fn set_sig_ignored(sig: i32, ignored: bool) {
 }
 
 pub(crate) fn set_fg_child(pid: u32) {
-    FG_CHILD_PID.store(pid, Ordering::Release);
+    if crate::jobs::current().is_none() {
+        FG_CHILD_PID.store(pid, Ordering::Release);
+    }
+}
+
+pub(crate) fn enable_interactive() {
+    INTERACTIVE.store(true, Ordering::Release);
+    #[cfg(unix)]
+    unsafe {
+        // A terminal read must return on SIGINT so the loop can discard its
+        // pending command. The script reader retains SA_RESTART.
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = on_signal as *const () as usize;
+        libc::sigemptyset(&mut action.sa_mask);
+        libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
+    }
+}
+
+pub(crate) fn interactive_foreground() -> bool {
+    in_interactive_session() && crate::jobs::current().is_none()
+}
+
+pub(crate) fn in_interactive_session() -> bool {
+    INTERACTIVE.load(Ordering::Relaxed)
+}
+
+pub(crate) fn interactive_interrupt() -> bool {
+    interactive_foreground() && peek_unignored_signal() == Some(2)
 }
 
 #[cfg(windows)]
@@ -182,6 +210,13 @@ mod win_sig {
     #[inline]
     pub(crate) fn has_pending() -> bool {
         mask().is_some_and(|m| m.load(Ordering::Acquire) != 0)
+    }
+
+    pub(crate) fn record(sig: u32) {
+        if let Some(m) = mask() {
+            m.fetch_or(1 << sig, Ordering::SeqCst);
+            unsafe { SetEvent(event_handle()) };
+        }
     }
 
     pub(crate) fn peek_unignored(ignored: u64) -> Option<i32> {
@@ -421,7 +456,9 @@ unsafe fn errno_ptr() -> Option<*mut libc::c_int> {
 
 #[cfg(unix)]
 extern "C" fn on_signal(sig: libc::c_int) {
-    if (1..=63).contains(&sig) && HAS_TRAP.load(Ordering::Acquire) {
+    if (1..=63).contains(&sig)
+        && (HAS_TRAP.load(Ordering::Acquire) || (sig == libc::SIGINT && INTERACTIVE.load(Ordering::Relaxed)))
+    {
         let bit = 1u64 << (sig as u32);
         if (IGNORED_SIGS.load(Ordering::Acquire) & bit) != 0 {
             return;
@@ -518,13 +555,63 @@ pub fn init() {
         // a script that never starts one does not pay for three kernel calls at startup.
         unsafe extern "system" fn handler(ctrl: u32) -> i32 {
             // CTRL_C_EVENT=0, CTRL_BREAK_EVENT=1, CLOSE=2
+            if ctrl <= 1 && INTERACTIVE.load(Ordering::Acquire) && !win_sig::event_handle().is_null() {
+                win_sig::record(2);
+                return 1;
+            }
             let code = if ctrl == 0 || ctrl == 1 { 130 } else { 143 };
             kill_all_and_exit(code, None)
         }
         // A parent that started us with CREATE_NEW_PROCESS_GROUP (or that ignores Ctrl+C) leaves
         // Ctrl+C disabled for us; turn it back on so the handler below sees it.
-        SetConsoleCtrlHandler(None, 0);
+        if std::env::var_os("FLASH_SH_BACKGROUND_CONSOLE").is_none() {
+            SetConsoleCtrlHandler(None, 0);
+        }
         SetConsoleCtrlHandler(Some(handler), 1);
+    }
+}
+
+#[cfg(unix)]
+pub(crate) fn close_interactive() {
+    if !in_interactive_session() {
+        return;
+    }
+    for &pid in CHILDREN.lock().unwrap().iter() {
+        if pid > 1 && pid <= i32::MAX as u32 {
+            unsafe {
+                libc::kill(-(pid as i32), libc::SIGKILL);
+                libc::kill(pid as i32, libc::SIGKILL);
+            }
+        }
+    }
+}
+
+/// A long-running in-process applet can yield to a foreground interrupt.
+pub(crate) fn sleep(duration: std::time::Duration) -> bool {
+    if !interactive_foreground() {
+        std::thread::sleep(duration);
+        return true;
+    }
+    let start = std::time::Instant::now();
+    loop {
+        if interactive_interrupt() {
+            return false;
+        }
+        let remaining = duration.saturating_sub(start.elapsed());
+        if remaining.is_zero() {
+            return true;
+        }
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::System::Threading::WaitForSingleObject;
+            let event = sig_event_handle();
+            if !event.is_null() {
+                let ms = remaining.as_millis().clamp(1, 50) as u32;
+                unsafe { WaitForSingleObject(event, ms) };
+                continue;
+            }
+        }
+        std::thread::sleep(remaining.min(std::time::Duration::from_millis(25)));
     }
 }
 

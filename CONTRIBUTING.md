@@ -26,4 +26,4 @@ bash tests/process/run.sh ./target/release/flash-sh
 
 ## Dependency Policy
 
-A core goal of `flash-sh` is staying tiny, fast to compile, and easy to audit (17 normal third-party crates on `x86_64-pc-windows-gnu`, 18 total in `Cargo.lock` including Unix-only `libc`; all permissive MIT / Apache-2.0 / Unlicense). Please avoid adding new crate dependencies unless strictly justified, and keep `THIRD_PARTY_LICENSES.md` and `THIRD_PARTY_LICENSE_TEXTS.txt` in sync whenever `Cargo.lock` changes.
+A core goal of `flash-sh` is staying tiny, fast to compile, and easy to audit. There are 19 normal third-party crates on `x86_64-pc-windows-gnu` and 20 in `Cargo.lock` including Unix-only `libc`. All use permissive MIT, Apache-2.0 or Unlicense terms. Please justify new dependencies and keep `NOTICE`, `THIRD_PARTY_LICENSES.md` and `THIRD_PARTY_LICENSE_TEXTS.txt` in sync with `Cargo.lock`.

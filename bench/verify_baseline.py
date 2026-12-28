@@ -63,13 +63,14 @@ bash -c 'echo nested-ok'"""
 def benchmark(exe, cwd, warmup, runs):
     qpython = shlex.quote(Path(sys.executable).as_posix())
     workloads = {
-        "command": ("echo hi", b"hi\n"),
-        "pipeline": ("set -o pipefail; seq 1 10000 | grep -c '0$'", b"1000\n"),
-        "external": (f"""{qpython} -I -S -c 'import sys; sys.stdout.buffer.write(b"child\\n")'""", b"child\n"),
+        "command": ("-c", "echo hi", b"hi\n"),
+        "login_command": ("-lc", "echo hi", b"hi\n"),
+        "pipeline": ("-c", "set -o pipefail; seq 1 10000 | grep -c '0$'", b"1000\n"),
+        "external": ("-c", f"""{qpython} -I -S -c 'import sys; sys.stdout.buffer.write(b"child\\n")'""", b"child\n"),
     }
     result = {}
-    for name, (script, expected) in workloads.items():
-        argv = [str(exe), "-c", script]
+    for name, (flag, script, expected) in workloads.items():
+        argv = [str(exe), flag, script]
         result[name] = bench_cmd(argv, cwd, warmup, runs, expected=expected, samples=True)
         if WINDOWS:
             result[name]["peak_memory"] = measure_peak_memory_mb(argv, cwd, samples=True)

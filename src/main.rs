@@ -1,4 +1,4 @@
-//! flash-sh: a small Bash-compatible shell for non-interactive use (AI tool calls), Windows first.
+//! flash-sh: a small Windows-first Bash-compatible shell.
 mod applets;
 mod arith;
 mod ast;
@@ -6,6 +6,7 @@ mod builtins;
 mod check;
 mod expand;
 mod fast;
+mod interactive;
 mod jobs;
 mod parser;
 mod path;
@@ -20,9 +21,10 @@ mod tests;
 
 use shell::{Flow, Io, Shell};
 
-const HELP: &str = "flash-sh - Bash-compatible shell (non-interactive)
+const HELP: &str = "flash-sh - Bash-compatible shell
 
 usage:
+  flash-sh [options]                   (interactive when stdin and stderr are terminals)
   flash-sh [options] -c 'script' [name [args...]]
   flash-sh [options] script.sh [args...]
   flash-sh [options] < script.sh        (script read from stdin)
@@ -30,6 +32,13 @@ usage:
 options:
   -c SCRIPT          run SCRIPT
   -s                 read the script from stdin
+  -i                 force interactive mode
+  -l, --login        mark a login shell (profiles run only in interactive mode)
+  --norc            skip the interactive rc file
+  --noprofile       skip login profiles and logout
+  --rcfile FILE     use FILE instead of ~/.fshrc
+  --bashrc          use ~/.bashrc instead of ~/.fshrc
+  --nolineediting   use system line input
   -n                 check syntax without executing
   -e -u -x           set -e / set -u / set -x
   -O OPTION          shopt -s OPTION
@@ -83,6 +92,7 @@ fn main() {
     let mut timeout = None;
     let mut check_mode: Option<check::CheckMode> = None;
     let mut json_out = false;
+    let mut startup = interactive::Startup::default();
     while let Some(a) = &arg {
         match a.as_str() {
             "--timeout" => {
@@ -147,7 +157,17 @@ fn main() {
                 arg = args.next();
                 break;
             }
-            "--norc" | "--noprofile" | "-l" | "--login" | "-i" => {}
+            "--norc" => startup.no_rc = true,
+            "--noprofile" => startup.no_profile = true,
+            "--login" => startup.login = true,
+            "--bashrc" => startup.bash_rc = true,
+            "--nolineediting" => startup.no_edit = true,
+            "--rcfile" | "--init-file" => {
+                startup.rc_file = Some(args.next().unwrap_or_else(|| {
+                    eprintln!("flash-sh: {}: option requires a file", a);
+                    std::process::exit(2);
+                }));
+            }
             "--posix" => { builtins::set_opt(&mut sh, "posix", true); }
             s if s.starts_with(['-', '+']) && s.len() > 1 => {
                 let on = s.starts_with('-');
@@ -155,9 +175,8 @@ fn main() {
                     match c {
                         'c' => command = true,
                         's' => from_stdin = true,
-                        // Invocation-only flags that Bash accepts in clusters (`-lc`, `-ic`).
-                        // flash-sh is non-interactive and ignores login/interactive semantics.
-                        'l' | 'i' => {}
+                        'l' => startup.login = on,
+                        'i' => startup.force = on,
                         'o' | 'O' => {
                             let Some(name) = args.next() else {
                                 eprintln!("flash-sh: -{}: option requires an argument", c);
@@ -228,6 +247,14 @@ fn main() {
         std::process::exit(code);
     }
     let mut file_top = false;
+    let reads_stdin = !command && (from_stdin || arg.is_none());
+    let stream = startup.mode(reads_stdin, sh.opts.noexec);
+    sh.opts.login_shell = startup.login;
+    if stream.interactive {
+        sh.opts.interactive = true;
+        sh.opts.expand_aliases = true;
+        proc::enable_interactive();
+    }
     let src = if command {
         let Some(src) = arg else {
             eprintln!("flash-sh: -c: option requires an argument");
@@ -241,6 +268,10 @@ fn main() {
         sh.rare.get_or_insert_with(Default::default).from_stdin = true;
         sh.pos.extend(arg);
         sh.pos.extend(args);
+        if stream.interactive {
+            let code = interactive::run(&startup, stream, &mut sh, &mut io);
+            finish_execute(&mut sh, &mut io, code);
+        }
         execute_stdin(sh, &mut io);
     } else {
         shell::SCRIPT_FILE.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -260,6 +291,10 @@ fn main() {
         }
     };
     sh.pos.extend(args);
+    if stream.interactive {
+        let code = interactive::run_once(&startup, &mut sh, &mut io, &src, file_top);
+        finish_execute(&mut sh, &mut io, code);
+    }
     execute(sh, &src, &mut io, file_top);
 }
 
@@ -284,6 +319,8 @@ fn finish_execute(sh: &mut Shell, io: &mut Io, code: i32) -> ! {
     shell::flush_out();
     sh.finish_procsub_jobs(io);
     shell::flush_procsubs();
+    #[cfg(unix)]
+    proc::close_interactive();
     use std::io::Write;
     let _ = std::io::stdout().flush();
     std::process::exit(code);

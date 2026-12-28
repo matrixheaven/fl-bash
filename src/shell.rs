@@ -509,6 +509,12 @@ fn outbuf_enabled() -> bool {
 
 fn write_raw(f: &Fd, data: &[u8]) -> bool {
     crate::builtins::before_fd_write(f);
+    #[cfg(windows)]
+    if proc::in_interactive_session() && !data.is_ascii() {
+        if let Some(ok) = crate::interactive::write_console(f, data) {
+            return ok;
+        }
+    }
     match (&**f).write_all(data) {
         Ok(()) => true,
         Err(e) => {
@@ -829,6 +835,8 @@ pub struct Opts {
     pub nocaseglob: bool,
     pub xpg_echo: bool,
     pub expand_aliases: bool,
+    pub interactive: bool,
+    pub login_shell: bool,
     /// Other shopt names whose state differs from the default.
     pub misc_shopt: Vec<String>,
 }
@@ -1977,6 +1985,9 @@ impl Shell {
             s.push('e');
         }
         s.push('h');
+        if self.opts.interactive {
+            s.push('i');
+        }
         if self.opts.nounset {
             s.push('u');
         }
@@ -2058,7 +2069,7 @@ impl Shell {
         }
     }
 
-    fn run_top_line(
+    pub(crate) fn run_top_line(
         &mut self,
         items: &[ListItem],
         io: &mut Io,
@@ -2082,7 +2093,7 @@ impl Shell {
                 Err(Flow::CmdAbort(s)) => {
                     *st = s;
                     self.status = s;
-                    if self.opts.errexit || self.opts.posix {
+                    if (!self.opts.interactive || self.subshell > 0) && (self.opts.errexit || self.opts.posix) {
                         return Err(Flow::Exit(s));
                     }
                     break;
@@ -2107,7 +2118,7 @@ impl Shell {
         Ok(())
     }
 
-    fn emit_parse_warnings(&mut self, warnings: Vec<(usize, String)>, io: &Io) {
+    pub(crate) fn emit_parse_warnings(&mut self, warnings: Vec<(usize, String)>, io: &Io) {
         for (wline, wmsg) in warnings {
             let saved = self.line;
             self.line = wline;
@@ -8616,6 +8627,14 @@ impl Shell {
         }
     }
 
+    pub(crate) fn expansion_error(&self) -> Flow {
+        if self.opts.interactive && self.subshell == 0 {
+            Flow::CmdAbort(1)
+        } else {
+            Flow::Exit(self.fatal_status())
+        }
+    }
+
     /// A copy of the shell for a subshell: own $BASHPID, traps reset (ignored signals stay ignored).
     pub fn subshell_clone(&self) -> Shell {
         let mut sub = self.clone();
@@ -8694,6 +8713,9 @@ impl Shell {
 
     /// Deliver any pending external soft/OS signals (`kill` / `timeout`) to this shell.
     pub fn check_pending_signals(&mut self, io: &mut Io) -> R<()> {
+        if crate::proc::interactive_interrupt() {
+            return Err(Flow::CmdAbort(130));
+        }
         if self.subshell > 0 {
             return Ok(());
         }
@@ -9599,7 +9621,12 @@ pub(crate) fn spawn_with_io_keep(
         use std::os::fd::AsRawFd;
         use std::os::unix::process::CommandExt;
         use std::process::Stdio;
-        let _ = (kind, keep_desc);
+        let _ = keep_desc;
+        if proc::in_interactive_session()
+            && (matches!(kind, proc::CommandKind::Background) || crate::jobs::current().is_some())
+        {
+            cmd.process_group(0);
+        }
         let mk = |f: &Option<Fd>| -> std::io::Result<Stdio> {
             match f {
                 Some(f) => Ok(Stdio::from(f.try_clone()?)),
@@ -10360,7 +10387,7 @@ pub(crate) fn create_private_temp_dir(path: &std::path::Path) -> std::io::Result
 
 /// Read exactly one line (up to and including `\n`) from `io`'s stdin one byte at a time so
 /// subsequent `read` builtins in a `-s` script observe the immediately following stdin line.
-fn read_one_stdin_line(io: &Io) -> Option<Vec<u8>> {
+pub(crate) fn read_one_stdin_line(io: &Io) -> Option<Vec<u8>> {
     use std::io::Read;
     let mut buf = Vec::new();
     let mut byte = [0u8; 1];
@@ -10385,7 +10412,7 @@ fn read_one_stdin_line(io: &Io) -> Option<Vec<u8>> {
                     return Some(buf);
                 }
             }
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted && !proc::interactive_interrupt() => continue,
             Err(_) => return if buf.is_empty() { None } else { Some(buf) },
         }
     }
