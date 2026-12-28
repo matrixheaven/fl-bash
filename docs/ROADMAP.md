@@ -267,6 +267,10 @@ exit 7
 - Windows 和 Linux 分别运行严格 Bash 差分。结果分类为一致、平台差异、未支持和参照缺失。新的命令语义检查见 [semantics_v14.py](../tests/conformance/semantics_v14.py)，原有差分仍覆盖 490 个场景。
 - 支持范围以自动化测试为准。对原生后台 stdin、文件回退、NTFS ACL 和 Readline 的限制按上表处理。用户的现有 `fsh.exe` 安装、PATH 和默认 Bash 保持独立。
 
+**本机验收**　功能提交为 `0ee4cdf`。Windows 11 上通过 170 项 Rust 测试、181 项 jq 测试、35 项作业及进程树测试、同会话 100 次中断、Unicode 缩放和 v1.4 伪终端回归。自动化注入的中文文本覆盖编辑和渲染。真实微软拼音候选提交仍由 I09 验收。
+
+**本机测量**　MSVC x64 产物 4,033,536 字节，较 v1.3 基线增加 88,064 字节（2.23%），没有新增依赖。对普通启动、登录命令、内置管道、外部命令和预热协议的三轮对照中，没有负载在两轮或以上超过 5% 的回退阈值。交互首屏中位数为 24.12 ms，60 秒空闲 CPU 时间增量为 0 ms，工作集中位数为 4.75 MiB。ConPTY 的按键响应 P95 为 15.55 ms，高于 5 ms 目标，同机的 Win32 回显对照为 15.58 ms。原始报告分别为 `target/v14-final-before-after.json` 和 `target/v14-final-interactive.json`。
+
 <a id="v15"></a>
 
 ## 6. v1.5 · Windows 原生工作流与常用工具
