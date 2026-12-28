@@ -1,12 +1,14 @@
 """Check strict conformance and the scope of known compatibility gaps."""
 
 import json
+import os
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 import tempfile
 
-from run import KNOWN_CASES, classify
+from run import KNOWN_CASES, classify, run
 
 
 def verify_known_differences():
@@ -56,7 +58,40 @@ def main():
             "timeout", "TIMEOUT", "TIMEOUT",
         ):
             raise SystemExit(f"unexpected timeout result: {result.stdout} {result.stderr} {rows!r}")
+
+        if os.name == "nt":
+            verify_windows_descendants(reference, Path(directory))
     print("Strict conformance detects changed exit status, changed known results and simultaneous timeouts.")
+
+
+def verify_windows_descendants(reference, directory):
+    import _winapi as win
+
+    helper = directory / "case-child.py"
+    helper.write_text('from pathlib import Path\nimport os, time\n'
+                      'Path("child.pid").write_text(str(os.getpid()), encoding="ascii")\n'
+                      'time.sleep(60)\n', encoding="utf-8")
+    cmd = shlex.join([Path(sys.executable).as_posix(), helper.as_posix()])
+    for name, tail, timeout, expected in (
+        ("timeout", "wait", 3, "TIMEOUT"),
+        ("normal-exit", "until [ -s child.pid ]; do sleep 0.05; done\nexit 12", 8, 12),
+    ):
+        root = directory / name
+        root.mkdir()
+        _, result = run(reference, f"{cmd} &\n{tail}", root, "file", timeout)
+        assert result[0] == expected, (name, result)
+        pid = int((root / "work" / "child.pid").read_text(encoding="ascii"))
+        try:
+            handle = win.OpenProcess(win.SYNCHRONIZE, False, pid)
+        except OSError as exc:
+            if exc.winerror != 87:  # ERROR_INVALID_PARAMETER for a PID that has exited
+                raise
+        else:
+            try:
+                assert win.WaitForSingleObject(handle, 1000) == win.WAIT_OBJECT_0, (name, pid)
+            finally:
+                win.CloseHandle(handle)
+    print("Windows Git Bash descendants exit after both timeout and normal parent exit.")
 
 
 if __name__ == "__main__":

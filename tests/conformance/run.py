@@ -13,6 +13,9 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 WINDOWS = os.name == "nt"
+if WINDOWS:
+    import windows_job
+
 PLATFORM_CASES = {
     "p3-defer-crlf-lines": ("read strips CR on Windows", "2\n2\n", "1\n1\n"),
 }
@@ -75,24 +78,23 @@ def run(shell, script, directory, mode, timeout):
     if mode == "file":
         script_path.write_text(script + "\n", encoding="utf-8", newline="\n")
         argv = [str(shell), str(script_path)]
-    # Disk captures let the runner return on time even if a descendant still
-    # holds one of the inherited streams open after termination.
+    # Use disk captures to keep output independent of the process wait.
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        with subprocess.Popen(argv, cwd=work, env=environment(home),
-                              stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
-                              start_new_session=not WINDOWS) as process:
-            try:
-                status = process.wait(timeout=timeout)
-            except subprocess.TimeoutExpired:
-                if WINDOWS:
-                    process.kill()
-                else:
+        env = environment(home)
+        if WINDOWS:
+            status = windows_job.run_case(argv, work, env, stdout, stderr, timeout)
+        else:
+            with subprocess.Popen(argv, cwd=work, env=env, stdin=subprocess.DEVNULL,
+                                  stdout=stdout, stderr=stderr, start_new_session=True) as process:
+                try:
+                    status = process.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
                     try:
                         os.killpg(process.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
-                process.wait()
-                status = "TIMEOUT"
+                    process.wait()
+                    status = "TIMEOUT"
         stdout.seek(0)
         stderr.seek(0)
         raw = (status, stdout.read().decode("utf-8", "replace"),
