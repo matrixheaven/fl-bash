@@ -70,7 +70,7 @@ def exercise(exe, previous, directory, pwsh):
     install(previous, "-AddToPath", "-TerminalProfile")
     install(previous, "-AddToPath", "-TerminalProfile")
     assert digest(live) == digest(previous)
-    assert path.read_text() == original_path + ";" + str(bindir)
+    assert path.read_text() == original_path + ";" + str(bindir), (path.read_text(), original_path, str(bindir))
     assert json.loads(fragment.read_text())["profiles"][0]["commandline"] == f'"{live}"'
     assert prefs.read_bytes() == settings and not alias.exists()
     assert "No previous verified" in call("Rollback", expect=False)

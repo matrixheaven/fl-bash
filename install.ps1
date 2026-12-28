@@ -25,11 +25,11 @@ if ($Action -ne 'Install' -and ($Executable -or $Sha256 -or $AdoptExistingSha256
 }
 
 $base = if ($SandboxRoot) { [IO.Path]::GetFullPath($SandboxRoot) } else { $env:LOCALAPPDATA }
-$homeDir = Join-Path $base 'Programs/fl-bash'
+$homeDir = [IO.Path]::Combine($base, 'Programs', 'fl-bash')
 $dataDir = Join-Path $homeDir '.installer'
 $active = Join-Path $homeDir 'fsh.exe'
-$compat = Join-Path $homeDir 'compat/bash.exe'
-$fragment = Join-Path $base 'Microsoft/Windows Terminal/Fragments/fl-bash-managed/fl-bash.json'
+$compat = [IO.Path]::Combine($homeDir, 'compat', 'bash.exe')
+$fragment = [IO.Path]::Combine($base, 'Microsoft', 'Windows Terminal', 'Fragments', 'fl-bash-managed', 'fl-bash.json')
 $stateFile = Join-Path $dataDir 'state.json'
 $journal = Join-Path $dataDir 'transaction.json'
 $stage = Join-Path $dataDir 'stage.tmp'
