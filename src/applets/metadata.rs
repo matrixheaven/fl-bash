@@ -267,26 +267,83 @@ fn wide_path(p: &Path) -> Vec<u16> {
 }
 
 #[cfg(windows)]
+mod acl {
+    use std::ffi::c_void;
+    use std::io;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::System::LibraryLoader::{
+        GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+    };
+
+    type Get = unsafe extern "system" fn(*const u16, u32, *mut c_void, u32, *mut u32) -> i32;
+    type Control = unsafe extern "system" fn(*mut c_void, *mut u16, *mut u32) -> i32;
+    type Set = unsafe extern "system" fn(*const u16, u32, *mut c_void) -> i32;
+
+    pub struct Api {
+        pub get: Get,
+        pub control: Control,
+        pub set: Set,
+    }
+
+    pub fn api() -> io::Result<&'static Api> {
+        static API: OnceLock<Result<Api, i32>> = OnceLock::new();
+        API.get_or_init(|| {
+            let dll: Vec<u16> = "advapi32.dll".encode_utf16().chain([0]).collect();
+            // Load only from System32. Keep the reference for the process lifetime so
+            // cached pointers remain valid across pipelines and background jobs.
+            let h = unsafe {
+                LoadLibraryExW(
+                    dll.as_ptr(),
+                    std::ptr::null_mut(),
+                    LOAD_LIBRARY_SEARCH_SYSTEM32,
+                )
+            };
+            let last_error = || io::Error::last_os_error().raw_os_error().unwrap_or(1);
+            if h.is_null() {
+                return Err(last_error());
+            }
+            let get = unsafe { GetProcAddress(h, c"GetFileSecurityW".as_ptr().cast()) }
+                .ok_or_else(last_error)?;
+            let control =
+                unsafe { GetProcAddress(h, c"GetSecurityDescriptorControl".as_ptr().cast()) }
+                    .ok_or_else(last_error)?;
+            let set = unsafe { GetProcAddress(h, c"SetFileSecurityW".as_ptr().cast()) }
+                .ok_or_else(last_error)?;
+            // Signatures match the corresponding Advapi32 exports.
+            Ok(unsafe {
+                Api {
+                    get: std::mem::transmute::<_, Get>(get),
+                    control: std::mem::transmute::<_, Control>(control),
+                    set: std::mem::transmute::<_, Set>(set),
+                }
+            })
+        })
+        .as_ref()
+        .map_err(|&e| io::Error::from_raw_os_error(e))
+    }
+}
+
+#[cfg(windows)]
 fn stage_with_destination_dacl(stage: &Path, dest: &Path) -> io::Result<()> {
     use windows_sys::Win32::Security::{
-        GetFileSecurityW, GetSecurityDescriptorControl, SetFileSecurityW,
         DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, SE_DACL_PROTECTED,
     };
+    let api = acl::api()?;
     let dest = wide_path(dest);
     let mut needed = 0;
     let dacl = DACL_SECURITY_INFORMATION;
-    unsafe { GetFileSecurityW(dest.as_ptr(), dacl, std::ptr::null_mut(), 0, &mut needed) };
+    unsafe { (api.get)(dest.as_ptr(), dacl, std::ptr::null_mut(), 0, &mut needed) };
     if needed == 0 {
         return Err(io::Error::last_os_error());
     }
     // The buffer must be aligned for SECURITY_DESCRIPTOR.
     let mut buffer = vec![0usize; (needed as usize).div_ceil(std::mem::size_of::<usize>())];
     let descriptor = buffer.as_mut_ptr().cast();
-    if unsafe { GetFileSecurityW(dest.as_ptr(), dacl, descriptor, needed, &mut needed) } == 0 {
+    if unsafe { (api.get)(dest.as_ptr(), dacl, descriptor, needed, &mut needed) } == 0 {
         return Err(io::Error::last_os_error());
     }
     let (mut control, mut revision) = (0, 0);
-    if unsafe { GetSecurityDescriptorControl(descriptor, &mut control, &mut revision) } == 0 {
+    if unsafe { (api.control)(descriptor, &mut control, &mut revision) } == 0 {
         return Err(io::Error::last_os_error());
     }
     let flags = dacl
@@ -296,7 +353,7 @@ fn stage_with_destination_dacl(stage: &Path, dest: &Path) -> io::Result<()> {
             0
         };
     let stage = wide_path(stage);
-    if unsafe { SetFileSecurityW(stage.as_ptr(), flags, descriptor) } == 0 {
+    if unsafe { (api.set)(stage.as_ptr(), flags, descriptor) } == 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())
