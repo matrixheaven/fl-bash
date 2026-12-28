@@ -294,6 +294,19 @@ def git_status(exe, root):
         assert b"too-late" not in raw(c)
         send(c, "exit 0")
         assert c.exit_code() == 0
+    # Close the shell immediately after its first child starts. Assert before
+    # Console.open releases its own job, so the fixture cannot mask a leak.
+    pidfile.unlink(missing_ok=True)
+    with Console.open([exe, "--norc"], root / "timeout", env) as c:
+        prompt(c)
+        until(lambda: pidfile.exists() and pidfile.stat().st_size != 0, "exit query did not start")
+        handle = win.OpenProcess(0x100000, False, int(pidfile.read_text()))
+        try:
+            send(c, "exit 0")
+            assert c.exit_code() == 0
+            assert win.WaitForSingleObject(handle, 1000) == win.WAIT_OBJECT_0, "Git survived shell exit"
+        finally:
+            win.CloseHandle(handle)
     print("Git real repository, detached HEAD, limits, cwd rollover and timeout")
 
 
@@ -306,8 +319,10 @@ def output(exe, root):
         c.keys("printf '%s' '中é🙂Z' > edited".encode())
         c.keys(b"\x01" + b"\x1b[C" * len("printf '%s' '"))
         (root / "go").touch()
-        line(c, "后台-1-中")
-        line(c, "后台-4-中")
+        # When replacing an already drawn prompt row ConPTY can emit a
+        # carriage return without a line feed before the first output row.
+        for row in ("后台-1-中", "后台-4-中"):
+            c.expect(rb"(?:^|[\r\n])" + re.escape(row.encode()) + rb"\r?\n", plain=True)
         c.expect(rb"partial", plain=True)
         (root / "tail").touch()
         c.expect(rb"-end", plain=True)

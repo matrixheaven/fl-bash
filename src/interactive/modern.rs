@@ -462,6 +462,12 @@ fn git_status(key: &GitKey, cancel: &AtomicBool) -> Option<String> {
         .map(|p| crate::path::resolve(&key.cwd, &p).join("git.exe"))
         .take_while(|_| !cancel.load(Relaxed) && Instant::now() < deadline)
         .find(|p| p.is_absolute() && p.is_file())?;
+    if cancel.load(Relaxed) || Instant::now() >= deadline {
+        return None;
+    }
+    // Git can be our first child and the editor thread can exit while the
+    // query is still running. Use the shell's usual process-lifetime job.
+    crate::proc::ensure_job();
     let mut child = Command::new(exe)
         .current_dir(&key.cwd)
         .args([
