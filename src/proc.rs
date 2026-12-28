@@ -68,7 +68,7 @@ pub(crate) fn enable_interactive() {
 }
 
 pub(crate) fn interactive_foreground() -> bool {
-    in_interactive_session() && crate::jobs::current().is_none()
+    in_interactive_session() && crate::jobs::is_foreground()
 }
 
 pub(crate) fn in_interactive_session() -> bool {
@@ -588,13 +588,13 @@ pub(crate) fn close_interactive() {
 
 /// A long-running in-process applet can yield to a foreground interrupt.
 pub(crate) fn sleep(duration: std::time::Duration) -> bool {
-    if !interactive_foreground() {
+    if !interactive_foreground() && crate::jobs::current().is_none() {
         std::thread::sleep(duration);
         return true;
     }
     let start = std::time::Instant::now();
     loop {
-        if interactive_interrupt() {
+        if interactive_interrupt() || crate::jobs::cancelled().is_some() {
             return false;
         }
         let remaining = duration.saturating_sub(start.elapsed());
@@ -605,7 +605,7 @@ pub(crate) fn sleep(duration: std::time::Duration) -> bool {
         {
             use windows_sys::Win32::System::Threading::WaitForSingleObject;
             let event = sig_event_handle();
-            if !event.is_null() {
+            if !event.is_null() && interactive_foreground() {
                 let ms = remaining.as_millis().clamp(1, 50) as u32;
                 unsafe { WaitForSingleObject(event, ms) };
                 continue;

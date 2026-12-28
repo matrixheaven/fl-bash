@@ -9,6 +9,9 @@
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+#[cfg(windows)]
+pub const INHERITED_MASK: &str = "FLASH_SH_INHERITED_UMASK";
+
 /// The process mask, as the main shell last set it (u32::MAX: not read yet).
 static PROC_UMASK: AtomicU32 = AtomicU32::new(u32::MAX);
 

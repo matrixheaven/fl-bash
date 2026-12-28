@@ -19,24 +19,14 @@ PLATFORM_CASES = {
 }
 # Recorded compatibility gaps. Scope each entry to the host and both full
 # stdout strings, with zero status and empty stderr on both sides.
-UMASK_FILE_MODES = "a 644\nd 755\nd/e 755\nr 644\nc 644\nt 644\next 644\nb 644\n"
 KNOWN_CASES = {
-    ("win32", "umask-subshell-applies"): (
-        "an external sh does not inherit the subshell umask on Windows (C05)",
-        "0077\n0077\n0022\n" + UMASK_FILE_MODES,
-        "0022\n0077\n0022\n" + UMASK_FILE_MODES,
-    ),
     ("win32", "umask-cp-new-and-existing"): (
         "native cp and Git Bash cp report different Windows file modes (W04)",
         "new 640\nold 640\n", "new 644\nold 644\n",
     ),
-    ("linux", "p4-defer-test-t-and-p"): (
-        "test -p /dev/stdin checks the inherited descriptor instead of the pipeline (C01)",
-        "notty\npipe\n12\n", "notty\nnopipe\n12\n",
-    ),
 }
 MISSING_STAT = {
-    "umask-subshell-applies": ("0022\n0077\n0022\n", ("chmod", "stat")),
+    "umask-subshell-applies": ("0077\n0077\n0022\n", ("chmod", "stat")),
     "umask-cmdsubst-pipeline": ("0007\n0022\n", ("stat",)),
     "umask-cp-new-and-existing": ("", ("chmod", "chmod", "stat")),
 }
@@ -130,10 +120,6 @@ def classify(name, bash, flash, raw_match, platform):
             reason, before, after = PLATFORM_CASES[name]
             if (bash[1], flash[1]) == (before, after):
                 return "platform-difference", reason
-        if name in ("b2-md5", "sums-check"):
-            marker = r"^([a-f0-9]{32}(?:[a-f0-9]{32})?) \*"
-            if re.sub(marker, r"\1  ", bash[1], flags=re.M) == flash[1]:
-                return "platform-difference", "Git Bash checksum output uses the binary marker"
     if name == "p4-defer-applets-consume-rest" and bash[0] == flash[0] == 0:
         bash_tail = "[jq -c .] a=1 b=[2] rc=0\n"
         flash_tail = "2\n3\n4\n[jq -c .] a=1 b=[] rc=1\n"

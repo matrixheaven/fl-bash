@@ -818,6 +818,9 @@ pub struct SetOpts {
     pub allexport: bool,
     pub nobraceexpand: bool,
     pub monitor: bool,
+    pub physical: bool,
+    pub ignoreeof: bool,
+    pub history: Option<bool>,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -837,6 +840,7 @@ pub struct Opts {
     pub expand_aliases: bool,
     pub interactive: bool,
     pub login_shell: bool,
+    pub strict_line_endings: bool,
     /// Other shopt names whose state differs from the default.
     pub misc_shopt: Vec<String>,
 }
@@ -849,6 +853,14 @@ impl std::ops::DerefMut for Opts {
     fn deref_mut(&mut self) -> &mut SetOpts { &mut self.set }
 }
 impl Opts {
+    pub fn strip_data_cr(&self) -> bool {
+        path::IS_WIN && !self.strict_line_endings
+    }
+
+    pub fn history_enabled(&self) -> bool {
+        self.history.unwrap_or(self.interactive)
+    }
+
     pub fn extglob(&self) -> bool {
         self.misc_shopt.iter().any(|x| x == "extglob")
     }
@@ -2000,6 +2012,9 @@ impl Shell {
         if self.opts.functrace {
             s.push('T');
         }
+        if self.opts.physical {
+            s.push('P');
+        }
         if !self.opts.nobraceexpand {
             s.push('B');
         }
@@ -3081,6 +3096,54 @@ impl Shell {
         }
     }
 
+    fn start_pipe_procsub(&mut self, prog: &Arc<Program>, input: bool, io: &Io,
+                          foreground: Option<Arc<std::sync::atomic::AtomicBool>>) -> Result<(Fd, u32), RedirErr> {
+        let (rd, wr) = make_pipe().map_err(|e| RedirErr::Msg(format!("pipe: {}", io_err_text(&e))))?;
+        flush_out();
+        builtins::hand_off(io);
+        let mut sub = self.subshell_clone();
+        sub.jobs.inherit(&self.jobs);
+        sub.paren_sub = true;
+        sub.opts.errexit &= sub.opts.inherit_errexit;
+        let mut worker_io = io.clone();
+        let endpoint = if input {
+            worker_io.set_fd(1, Some(Arc::new(wr)));
+            let reader = Arc::new(rd);
+            builtins::register_owned(&reader);
+            reader
+        } else {
+            let reader = Arc::new(rd);
+            // Ownership is registered by the reader thread below.
+            worker_io.set_fd(0, Some(reader));
+            Arc::new(wr)
+        };
+        let prog = Arc::clone(prog);
+        let pid = crate::jobs::synthetic_id();
+        let ctl = Arc::new(crate::jobs::JobCtl { foreground, ..Default::default() });
+        let ctl2 = Arc::clone(&ctl);
+        let handle = std::thread::Builder::new().spawn(move || {
+            crate::jobs::set_current(Some(ctl2));
+            if !input {
+                if let Some(rd) = worker_io.get_fd(0) { builtins::register_owned(rd); }
+            }
+            let _um = crate::umask::scope(sub.umask);
+            let mark = outsub_mark();
+            let st = match sub.run_program(&prog, &mut worker_io) {
+                Ok(s) | Err(Flow::Exit(s) | Flow::Return(s) | Flow::CmdAbort(s) | Flow::ArithAbort(s) | Flow::IntArith(s)) => s,
+                Err(_) => 0,
+            };
+            sub.status = st;
+            let st = sub.run_exit_trap(&mut worker_io).unwrap_or(st);
+            sub.finish_procsub_jobs(&mut worker_io);
+            run_outsubs_since(mark, true);
+            flush_out();
+            st
+        }).map_err(|e| RedirErr::Msg(format!("process substitution: {}", io_err_text(&e))))?;
+        self.jobs.add_procsub(pid, crate::jobs::Kind::Thread(Some(handle)), ctl, input);
+        self.last_bg = Some(pid);
+        Ok((endpoint, pid))
+    }
+
     /// Close shell-owned descriptors and wait for any pending process-substitution jobs
     /// before shell/subshell exit so `exec > >(cmd)` drains completely.
     pub fn finish_procsub_jobs(&mut self, io: &mut Io) {
@@ -3094,7 +3157,14 @@ impl Shell {
             let Some(idx) = self.jobs.list.iter().position(|e| e.procsub) else {
                 break;
             };
-            self.jobs.reap(idx);
+            if self.jobs.list[idx].procsub_input && !self.jobs.list[idx].poll() {
+                // The reader may have finished long before its producer. An unbounded
+                // join here would stall head and even a subshell closing its own stdin.
+                let entry = self.jobs.list.remove(idx);
+                crate::jobs::signal_entry(&entry, 15);
+            } else {
+                self.jobs.reap(idx);
+            }
         }
     }
 
@@ -3434,7 +3504,7 @@ impl Shell {
                     let mut drained_any = false;
                     let mut cancelled_sig: Option<i32> = None;
                     let mut iter_count = 0usize;
-                    let _ = builtins::drain_read_win_chunk(io, 0, |line| {
+                    let _ = builtins::drain_read_win_chunk(io, 0, self.opts.strip_data_cr(), |line| {
                         let mut fields_slice = [""; 8];
                         if (iter_count & 4095) == 0 {
                             if let Some(sig) = crate::jobs::cancelled() {
@@ -6426,6 +6496,20 @@ impl Shell {
                 }
             }
         }
+        if let [WordPart::Lit(name)] = sc.words[0].parts.as_slice() {
+            if matches!(name.as_str(), "head" | "cat" | "tee")
+                && sc.assigns.is_empty()
+                && !self.opts.xtrace
+                && crate::fast::enabled()
+                && !self.funcs.contains_key(name)
+                && !redirs_may_mutate(&sc.redirs)
+                && sc.words[1..].iter().any(|w| matches!(w.parts.as_slice(),
+                    [WordPart::ProcSub(_, input)] if *input == (name != "tee")))
+                && matches!(self.resolve_command(name), Resolved::Applet)
+            {
+                return self.run_stream_applet(name, sc, io);
+            }
+        }
         let mut argv = self.expand_words(&sc.words, io)?;
         if argv.is_empty() {
             return self.run_assign_only(sc, io);
@@ -6552,6 +6636,62 @@ impl Shell {
         let r = self.run_applet_or_external(&mut argv, &temps, io);
         self.restore_temp_redirs(redir_mark, io);
         r
+    }
+
+    /// Stream standalone process-substitution operands for in-process one-pass
+    /// consumers. Functions, external commands and other operands keep file paths.
+    #[cold]
+    fn run_stream_applet(&mut self, name: &str, sc: &SimpleCmd, io: &mut Io) -> R<i32> {
+        let scope = crate::proc::interactive_foreground().then(|| {
+            crate::jobs::ForegroundPipe(Arc::new(std::sync::atomic::AtomicBool::new(true)))
+        });
+        let mark = self.rare.as_deref().map_or(0, |r| r.pipe_outsubs.len());
+        let result = self.run_stream_applet_inner(name, sc, io, scope.as_ref());
+        self.reap_pipe_outsubs_since(mark);
+        result
+    }
+
+    fn run_stream_applet_inner(&mut self, name: &str, sc: &SimpleCmd, io: &mut Io,
+                               scope: Option<&crate::jobs::ForegroundPipe>) -> R<i32> {
+        let mut argv = vec![name.to_string()];
+        let mut endpoints = Vec::new();
+        for word in &sc.words[1..] {
+            if let [WordPart::ProcSub(prog, input)] = word.parts.as_slice() {
+                if *input == (name != "tee") {
+                    let (end, pid) = match self.start_pipe_procsub(prog, *input, io, scope.map(|s| Arc::clone(&s.0))) {
+                        Ok(pair) => pair,
+                        Err(e) => return self.redir_errmsg(io, e),
+                    };
+                    if !input {
+                        self.rare.get_or_insert_with(Default::default).pipe_outsubs.push(pid);
+                    }
+                    // Above the range of user redirections. The applet's Io exists
+                    // only during this call, so no worker inherits these endpoints.
+                    let fd = 1024 + endpoints.len();
+                    argv.push(format!("/dev/fd/{fd}"));
+                    endpoints.push((fd, end));
+                    continue;
+                }
+            }
+            self.expand_words_into(std::slice::from_ref(word), io, &mut argv)?;
+        }
+
+        self.last_arg.clone_from(argv.last().unwrap());
+        let mark = self.temp_saved_mark();
+        if let Err(e) = self.apply_temp_redirs(&sc.redirs, io) {
+            self.restore_temp_redirs(mark, io);
+            return self.redir_errmsg(io, e);
+        }
+        let mut stream_io = io.clone();
+        for (fd, endpoint) in endpoints { stream_io.set_fd(fd, Some(endpoint)); }
+        builtins::note_other_reader();
+        flush_out();
+        let result = crate::fast::try_run_stateless(&argv, &self.cwd, None, &stream_io).unwrap_or(1);
+        // Flush before the last endpoint is closed and the output worker is joined.
+        flush_out();
+        drop(stream_io);
+        self.restore_temp_redirs(mark, io);
+        Ok(result)
     }
 
     fn run_applet_or_external(&mut self, argv: &mut [String], temps: &[(String, String)], io: &mut Io) -> R<i32> {
@@ -7450,43 +7590,7 @@ impl Shell {
                     if r.fd_var.is_some() {
                         fd = io.alloc_fd();
                     }
-                    let (rd, wr) = make_pipe().map_err(|e| RedirErr::Msg(format!("pipe: {}", io_err_text(&e))))?;
-                    flush_out();
-                    builtins::hand_off(io);
-                    let mut sub = self.subshell_clone();
-                    sub.jobs.inherit(&self.jobs);
-                    sub.paren_sub = true;
-                    sub.opts.errexit &= sub.opts.inherit_errexit;
-                    let mut io_w = io.clone();
-                    io_w.fds[1] = Some(Arc::new(wr));
-                    let prog = Arc::clone(prog);
-                    let pid = crate::jobs::synthetic_id();
-                    let ctl = Arc::new(crate::jobs::JobCtl::default());
-                    let ctl2 = Arc::clone(&ctl);
-                    let handle = std::thread::spawn(move || {
-                        crate::jobs::set_current(Some(ctl2));
-                        let _um = crate::umask::scope(sub.umask);
-                        let mark = outsub_mark();
-                        let st = match sub.run_program(&prog, &mut io_w) {
-                            Ok(s) => s,
-                            Err(Flow::Exit(s)) | Err(Flow::Return(s)) | Err(Flow::CmdAbort(s)) | Err(Flow::ArithAbort(s)) | Err(Flow::IntArith(s)) => s,
-                            Err(_) => 0,
-                        };
-                        sub.status = st;
-                        let st = sub.run_exit_trap(&mut io_w).unwrap_or(st);
-                        flush_out();
-                        sub.finish_procsub_jobs(&mut io_w);
-                        run_outsubs_since(mark, true);
-                        flush_out();
-                        drop(io_w);
-                        drop(sub);
-                        crate::jobs::set_current(None);
-                        st
-                    });
-                    self.jobs.add_procsub(pid, crate::jobs::Kind::Thread(Some(handle)), ctl, "<(...)".to_string());
-                    self.last_bg = Some(pid);
-                    let rd = Arc::new(rd);
-                    builtins::register_owned(&rd);
+                    let (rd, _) = self.start_pipe_procsub(prog, true, io, None)?;
                     if r.fd_var.is_none() || self.opts.varredir_close {
                         self.save_fd_once(save_mark, io, fd);
                     } else {
@@ -7510,48 +7614,13 @@ impl Shell {
                     if r.fd_var.is_some() {
                         fd = io.alloc_fd();
                     }
-                    let (rd, wr) = make_pipe().map_err(|e| RedirErr::Msg(format!("pipe: {}", io_err_text(&e))))?;
-                    flush_out();
-                    builtins::hand_off(io);
-                    let mut sub = self.subshell_clone();
-                    sub.jobs.inherit(&self.jobs);
-                    sub.paren_sub = true;
-                    sub.opts.errexit &= sub.opts.inherit_errexit;
-                    let mut io_c = io.clone();
-                    io_c.fds[0] = Some(Arc::new(rd));
-                    let prog = Arc::clone(prog);
-                    let pid = crate::jobs::synthetic_id();
-                    let ctl = Arc::new(crate::jobs::JobCtl::default());
-                    let ctl2 = Arc::clone(&ctl);
-                    let handle = std::thread::spawn(move || {
-                        crate::jobs::set_current(Some(ctl2));
-                        let _um = crate::umask::scope(sub.umask);
-                        let mark = outsub_mark();
-                        let st = match sub.run_program(&prog, &mut io_c) {
-                            Ok(s) => s,
-                            Err(Flow::Exit(s)) | Err(Flow::Return(s)) | Err(Flow::CmdAbort(s)) | Err(Flow::ArithAbort(s)) | Err(Flow::IntArith(s)) => s,
-                            Err(_) => 0,
-                        };
-                        sub.status = st;
-                        let st = sub.run_exit_trap(&mut io_c).unwrap_or(st);
-                        flush_out();
-                        sub.finish_procsub_jobs(&mut io_c);
-                        run_outsubs_since(mark, true);
-                        flush_out();
-                        drop(io_c);
-                        drop(sub);
-                        crate::jobs::set_current(None);
-                        st
-                    });
-                    self.jobs.add_procsub(pid, crate::jobs::Kind::Thread(Some(handle)), ctl, ">(...)".to_string());
-                    self.last_bg = Some(pid);
+                    let (wr, pid) = self.start_pipe_procsub(prog, false, io, None)?;
                     if r.fd_var.is_none() || self.opts.varredir_close {
                         self.rare.get_or_insert_with(Default::default).pipe_outsubs.push(pid);
                         self.save_fd_once(save_mark, io, fd);
                     } else {
                         allocated_untracked.push(fd);
                     }
-                    let wr = Arc::new(wr);
                     io.set_fd(fd, Some(wr));
                     if let Some(var) = &r.fd_var {
                         if let Err(e) = self.set_fd_var(var, fd.to_string(), io) {

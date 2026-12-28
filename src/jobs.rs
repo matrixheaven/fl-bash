@@ -8,7 +8,7 @@
 //!   [`JobCtl`], so `kill %1` / `kill $!` reach them, and the thread stops at the next command.
 use crate::ast::*;
 use std::cell::RefCell;
-use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(0);
@@ -24,6 +24,7 @@ pub struct JobCtl {
     /// 0 = running normally; otherwise the signal number the job was killed with.
     pub cancel: AtomicI32,
     pub children: Mutex<Vec<u32>>,
+    pub foreground: Option<Arc<AtomicBool>>,
 }
 
 thread_local! {
@@ -32,6 +33,20 @@ thread_local! {
 
 pub fn current() -> Option<Arc<JobCtl>> {
     CUR.with(|c| c.borrow().clone())
+}
+
+pub fn is_foreground() -> bool {
+    CUR.with(|slot| slot.borrow().as_ref().is_none_or(|ctl| {
+        ctl.foreground.as_ref().is_some_and(|active| active.load(Ordering::Acquire))
+    }))
+}
+
+/// Connect an auxiliary worker to the foreground interrupt only while its
+/// caller is still using the worker's pipe.
+pub struct ForegroundPipe(pub Arc<AtomicBool>);
+
+impl Drop for ForegroundPipe {
+    fn drop(&mut self) { self.0.store(false, Ordering::Release); }
 }
 
 pub fn set_current(c: Option<Arc<JobCtl>>) {
@@ -79,6 +94,7 @@ pub struct Entry {
     pub cmd: String,
     pub status: Option<i32>,
     pub procsub: bool,
+    pub procsub_input: bool,
 }
 
 impl Entry {
@@ -154,7 +170,7 @@ impl Table {
     pub fn inherit(&mut self, parent: &Self) {
         self.list.extend(parent.list.iter().map(|e| Entry {
             num: e.num, pid: e.pid, kind: Kind::Inherited,
-            ctl: e.ctl.clone(), cmd: e.cmd.clone(), status: e.status, procsub: e.procsub,
+            ctl: e.ctl.clone(), cmd: e.cmd.clone(), status: e.status, procsub: e.procsub, procsub_input: e.procsub_input,
         }));
     }
 
@@ -189,19 +205,20 @@ impl Table {
     }
 
     pub fn add(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String) -> usize {
-        self.add_inner(pid, kind, ctl, cmd, false)
+        self.add_inner(pid, kind, ctl, cmd, None)
     }
 
-    pub fn add_procsub(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String) -> usize {
-        self.add_inner(pid, kind, ctl, cmd, true)
+    pub fn add_procsub(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, input: bool) -> usize {
+        let cmd = if input { "<(...)" } else { ">(...)" };
+        self.add_inner(pid, kind, ctl, cmd.into(), Some(input))
     }
 
-    fn add_inner(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String, procsub: bool) -> usize {
+    fn add_inner(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String, procsub: Option<bool>) -> usize {
         self.own_jobs();
         // Process IDs can be reused after the OS child has been reaped.
         if matches!(kind, Kind::Child(_)) { self.done.retain(|e| e.0 != pid); }
         let num = self.list.iter().map(|e| e.num).max().unwrap_or(0) + 1;
-        self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, procsub });
+        self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, procsub: procsub.is_some(), procsub_input: procsub == Some(true) });
         num
     }
     /// Resolve a job spec (`%1`, `%%`, `%+`, `%-`, `%name`, `%?text`) or a pid to an index.

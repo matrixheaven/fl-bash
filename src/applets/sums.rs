@@ -146,7 +146,7 @@ fn unescape_name(s: &str) -> Option<String> {
 pub fn run(algo: Algo, args: Vec<String>, io: &Io, cwd: PathBuf) -> i32 {
     let ctx = Ctx { io, cwd, algo };
     let (mut check, mut quiet, mut status, mut binary, mut binary_set, mut tag, mut zero) =
-        (false, false, false, false, false, false, false);
+        (false, false, false, cfg!(windows), false, false, false);
     let (mut warn, mut strict, mut ignore_missing) = (false, false, false);
     let mut files = vec![];
     let mut opts_done = false;

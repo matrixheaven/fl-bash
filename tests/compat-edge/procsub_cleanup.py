@@ -35,7 +35,8 @@ def main():
         nested = run(f"""{python} -c 'import sys; print(open(sys.argv[1]).read().strip())' <(cat <(echo nested))""")
         assert (nested.returncode, nested.stdout.strip()) == (0, b"nested"), nested
         check_clean()
-        timed = run("head -n 1 <(echo first; sleep 1; echo last)", "--timeout", "0.4")
+        file_reader = f"{python} -c 'import sys; print(open(sys.argv[1]).readline())'"
+        timed = run(f"{file_reader} <(echo first; sleep 1; echo last)", "--timeout", "0.4")
         assert timed.returncode == 124, timed
         check_clean()
         output = run('writer() { printf data > "$1"; sleep 2; }; writer >(cat > consumer-ran)',
@@ -45,7 +46,7 @@ def main():
         check_clean()
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            running = pool.submit(run, "head -n 1 <(echo first; sleep 2)", "--timeout", "0.4")
+            running = pool.submit(run, f"{file_reader} <(echo first; sleep 2)", "--timeout", "0.4")
             peer = pool.submit(run, "cat <(sleep 0.7; echo peer)")
             assert running.result().returncode == 124
             result = peer.result()

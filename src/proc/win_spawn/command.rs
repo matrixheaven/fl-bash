@@ -160,6 +160,7 @@ impl Launch {
         let mut path = None;
         for (key, value) in cmd.get_envs() {
             let Some(value) = value else { continue };
+            if key.eq_ignore_ascii_case(crate::umask::INHERITED_MASK) { continue; }
             if key.as_encoded_bytes().contains(&0) || value.as_encoded_bytes().contains(&0) {
                 return Err(invalid("embedded NUL in environment"));
             }

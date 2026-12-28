@@ -214,6 +214,7 @@ pub(crate) fn run(startup: &Startup, mode: Mode, sh: &mut Shell, io: &mut Io) ->
 fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut Io) -> i32 {
     let mut pending = String::new();
     let mut line = 1;
+    let mut consecutive_eof = 0u32;
     loop {
         let continued = !pending.is_empty();
         if mode.prompts && !continued && !sh.opts.noexec {
@@ -231,6 +232,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         crate::builtins::note_other_reader();
         let eof = match terminal.read(&ps, mode.edit && !sh.opts.noexec, sh, io) {
             Input::Line(s) => {
+                consecutive_eof = 0;
                 pending.push_str(&s);
                 false
             }
@@ -248,7 +250,17 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                 }
                 continue;
             }
-            Input::Eof if !continued => return sh.status,
+            Input::Eof if !continued => {
+                if sh.opts.ignoreeof && mode.prompts && std::io::stdin().is_terminal() {
+                    let limit = sh.get_str("IGNOREEOF").and_then(|s| s.parse::<u32>().ok()).unwrap_or(10);
+                    if consecutive_eof < limit {
+                        consecutive_eof += 1;
+                        io.err("Use \"exit\" to leave the shell.\n");
+                        continue;
+                    }
+                }
+                return sh.status;
+            }
             Input::Eof => true,
         };
         let mut parser = Parser::new_with_line(&pending, line);
@@ -274,7 +286,9 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
             sh.line = saved;
             sh.status = 2;
         } else if !sh.opts.noexec && groups.iter().any(|g| !g.is_empty()) {
-            history::record(sh, &pending);
+            if sh.opts.history_enabled() {
+                history::record(sh, &pending);
+            }
             let mut status = sh.status;
             for items in &groups {
                 let result = sh.run_top_line(items, io, true, &mut status);

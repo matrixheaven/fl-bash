@@ -61,6 +61,9 @@ jobs:
       - name: Process substitution temp cleanup
         run: python3 tests/compat-edge/procsub_cleanup.py target/release/flash-sh
 
+      - name: Streaming process substitution
+        run: python3 tests/compat-edge/procsub_streaming.py target/release/flash-sh
+
       - name: Interactive startup and script isolation
         run: python3 tests/interactive/startup.py target/release/flash-sh
 
@@ -86,6 +89,9 @@ jobs:
           python3 tests/conformance/run.py target/release/flash-sh --ref "$REFERENCE_BASH" --strict --json target/conformance-linux.json || result=$?
           python3 -c 'import json; d = json.load(open("target/conformance-linux.json", encoding="utf-8")); print("### Linux Conformance vs GNU Bash 5.3"); print(d["counts"])' >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
+
+      - name: Descriptor, options, byte and manifest regressions
+        run: python3 tests/conformance/semantics_v14.py target/release/flash-sh "$REFERENCE_BASH"
 
       - name: Upload test reports
         if: always()
@@ -187,6 +193,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\compat-edge\procsub_cleanup.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\compat-edge\procsub_streaming.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify Windows environment and conformance runner
         env:
@@ -207,6 +215,9 @@ jobs:
           "- Conformance vs Git Bash: **$($j.passed)/$($j.total)** matched ($($j.raw_passed) raw)" >> $env:GITHUB_STEP_SUMMARY
           "- Result categories $($j.counts | ConvertTo-Json -Compress)" >> $env:GITHUB_STEP_SUMMARY
           exit $result
+
+      - name: Descriptor, options, byte and manifest regressions
+        run: python tests/conformance/semantics_v14.py target/release/flash-sh.exe "$env:GIT_BASH"
 
       - name: Upload test reports
         if: always()

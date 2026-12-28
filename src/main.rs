@@ -52,6 +52,14 @@ options:
 ";
 
 fn main() {
+    #[cfg(windows)]
+    {
+        let mask = std::env::var(umask::INHERITED_MASK).ok();
+        std::env::remove_var(umask::INHERITED_MASK);
+        if let Some(mask) = mask.and_then(|s| u32::from_str_radix(&s, 8).ok()).filter(|&m| m <= 0o777) {
+            umask::set_process_umask(mask);
+        }
+    }
     proc::hide_own_console_if_noninteractive();
     let applet = std::env::var_os("FLASH_SH_APPLET").is_some();
     let inherited_encoded = applet || std::env::var_os("FLASH_SH_ENCODED").is_some();

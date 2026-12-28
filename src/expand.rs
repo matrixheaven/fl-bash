@@ -575,7 +575,7 @@ impl Shell {
         }
         while buf.last() == Some(&b'\n') {
             buf.pop();
-            if path::IS_WIN && buf.last() == Some(&b'\r') { buf.pop(); }
+            if self.opts.strip_data_cr() && buf.last() == Some(&b'\r') { buf.pop(); }
         }
         crate::shell::encode_raw_vec(buf)
     }
@@ -702,13 +702,7 @@ impl Shell {
             }
             "pwd" => {
                 if args.is_empty() || (args.len() == 1 && (args[0] == "-L" || args[0] == "-P")) {
-                    let phys = args.first().is_some_and(|a| a == "-P");
-                    let p = if phys {
-                        std::fs::canonicalize(&self.cwd).unwrap_or_else(|_| self.cwd.clone())
-                    } else {
-                        self.cwd.clone()
-                    };
-                    let mut out = path::to_posix(&p).into_bytes();
+                    let mut out = crate::builtins::pwd_value(self, &args).into_bytes();
                     out.push(b'\n');
                     Ok(Some(self.finish_subst(out, 0, io)))
                 } else {

@@ -3,7 +3,7 @@
 //! `nl`, `fold`, `join`, `split`, `shuf`, `base64`, `od`, `seq`, `expr`, `basename`, `dirname`, `yes`, `expand`.
 use crate::applets::grep::{bre_to_ere, ere_to_rust};
 use crate::path;
-use crate::shell::Io;
+use crate::shell::{Fd, Io};
 use std::cmp::Ordering;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead, BufReader, BufWriter, ErrorKind, Read, Seek, SeekFrom, Write};
@@ -14,6 +14,12 @@ const SIGPIPE: i32 = 141;
 
 fn is_dev_stdin(p: &str) -> bool {
     matches!(p, "-" | "/dev/stdin" | "/dev/fd/0")
+}
+
+fn stream_fd<'a>(name: &str, io: &'a Io) -> Option<&'a Fd> {
+    let fd: usize = name.strip_prefix("/dev/fd/")?.parse().ok()?;
+    if fd < 1024 { return None; }
+    io.get_fd(fd)
 }
 
 fn dev_out_fd(p: &str) -> Option<usize> {
@@ -46,6 +52,7 @@ fn input_file(name: &str, io: &Io, cwd: &Path) -> std::io::Result<File> {
     if is_dev_stdin(name) {
         return io.fds[0].as_deref().ok_or(ErrorKind::NotConnected)?.try_clone();
     }
+    if let Some(f) = stream_fd(name, io) { return f.try_clone(); }
     let p = path::resolve(cwd, name);
     match File::open(&p) {
         #[cfg(windows)]
@@ -7830,8 +7837,9 @@ pub fn tee(args: &[String], io: &Io, cwd: &Path) -> i32 {
     let mut st = 0;
     let mut outs: Vec<(String, File, bool)> = Vec::new();
     for f in &files {
-        if let Some(fd) = dev_out_fd(f) {
-            match io.fds[fd].as_deref().and_then(|fh| fh.try_clone().ok()) {
+        let stream = stream_fd(f, io);
+        if stream.is_some() || dev_out_fd(f).is_some() {
+            match stream.or_else(|| io.get_fd(dev_out_fd(f)?)).and_then(|fh| fh.try_clone().ok()) {
                 Some(fh) => outs.push((f.clone(), fh, true)),
                 None => {
                     crate::applets::err_path_msg(io, "tee", f, "Bad file descriptor");

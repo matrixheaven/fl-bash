@@ -58,9 +58,7 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
         "printf" => return printf_builtin(sh, args, io),
         "cd" => cd(sh, args, io),
         "pwd" => {
-            let phys = args.iter().any(|a| a == "-P");
-            let p = if phys { std::fs::canonicalize(&sh.cwd).unwrap_or(sh.cwd.clone()) } else { sh.cwd.clone() };
-            let line = format!("{}\n", path::to_posix(&p));
+            let line = format!("{}\n", pwd_value(sh, args));
             write_stdout(sh, "pwd", io, line.as_bytes())
         }
         "export" | "local" | "declare" | "typeset" | "readonly" => {
@@ -2997,6 +2995,16 @@ fn canonicalize_clean(p: &Path) -> std::io::Result<PathBuf> {
     Ok(c)
 }
 
+pub(crate) fn pwd_value(sh: &Shell, args: &[String]) -> String {
+    let physical = args.iter().rev().find_map(|arg| match arg.as_str() {
+        "-P" => Some(true),
+        "-L" => Some(false),
+        _ => None,
+    }).unwrap_or(sh.opts.physical);
+    let physical_path = if physical { canonicalize_clean(&sh.cwd).ok() } else { None };
+    path::to_posix(physical_path.as_deref().unwrap_or(&sh.cwd))
+}
+
 fn cd_allows_cdpath(target: &str) -> bool {
     if target.is_empty() || target == "-" || target == "." || target == ".." {
         return false;
@@ -3053,7 +3061,7 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
                     let base = if entry.is_empty() { sh.cwd.clone() } else { path::resolve(&sh.cwd, entry) };
                     let cand = path::resolve(&base, target);
                     let check = if physical {
-                        canonicalize_clean(&cand).ok()
+                        path::resolve_checked(&base, target).and_then(|p| canonicalize_clean(&p)).ok()
                     } else {
                         match cd_logical_path(&base, target) {
                             Ok(norm) if norm.is_dir() => Some(norm),
@@ -3080,12 +3088,14 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
         None => {
             let cand = path::resolve(&sh.cwd, target);
             if physical {
-                match canonicalize_clean(&cand) {
+                match path::resolve_checked(&sh.cwd, target).and_then(|p| canonicalize_clean(&p)) {
                     Ok(c) => c,
-                    Err(_) => {
-                        if let Err(w) = cd_logical_path(&sh.cwd, target) {
-                            err_why = Some(w);
-                        }
+                    Err(e) => {
+                        err_why = Some(match e.kind() {
+                            std::io::ErrorKind::NotADirectory => "Not a directory",
+                            std::io::ErrorKind::PermissionDenied => "Permission denied",
+                            _ => "No such file or directory",
+                        });
                         path::normalize(&cand)
                     }
                 }
@@ -3131,7 +3141,7 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
 
 #[inline(never)]
 fn cd(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
-    let mut physical = false;
+    let mut physical = sh.opts.physical;
     let mut operands: Vec<&String> = Vec::new();
     let mut done = false;
     for a in args {
@@ -3734,11 +3744,12 @@ fn describe_var(name: &str, v: &Var) -> String {
 // ------------------------------------------------------------------ set
 
 // Prefix '+' = default on, '-' = default off (packed into one &str to avoid static pointer/reloc tables).
-const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend +extquote +progcomp +promptvars +sourcepath +globasciiranges +cmdhist +complete_fullquote +force_fignore +hostcomplete +interactive_comments +patsub_replacement -shift_verbose -assoc_expand_once -localvar_inherit -extdebug -gnu_errfmt -dirspell -cdspell -autocd -cdable_vars -checkhash -checkjobs -direxpand -execfail +globskipdots -huponexit -lithist -login_shell -mailwarn -no_empty_cmd_completion -noexpand_translation +progcomp_alias -restricted_shell";
+const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend +extquote +progcomp +promptvars +sourcepath +globasciiranges +cmdhist +complete_fullquote +force_fignore +hostcomplete +interactive_comments +patsub_replacement -shift_verbose -assoc_expand_once -localvar_inherit -extdebug -gnu_errfmt -dirspell -cdspell -autocd -cdable_vars -checkhash -checkjobs -direxpand -execfail +globskipdots -huponexit -lithist -login_shell -mailwarn -no_empty_cmd_completion -noexpand_translation +progcomp_alias -restricted_shell -strict_line_endings";
 
 pub fn shopt_is_enabled(opts: &crate::shell::Opts, name: &str) -> bool {
     match name {
         "login_shell" => opts.login_shell,
+        "strict_line_endings" => opts.strict_line_endings,
         "nullglob" => opts.nullglob,
         "dotglob" => opts.dotglob,
         "globstar" => opts.globstar,
@@ -3768,8 +3779,8 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 26] {
         ("functrace", sh.opts.functrace),
         ("hashall", true),
         ("histexpand", false),
-        ("history", false),
-        ("ignoreeof", false),
+        ("history", sh.opts.history_enabled()),
+        ("ignoreeof", sh.opts.ignoreeof),
         ("interactive-comments", true),
         ("keyword", false),
         ("monitor", sh.opts.monitor),
@@ -3780,7 +3791,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 26] {
         ("notify", false),
         ("nounset", sh.opts.nounset),
         ("onecmd", false),
-        ("physical", false),
+        ("physical", sh.opts.physical),
         ("pipefail", sh.opts.pipefail),
         ("posix", sh.opts.posix),
         ("privileged", false),
@@ -3829,13 +3840,16 @@ pub fn bashopts_string(sh: &Shell) -> String {
 }
 
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
-    const IGNORED: &str = "verbose v hashall h notify b vi emacs interactive-comments histexpand H history ignoreeof nolog physical P keyword k onecmd t privileged p";
+    const IGNORED: &str = "verbose v hashall h notify b vi emacs interactive-comments histexpand H nolog keyword k onecmd t privileged p";
     match name {
         "errexit" | "e" => sh.opts.errexit = on,
         "errtrace" | "E" => sh.opts.errtrace = on,
         "functrace" | "T" => sh.opts.functrace = on,
         "nounset" | "u" => sh.opts.nounset = on,
         "monitor" | "m" => sh.opts.monitor = on,
+        "physical" | "P" => sh.opts.physical = on,
+        "history" => sh.opts.history = Some(on),
+        "ignoreeof" => sh.opts.ignoreeof = on,
         "pipefail" => sh.opts.pipefail = on,
         "xtrace" | "x" => sh.opts.xtrace = on,
         "noglob" | "f" => sh.opts.noglob = on,
@@ -4032,6 +4046,7 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
     for n in names {
         let slot: Option<&mut bool> = match n {
             "nullglob" => Some(&mut sh.opts.nullglob),
+            "strict_line_endings" => Some(&mut sh.opts.strict_line_endings),
             "dotglob" => Some(&mut sh.opts.dotglob),
             "globstar" => Some(&mut sh.opts.globstar),
             "nocasematch" => Some(&mut sh.opts.nocasematch),
@@ -4215,6 +4230,28 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             };
         }
     }
+    #[cfg(unix)]
+    if matches!(op, "-e" | "-a" | "-b" | "-c" | "-d" | "-f" | "-p" | "-s" | "-S") {
+        use std::os::unix::fs::FileTypeExt;
+        let fd = match a {
+            "/dev/stdin" => Some(0),
+            "/dev/stdout" => Some(1),
+            "/dev/stderr" => Some(2),
+            _ => a.strip_prefix("/dev/fd/").and_then(|n| n.parse::<usize>().ok()),
+        };
+        if let Some(fd) = fd {
+            return io.get_fd(fd).and_then(|file| file.metadata().ok()).is_some_and(|m| match op {
+                "-e" | "-a" => true,
+                "-b" => m.file_type().is_block_device(),
+                "-c" => m.file_type().is_char_device(),
+                "-d" => m.is_dir(),
+                "-f" => m.is_file(),
+                "-p" => m.file_type().is_fifo(),
+                "-S" => m.file_type().is_socket(),
+                _ => m.len() > 0,
+            });
+        }
+    }
     let p = || path::resolve(&sh.cwd, a);
     match op {
         "-e" | "-a" => p().exists(),
@@ -4329,6 +4366,10 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             "posix" => sh.opts.posix,
             "functrace" => sh.opts.functrace,
             "hashall" | "interactive-comments" => true,
+            "history" => sh.opts.history_enabled(),
+            "ignoreeof" => sh.opts.ignoreeof,
+            "monitor" => sh.opts.monitor,
+            "physical" => sh.opts.physical,
             "noclobber" => sh.opts.noclobber,
             "noexec" => sh.opts.noexec,
             "noglob" => sh.opts.noglob,
@@ -4941,7 +4982,7 @@ fn has_pushback(f: &crate::shell::Fd) -> bool {
 /// Fast in-place pop of a single `\n`-terminated line from the thread's active `READ_WIN`
 /// without `Arc::downgrade`/`Weak::drop`, `ByteSrc` construction, or `READ_LINE_BUF` TLS traffic.
 #[inline]
-fn try_read_line_from_win(f: &crate::shell::Fd, dst: &mut [u8]) -> Option<usize> {
+fn try_read_line_from_win(f: &crate::shell::Fd, dst: &mut [u8], strip_cr: bool) -> Option<usize> {
     if READ_PUSHBACK_NONEMPTY.with(|c| c.get()) {
         return None;
     }
@@ -4971,7 +5012,7 @@ fn try_read_line_from_win(f: &crate::shell::Fd, dst: &mut [u8]) -> Option<usize>
             return None;
         }
         let mut end = rel;
-        if path::IS_WIN && end > 0 && avail[end - 1] == b'\r' {
+        if strip_cr && end > 0 && avail[end - 1] == b'\r' {
             end -= 1;
         }
         if end > dst.len() {
@@ -4986,7 +5027,7 @@ fn try_read_line_from_win(f: &crate::shell::Fd, dst: &mut [u8]) -> Option<usize>
 /// Drain all complete `\n`-terminated lines currently sitting in `READ_WIN` for `fd` in a single
 /// borrow. Stops before advancing `win.start` if `on_line` returns `false`, so the caller can
 /// cleanly fall back to full `read` for that exact line.
-pub(crate) fn drain_read_win_chunk<F: FnMut(&[u8]) -> bool>(io: &Io, fd: usize, mut on_line: F) -> bool {
+pub(crate) fn drain_read_win_chunk<F: FnMut(&[u8]) -> bool>(io: &Io, fd: usize, strip_cr: bool, mut on_line: F) -> bool {
     let Some(f) = io.get_fd(fd) else {
         return false;
     };
@@ -5023,7 +5064,7 @@ pub(crate) fn drain_read_win_chunk<F: FnMut(&[u8]) -> bool>(io: &Io, fd: usize, 
                 break;
             }
             let mut end = rel;
-            if path::IS_WIN && end > 0 && avail[end - 1] == b'\r' {
+            if strip_cr && end > 0 && avail[end - 1] == b'\r' {
                 end -= 1;
             }
             if !on_line(&avail[..end]) {
@@ -5800,6 +5841,8 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
         }
         i += 1;
     }
+    let strip_cr = sh.opts.strip_data_cr() || (path::IS_WIN && inline_input.is_none()
+        && io.get_fd(fd).is_some_and(|f| std::io::IsTerminal::is_terminal(f.as_ref())));
     let total_extra = extra_len + extra_spill.len();
     let _quiet = if silent && inline_input.is_none() {
         crate::interactive::suppress_echo(io, fd)
@@ -5874,7 +5917,7 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
             let mode = classify_fast_ifs(eff_ifs, first_name.is_none());
             if !matches!(mode, FastReadIfs::Other) {
                 let mut stack_line = [0u8; 512];
-                if let Some(line_len) = try_read_line_from_win(f, &mut stack_line) {
+                if let Some(line_len) = try_read_line_from_win(f, &mut stack_line, strip_cr) {
                     let line_cow = crate::shell::encode_raw_cow(&stack_line[..line_len]);
                     let line_s: &str = &line_cow;
                     let bytes = line_s.as_bytes();
@@ -6229,7 +6272,7 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
         || eff_ifs.chars().all(|c| matches!(c, ' ' | '\t' | '\n'));
     if arr.is_none() && total_extra == 0 && escaped_positions.is_empty() && fast_ifs_ok {
         let mut slice_end = buf.len();
-        if got_delim && delim == Some(b'\n') && path::IS_WIN && slice_end > 0 && buf[slice_end - 1] == b'\r' {
+        if got_delim && delim == Some(b'\n') && strip_cr && slice_end > 0 && buf[slice_end - 1] == b'\r' {
             slice_end -= 1;
         }
         let r = {
@@ -6294,7 +6337,7 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
             }
         };
         if !matches!(fast_ifs, FastIfs::Other) {
-            if got_delim && delim == Some(b'\n') && buf.last() == Some(&b'\r') && path::IS_WIN {
+            if got_delim && delim == Some(b'\n') && buf.last() == Some(&b'\r') && strip_cr {
                 buf.pop();
             }
             let total = 1 + total_extra;
@@ -6395,7 +6438,7 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
     }
 
     // General path: multiple variables, -a array, or backslash-escaped positions.
-    if got_delim && delim == Some(b'\n') && buf.last() == Some(&b'\r') && path::IS_WIN {
+    if got_delim && delim == Some(b'\n') && buf.last() == Some(&b'\r') && strip_cr {
         buf.pop();
     }
     let (line, esc) = if memchr::memchr(0xF4, &buf).is_none() {

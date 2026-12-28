@@ -46,7 +46,7 @@ impl Child {
 
     fn wait_inner(&mut self, kill_on_sig: bool) -> io::Result<ExitStatus> {
         let process = self.process.as_raw_handle();
-        let sig_evt = if crate::jobs::current().is_none() {
+        let sig_evt = if crate::jobs::is_foreground() {
             super::sig_event_handle()
         } else {
             null_mut()
@@ -67,6 +67,9 @@ impl Child {
                 }
                 x if x == WAIT_OBJECT_0 + 1 => {
                     if let Some(sig) = super::peek_unignored_signal() {
+                        if !crate::jobs::is_foreground() {
+                            return self.wait_for(INFINITE)?.ok_or_else(|| io::ErrorKind::TimedOut.into());
+                        }
                         if kill_on_sig {
                             let code = 128 + sig as u32;
                             if let Some(tree) = self.tree.take() {
@@ -282,6 +285,9 @@ pub(crate) fn spawn(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option
     let streams = Stdio::new(io, launch.is_self)?;
     if let Some(ef) = streams.extra_fds_env() {
         launch.append_env("FLASH_SH_EXTRA_FDS", &ef);
+    }
+    if launch.is_self {
+        launch.append_env(crate::umask::INHERITED_MASK, &format!("{:o}", crate::umask::effective()));
     }
     if background && launch.is_self {
         launch.append_env("FLASH_SH_BACKGROUND_CONSOLE", "1");
