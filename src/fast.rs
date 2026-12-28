@@ -307,6 +307,9 @@ pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<
 pub fn try_run(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
     let args = &argv[1..];
     match argv[0].as_str() {
+        "sleep" if crate::jobs::current().is_some_and(|job| job.cooperative) => {
+            Some(sys_ops::sleep_cmd(args, io))
+        }
         "printenv" => {
             let ev = if temps.is_empty() { sh.export_env() } else { merged_env(sh, temps) };
             Some(sys_ops::printenv_inproc(args, io, ev))

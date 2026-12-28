@@ -1,0 +1,201 @@
+//! The supported subset of Readline key bindings. Configuration never runs shell code.
+use crate::shell::{Io, Shell};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum EditMode {
+    #[default]
+    Default,
+    Emacs,
+    Vi,
+    Off,
+}
+
+impl EditMode {
+    pub(crate) fn emacs(self, interactive: bool) -> bool {
+        self == Self::Emacs || self == Self::Default && interactive
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Map { Emacs, ViInsert, ViCommand }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Key(pub u16, pub char);
+
+#[derive(Clone, Default)]
+pub(crate) struct Keymaps {
+    bindings: BTreeMap<(Map, Key), Option<Key>>,
+}
+
+const FUNCTIONS: &[(&str, Key)] = &[
+    ("accept-line", Key(0, '\r')), ("backward-char", Key(0, '\x02')),
+    ("backward-delete-char", Key(0, '\x08')), ("backward-kill-word", Key(0, '\x17')),
+    ("beginning-of-line", Key(0, '\x01')), ("clear-screen", Key(0, '\x0c')),
+    ("complete", Key(0, '\t')), ("delete-char", Key(0x2e, '\0')),
+    ("end-of-line", Key(0, '\x05')), ("forward-char", Key(0, '\x06')),
+    ("kill-line", Key(0, '\x0b')), ("next-history", Key(0, '\x0e')),
+    ("previous-history", Key(0, '\x10')), ("quoted-insert", Key(0, '\x16')),
+    ("reverse-search-history", Key(0, '\x12')), ("undo", Key(0, '\x1f')),
+    ("unix-line-discard", Key(0, '\x15')),
+];
+
+impl Map {
+    fn parse(name: &str) -> Option<Self> {
+        match name {
+            "emacs" | "emacs-standard" => Some(Self::Emacs),
+            "vi" | "vi-move" | "vi-command" => Some(Self::ViCommand),
+            "vi-insert" | "vi-insertion" => Some(Self::ViInsert),
+            _ => None,
+        }
+    }
+}
+
+impl Key {
+    fn parse(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let text = text.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or(text);
+        if text == "\\C-?" { return Some(Key(0, '\x7f')); }
+        if let Some(tail) = text.strip_prefix("\\C-").or_else(|| text.strip_prefix("Control-")) {
+            let mut chars = tail.chars();
+            let c = chars.next()?;
+            return (chars.next().is_none() && c.is_ascii() && ('@'..='_').contains(&c.to_ascii_uppercase()))
+                .then(|| Key(0, (c.to_ascii_uppercase() as u8 & 31) as char));
+        }
+        match text {
+            "\\e[A" => Some(Key(0x26, '\0')), "\\e[B" => Some(Key(0x28, '\0')),
+            "\\e[C" => Some(Key(0x27, '\0')), "\\e[D" => Some(Key(0x25, '\0')),
+            "\\e[H" => Some(Key(0x24, '\0')), "\\e[F" => Some(Key(0x23, '\0')),
+            "\\e[3~" => Some(Key(0x2e, '\0')), "\\e" => Some(Key(0, '\x1b')),
+            "\\t" | "Tab" => Some(Key(0, '\t')), "\\r" | "Return" => Some(Key(0, '\r')),
+            "\\d" => Some(Key(0, '\x7f')), "\\\\" => Some(Key(0, '\\')),
+            _ => {
+                let mut chars = text.chars();
+                let c = chars.next()?;
+                chars.next().is_none().then_some(Key(0, c))
+            }
+        }
+    }
+
+    fn label(self) -> String {
+        let Key(vk, c) = self;
+        match vk {
+            0x26 => "\\e[A".into(), 0x28 => "\\e[B".into(),
+            0x27 => "\\e[C".into(), 0x25 => "\\e[D".into(),
+            0x24 => "\\e[H".into(), 0x23 => "\\e[F".into(), 0x2e => "\\e[3~".into(),
+            _ if c == '\x7f' => "\\d".into(),
+            _ if c.is_ascii_control() => format!("\\C-{}", ((c as u8 | 64) as char).to_ascii_lowercase()),
+            _ => c.escape_default().to_string(),
+        }
+    }
+}
+
+fn setting(sh: &mut Shell, map: &mut Map, line: &str) -> Result<(), &'static str> {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with('#') { return Ok(()); }
+    if let Some(r) = line.strip_prefix("set ") {
+        let (setting, arg) = r.split_once(char::is_whitespace).ok_or("expected a setting value")?;
+        let arg = arg.trim();
+        match setting {
+            "editing-mode" => {
+                sh.opts.edit_mode = match arg { "emacs" => EditMode::Emacs, "vi" => EditMode::Vi, _ => return Err("unknown editing mode") };
+                *map = default_map(sh);
+            }
+            "keymap" => *map = Map::parse(arg).ok_or("unknown keymap")?,
+            _ => return Err("unsupported setting"),
+        }
+        return Ok(());
+    }
+    let split = line.rsplit_once(':').ok_or("expected a key and function separated by ':'")?;
+    let key = Key::parse(split.0).ok_or("unsupported key sequence")?;
+    let key = match key { Key(0, '\x7f') => Key(0, '\x08'), key => key };
+    let action = FUNCTIONS.iter().find(|(name, _)| *name == split.1.trim()).map(|(_, key)| *key).ok_or("unsupported editing function")?;
+    sh.rare.get_or_insert_with(Default::default).keymaps.bindings.insert((*map, key), Some(action));
+    Ok(())
+}
+
+fn default_map(sh: &Shell) -> Map {
+    if sh.opts.edit_mode == EditMode::Vi { Map::ViInsert } else { Map::Emacs }
+}
+
+fn load(sh: &mut Shell, io: &Io, path: &Path, missing_ok: bool) -> i32 {
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if missing_ok && e.kind() == std::io::ErrorKind::NotFound => return 0,
+        Err(e) => { sh.errf(io, format_args!("bind: {}: {e}", path.display())); return 1; }
+    };
+    let mut map = default_map(sh);
+    let mut status = 0;
+    let mut conditional = 0usize;
+    for (index, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
+        match line.trim_start().split_ascii_whitespace().next() {
+            Some("$if") => { conditional += 1; continue; }
+            Some("$endif") if conditional > 0 => { conditional -= 1; continue; }
+            _ if conditional > 0 => continue,
+            _ => {}
+        }
+        if let Err(message) = setting(sh, &mut map, line) {
+            sh.errf(io, format_args!("{}:{}: {message}", path.display(), index + 1));
+            status = 1;
+        }
+    }
+    status
+}
+
+#[cfg(windows)]
+pub(super) fn load_default(sh: &mut Shell, io: &Io) {
+    let path = sh.get_str("INPUTRC").filter(|s| !s.is_empty()).map(|s| crate::path::resolve(&sh.cwd, &s))
+        .or_else(|| super::home(sh).map(|home| home.join(".inputrc")));
+    if let Some(path) = path { let _ = load(sh, io, &path, true); }
+}
+
+pub(crate) fn builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
+    let mut args = args.iter().map(String::as_str);
+    let mut map = default_map(sh);
+    let mut status = 0;
+    while let Some(arg) = args.next() {
+        match arg {
+            "-m" => if let Some(selected) = args.next().and_then(Map::parse) { map = selected; }
+                else { sh.err_kv(io, "bind", &"unknown or missing keymap"); return 2; },
+            "-f" => if let Some(name) = args.next() { let path = crate::path::resolve(&sh.cwd, name); status |= load(sh, io, &path, false); }
+                else { sh.err_kv(io, "bind", &"-f requires a file"); return 2; },
+            "-r" => if let Some(key) = args.next().and_then(Key::parse) {
+                let key = match key { Key(0, '\x7f') => Key(0, '\x08'), key => key };
+                sh.rare.get_or_insert_with(Default::default).keymaps.bindings.insert((map, key), None);
+            } else { sh.err_kv(io, "bind", &"-r requires a supported key"); return 2; },
+            "-l" => for (name, _) in FUNCTIONS { io.outf(format_args!("{name}\n")); },
+            "-p" | "-P" | "-q" => {
+                let query = if arg == "-q" { args.next() } else { None };
+                let bindings = sh.rare.as_ref().map(|r| &r.keymaps.bindings);
+                let mut any = false;
+                for (name, action) in FUNCTIONS.iter().filter(|(name, _)| query.is_none_or(|q| q == *name)) {
+                    let default = (*action, Some(*action));
+                    let overrides = bindings.into_iter().flat_map(|m| m.iter()).filter(|((kind, _), _)| *kind == map)
+                        .map(|((_, k), v)| (*k, *v));
+                    let keys: BTreeMap<_, _> = std::iter::once(default).chain(overrides).collect();
+                    for (key, _) in keys.into_iter().filter(|(_, v)| *v == Some(*action)) {
+                        any = true;
+                        io.outf(format_args!("\"{}\": {name}\n", key.label()));
+                    }
+                }
+                if arg == "-q" && !any { status = 1; }
+            }
+            _ => if let Err(message) = setting(sh, &mut map, arg) { sh.err_kv2(io, "bind", &arg, &message); status = 1; },
+        }
+    }
+    status
+}
+
+#[cfg(windows)]
+impl Keymaps {
+    pub(super) fn mapped(&self, vi: bool, command: bool, key: Key) -> Option<Option<Key>> {
+        let map = if !vi { Map::Emacs } else if command { Map::ViCommand } else { Map::ViInsert };
+        let key = match key {
+            Key(vk @ (0x23..=0x28 | 0x2e), _) => Key(vk, '\0'),
+            Key(_, '\x7f') => Key(0, '\x08'),
+            Key(_, c) => Key(0, c),
+        };
+        self.bindings.get(&(map, key)).copied()
+    }
+}

@@ -43,7 +43,7 @@ impl Terminal {
         #[cfg(windows)]
         if let Some(console) = &self.console {
             if _edit && console.matches(io) {
-                if let Some(input) = super::editor::read(console, prompt, _sh) {
+                if let Some(input) = super::editor::read(console, prompt, _sh, io, "", true) {
                     return input;
                 }
             }
@@ -67,6 +67,59 @@ impl Terminal {
         line.map(|s| Input::Line(crate::shell::encode_raw_vec(s)))
             .unwrap_or(Input::Eof)
     }
+}
+
+#[cfg(windows)]
+pub(crate) fn edited_read(sh: &Shell, io: &Io, fd: usize, prompt: &str, initial: &str, programmable: bool) -> Option<Result<String, i32>> {
+    let mut input_io = io.clone();
+    input_io.set_fd(0, io.get_fd(fd).cloned());
+    let console = win::Console::new(&input_io)?;
+    let prompt = Prompt { plain: prompt.to_owned(), styled: prompt.to_owned() };
+    Some(match super::editor::read(&console, &prompt, sh, &input_io, initial, programmable)? {
+        Input::Line(s) => Ok(s),
+        Input::Interrupt => {
+            if crate::proc::in_interactive_session() { crate::proc::record_console_interrupt(); }
+            Err(130)
+        }
+        Input::Signal => Err(128 + crate::proc::peek_unignored_signal().unwrap_or(2)),
+        Input::Eof => Err(1),
+    })
+}
+
+#[cfg(windows)]
+pub(crate) fn take_console_suspend(io: &Io) -> bool {
+    use windows_sys::Win32::System::Console::*;
+    let Some(fd) = io.get_fd(0) else { return false };
+    if !std::io::IsTerminal::is_terminal(fd.as_ref()) { return false; }
+    let handle = win::handle(fd);
+    // The sleeping worker owns input while fg waits. Preserve queued text,
+    // including characters delivered on Alt release, for the next prompt.
+    for _ in 0..32 {
+        let mut event = INPUT_RECORD::default();
+        let mut count = 0;
+        if unsafe { PeekConsoleInputW(handle, &mut event, 1, &mut count) } == 0 || count == 0 {
+            break;
+        }
+        let mut suspend = false;
+        if u32::from(event.EventType) == KEY_EVENT {
+            let key = unsafe { event.Event.KeyEvent };
+            let ch = unsafe { key.uChar.UnicodeChar };
+            if key.bKeyDown != 0 {
+                if ch == 26 {
+                    suspend = true;
+                } else if ch != 0 || !matches!(key.wVirtualKeyCode, 0x10..=0x12 | 0xa0..=0xa5) {
+                    break;
+                }
+            } else if key.wVirtualKeyCode == 0x12 && ch != 0 {
+                break;
+            }
+        }
+        if unsafe { ReadConsoleInputW(handle, &mut event, 1, &mut count) } == 0 || count == 0 {
+            break;
+        }
+        if suspend { return true; }
+    }
+    false
 }
 
 #[cfg(windows)]

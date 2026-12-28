@@ -1,0 +1,181 @@
+"""Exercise programmable completion, editing and cooperative jobs through ConPTY."""
+
+import os
+from pathlib import Path
+import re
+import shlex
+import sys
+import tempfile
+import time
+
+from conpty import Console
+from classic_console import until
+
+
+def main():
+    exe = str(Path(sys.argv[1]).resolve(strict=True))
+    with tempfile.TemporaryDirectory(prefix="fsh-v14-pty-") as directory:
+        root = Path(directory)
+        env = dict(os.environ, HOME=directory, USERPROFILE=directory,
+                   INPUTRC=str(root / "inputrc"), HISTFILE=str(root / "history"),
+                   PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
+        (root / ".fshrc").write_text("PS1='v14> '\n", encoding="utf-8")
+        (root / "inputrc").write_text(
+            'set editing-mode invalid\n"\\C-g": beginning-of-line\n', encoding="utf-8")
+        (root / "input_probe.py").write_text(
+            "from pathlib import Path\nimport sys, time\n"
+            "Path('native-input').write_text(repr(sys.stdin.read(1)))\n"
+            "print('NATIVE-' + 'READY', flush=True)\n"
+            "if len(sys.argv) > 1: time.sleep(30)\n",
+            encoding="utf-8",
+        )
+        python = shlex.quote(Path(sys.executable).as_posix())
+
+        def keys(value):
+            c.keys(value.encode("utf-8"))
+
+        def send(value):
+            keys(value + "\r")
+
+        def expect(pattern):
+            return c.expect(pattern, plain=True)
+
+        def line(value):
+            return expect(rb"(?:^|\r?\n)" + re.escape(value.encode("utf-8")) + rb"\r?\n")
+
+        def prompt():
+            expect(rb"v14>")
+
+        with Console.open([exe], root, env) as c:
+            try:
+                expect(rb"unknown editing mode")
+                prompt()
+                keys("cho KEYMAP-OK\x07e\r")
+                line("KEYMAP-OK")
+                prompt()
+                send(r'''bind -r '\C-g'; bind '"\C-g": end-of-line' ''')
+                prompt()
+                keys("echo KE\x01\x07Y-REBOUND\r")
+                line("KEY-REBOUND")
+                prompt()
+
+                send(r"""show() { printf '[%s]\n' "$@"; }; complete -W '"two words" other' show""")
+                prompt()
+                keys("show tw\tNEXT\r")
+                expect(rb"\[two words\]\r?\n\[NEXT\]\r?\n")
+                prompt()
+                send(r"""_show() { printf hit >> callbacks; [[ $COMP_LINE == 'show 中' &&
+                    $COMP_POINT == 8 && $COMP_CWORD == 1 && ${COMP_WORDS[1]} == 中 &&
+                    $1 == show && $2 == 中 && $3 == show ]] || return 1
+                    COMPREPLY=(中文); compopt -o nospace; secret=changed; }; complete -F _show show""")
+                prompt()
+                keys("show 中")
+                # A complete ordinary command proves the callback did not run.
+                keys("\r")
+                line("[中]")
+                prompt()
+                assert not (root / "callbacks").exists()
+                keys("show 中\t字\r")
+                line("[中文字]")
+                prompt()
+                assert (root / "callbacks").read_text() == "hit"
+                send(r'printf "<%s>\n" "${secret-unset}"; complete -r show')
+                line("<unset>")
+                prompt()
+                send(r'''_files() {
+                    local cur=${COMP_WORDS[COMP_CWORD]}
+                    [[ ${COMP_WORDS[2]} == after ]] || return 1
+                    compgen -V COMPREPLY -W 'third thing' -- "$cur"
+                }; complete -F _files show''')
+                prompt()
+                keys("show th after\x01" + "\x06" * len("show th") + "\t\r")
+                expect(rb"\[thi\]\r?\n\[after\]\r?\n")
+                prompt()
+
+                send("IFS= read -er -i '中é😀' -p 'read-edit> ' answer")
+                expect(rb"read-edit>")
+                keys("\x7f\x7f文\r")
+                prompt()
+                send(r'''printf 'value=%s\n' "$answer"''')
+                line("value=中文")
+                prompt()
+                send("printf 'piped\\n' | { read -er -i seed value; printf 'pipe=%s\\n' \"$value\"; }")
+                line("pipe=piped")
+                prompt()
+                send("read -e -p 'cancel-read> ' ignored; echo SHOULD-NOT-RUN")
+                expect(rb"cancel-read>")
+                c.interrupt()
+                prompt()
+                send(r'''printf 'read-status=%s\n' "$?"''')
+                line("read-status=130")
+                prompt()
+
+                send("set -o vi")
+                prompt()
+                keys("echo 中é😀\x1b")
+                # A bare Escape is ambiguous with an Alt/VT sequence until
+                # the pseudoconsole has had time to process the key.
+                time.sleep(0.1)
+                keys("xha文\r")
+                line("中文é")
+                prompt()
+                send("set -o emacs")
+                prompt()
+
+                send('sleep 30 & p=$!; sleep 30 & q=$!; jobs -l; kill -STOP %-; wait "$p"; jobs -s')
+                expect(rb"\[1\]-\s+[0-9]+\s+Running")
+                expect(rb"\[2\]\+\s+[0-9]+\s+Running")
+                expect(rb"\[1\]\+\s+Stopped")
+                prompt()
+                send(r'''wait "$p"; printf 'stop-status=%s\n' "$?"; bg %+; jobs -r''')
+                line("stop-status=147")
+                expect(rb"\[1\]-\s+Running")
+                prompt()
+                send("fg %1")
+                line("sleep 30")
+                keys("\x1a")
+                expect(rb"\[1\]\+\s+Stopped")
+                prompt()
+                send("fg %+")
+                line("sleep 30")
+                c.interrupt()
+                prompt()
+                send(r'''printf 'fg-status=%s\n' "$?"; kill -TERM "$q"; wait -n -p got "$q"; printf 'wait=%s,%s\n' "$?" "$([[ $got == "$q" ]] && echo pid)"''')
+                line("fg-status=130")
+                line("wait=143,pid")
+                prompt()
+                send(python + " input_probe.py & wait $!")
+                line("NATIVE-READY")
+                prompt()
+                assert (root / "native-input").read_text() == "''"
+                send(python + " input_probe.py hold > native.log & np=$!")
+                prompt()
+                log = root / "native.log"
+                until(lambda: log.exists() and "NATIVE-READY" in log.read_text(), "native job startup")
+                send(r'''kill -STOP "$np"; printf 'native-stop=%s\n' "$?"
+                    kill -0 "$np" && printf 'native-%s\n' alive
+                    kill -TERM "$np"; wait "$np"''')
+                expect(rb"job does not support this stop or continue signal")
+                line("native-stop=1")
+                line("native-alive")
+                prompt()
+
+                send("wait \"$p\" || :; sleep 30 & disown %+; jobs -p > detached; "
+                     "[[ ! -s detached ]] && printf 'detached-%s\\n' ok")
+                line("detached-ok")
+                prompt()
+                send("exit 0")
+                assert c.exit_code() == 0
+            except BaseException:
+                failure = Path("target/interactive-v14-failure.txt")
+                failure.parent.mkdir(parents=True, exist_ok=True)
+                transcript = c.transcript()
+                for path in [directory, exe, sys.executable]:
+                    transcript = transcript.replace(path, "<path>").replace(Path(path).as_posix(), "<path>")
+                failure.write_text(transcript, encoding="utf-8")
+                raise
+    print("Windows programmable completion, Readline keys, read editing and cooperative jobs passed.")
+
+
+if __name__ == "__main__":
+    main()

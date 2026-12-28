@@ -821,6 +821,10 @@ pub struct SetOpts {
     pub physical: bool,
     pub ignoreeof: bool,
     pub history: Option<bool>,
+    pub verbose: bool,
+    pub onecmd: bool,
+    pub keyword: bool,
+    pub edit_mode: crate::interactive::EditMode,
 }
 
 #[derive(Clone, Default, Debug)]
@@ -929,6 +933,8 @@ pub struct RareShell {
     pub hash_tbl: HashMap<String, String>,
     pub aliases: HashMap<String, String>,
     coprocs: HashMap<String, CoprocFds>,
+    pub(crate) completion: crate::interactive::CompletionState,
+    pub(crate) keymaps: crate::interactive::Keymaps,
     pub arith_warns: Vec<String>,
     pub exit_trap_status: Option<i32>,
 }
@@ -2038,6 +2044,9 @@ impl Shell {
         if self.opts.monitor {
             s.push('m');
         }
+        if self.opts.verbose { s.push('v'); }
+        if self.opts.onecmd { s.push('t'); }
+        if self.opts.keyword { s.push('k'); }
         if let Some(r) = self.rare.as_deref() {
             if r.from_stdin {
                 s.push('s');
@@ -2159,6 +2168,18 @@ impl Shell {
         }
     }
 
+    fn trace_input_line(io: &Io, line: &str) {
+        let had_lf = line.ends_with('\n');
+        if path::IS_WIN {
+            if let Some(line) = line.strip_suffix("\r\n") {
+                io.errf(format_args!("{line}\n"));
+                return;
+            }
+        }
+        if had_lf { io.err(line); }
+        else { io.errf(format_args!("{line}\n")); }
+    }
+
     /// Incrementally parse and execute one logical line at a time (Bash's parse-then-execute
     /// top-level loop), supporting `grammar/parse-incremental`, `alias`, and mid-script `set -n`.
     pub fn run_source_incremental(
@@ -2169,7 +2190,7 @@ impl Shell {
         exit_on_syntax: bool,
         err_prefix: Option<&str>,
     ) -> R<i32> {
-        if self.opts.noexec {
+        if self.opts.noexec && !self.opts.verbose {
             return match crate::parser::parse_script_with_warnings(src) {
                 Ok((_, warnings)) => {
                     self.emit_parse_warnings(warnings, io);
@@ -2195,10 +2216,22 @@ impl Shell {
         let mut st = self.status;
         let mut ran_any = false;
         let mut parser = crate::parser::Parser::new(src);
+        let mut trace_lines = None;
         let out: R<i32> = (|| {
             loop {
                 parser.set_aliases(self.aliases_for_parser());
-                match parser.parse_next_line() {
+                parser.set_keyword_assignments(self.opts.keyword);
+                parser.keep_empty_lines = self.opts.onecmd && file_top && self.source_depth == 0;
+                let before = self.opts.verbose.then(|| parser.source_line());
+                let parsed = parser.parse_next_line();
+                if let Some(before) = before {
+                    let (lines, next) = trace_lines.get_or_insert_with(|| (src.split_inclusive('\n'), 1));
+                    for _ in *next..before { let _ = lines.next(); }
+                    let after = parser.source_line().max(before + usize::from(parsed.is_err()));
+                    for line in lines.by_ref().take(after.saturating_sub(before)) { Self::trace_input_line(io, line); }
+                    *next = after;
+                }
+                match parsed {
                     Ok(Some(items)) => {
                         let warns = parser.take_warnings();
                         if !warns.is_empty() {
@@ -2209,6 +2242,9 @@ impl Shell {
                                 ran_any = true;
                             }
                             self.run_top_line(&items, io, file_top, &mut st)?;
+                            if self.opts.onecmd && file_top && self.source_depth == 0 {
+                                break;
+                            }
                         }
                     }
                     Ok(None) => {
@@ -2272,6 +2308,7 @@ impl Shell {
                                 s = rest.to_owned();
                             }
                         }
+                        if self.opts.verbose { Self::trace_input_line(io, &s); }
                         pending.push_str(&s);
                         false
                     }
@@ -2285,6 +2322,8 @@ impl Shell {
                 }
                 let mut parser = crate::parser::Parser::new_with_line(&pending, start_line);
                 parser.set_aliases(self.aliases_for_parser());
+                parser.set_keyword_assignments(self.opts.keyword);
+                parser.keep_empty_lines = self.opts.onecmd;
                 parser.set_eof_is_incomplete(!eof);
                 let mut parsed_items: Vec<Vec<ListItem>> = vec![];
                 let mut err_opt: Option<crate::parser::ParseError> = None;
@@ -2323,7 +2362,7 @@ impl Shell {
                         self.run_top_line(items, io, true, &mut st)?;
                     }
                 }
-                if eof {
+                if eof || self.opts.onecmd && !parsed_items.is_empty() {
                     break;
                 }
             }
@@ -2345,10 +2384,13 @@ impl Shell {
 
     fn run_background(&mut self, ao: &Arc<AndOr>, io: &Io) -> i32 {
         let text = crate::jobs::andor_src(ao) + " &";
+        let cooperative = self.opts.interactive && crate::jobs::can_pause_script(ao, self);
         // `cmd args &` with an external program / applet: start the process right here so $! is
         // its real PID (kill -0 $!, wait $!, ps all see the same number as in bash).
-        if let Some(r) = self.try_bg_process(ao, io, &text) {
-            return r;
+        if !cooperative {
+            if let Some(r) = self.try_bg_process(ao, io, &text) {
+                return r;
+            }
         }
         let mut sub = self.subshell_clone();
         let id = sub.bashpid;
@@ -2357,6 +2399,7 @@ impl Shell {
         let ctl = Arc::new(crate::jobs::JobCtl {
             foreground: Some(Arc::new(std::sync::atomic::AtomicBool::new(false))),
             wait_for_foreground_input: self.opts.interactive,
+            cooperative,
             ..Default::default()
         });
         let ctl2 = ctl.clone();
@@ -2992,6 +3035,7 @@ impl Shell {
     /// A group forwards the status of its last list, whose ERR / -e rules have
     /// already run. A failure opening the group's redirects is a new error.
     fn run_stage(&mut self, cmd: &Command, io: &mut Io) -> R<(i32, bool)> {
+        crate::jobs::pause_checkpoint();
         if let Some(sig) = crate::jobs::cancelled() {
             return Err(Flow::Exit(128 + sig));
         }
@@ -3187,14 +3231,23 @@ impl Shell {
 
     pub(crate) fn close_coprocs_after_wait(&mut self, io: &mut Io, pid: Option<u32>) {
         let Some(rare) = self.rare.as_deref_mut() else { return };
-        rare.coprocs.retain(|_, fds| {
+        let mut ended = Vec::new();
+        rare.coprocs.retain(|name, fds| {
             if pid.is_none_or(|p| p == fds.pid) {
                 fds.close(io);
+                ended.push((name.clone(), fds.pid));
                 false
             } else {
                 true
             }
         });
+        for (name, pid) in ended {
+            let pid_var = format!("{name}_PID");
+            if self.get_str(&pid_var).is_some_and(|value| value.parse::<u32>() == Ok(pid)) {
+                let _ = self.unset_var(&pid_var);
+                let _ = self.unset_var(&name);
+            }
+        }
     }
 
     fn run_select(&mut self, var: &str, items: &Option<Vec<Word>>, body: &Program, io: &mut Io) -> R<i32> {

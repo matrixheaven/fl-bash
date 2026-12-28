@@ -44,6 +44,8 @@ pub struct Parser {
     eof_is_incomplete: bool,
     /// True when `skip_blanks` just consumed a `\\\n` line continuation at end of buffer.
     trailing_cont: bool,
+    keyword_assignments: bool,
+    pub(crate) keep_empty_lines: bool,
 }
 
 const MAX_PARSE_DEPTH: usize = 256;
@@ -121,6 +123,8 @@ impl Parser {
             active_aliases: vec![],
             eof_is_incomplete: false,
             trailing_cont: false,
+            keyword_assignments: false,
+            keep_empty_lines: false,
         }
     }
 
@@ -130,6 +134,16 @@ impl Parser {
 
     pub fn set_eof_is_incomplete(&mut self, v: bool) {
         self.eof_is_incomplete = v;
+    }
+
+    pub fn set_keyword_assignments(&mut self, enabled: bool) {
+        self.keyword_assignments = enabled;
+    }
+
+    pub fn source_line(&mut self) -> usize {
+        // And include the current physical line if EOF has no trailing LF.
+        self.line()
+            + usize::from(self.pos == self.s.len() && self.s.last().is_some_and(|&c| c != '\n'))
     }
 
     pub fn take_warnings(&mut self) -> Vec<(usize, String)> {
@@ -230,7 +244,8 @@ impl Parser {
     /// matching Bash's incremental line-by-line parse-then-execute semantics.
     pub fn parse_next_line(&mut self) -> PResult<Option<Vec<ListItem>>> {
         self.trailing_cont = false;
-        self.skip_ws_nl()?;
+        if self.keep_empty_lines { self.skip_blanks(); }
+        else { self.skip_ws_nl()?; }
         if self.pos >= self.s.len() {
             if self.eof_is_incomplete && self.trailing_cont {
                 return Err(ParseError {
@@ -333,7 +348,7 @@ impl Parser {
                 _ => return Err(self.unexpected()),
             }
         }
-        if items.is_empty() {
+        if items.is_empty() && !self.keep_empty_lines {
             self.parse_next_line()
         } else {
             Ok(Some(items))
@@ -1496,10 +1511,14 @@ impl Parser {
                     self.expand_aliases_at_cmd();
                     continue;
                 }
-                if decl {
+                if decl || self.keyword_assignments {
                     if let Some(a) = self.try_assignment()? {
-                        sc.words.push(Word::lit(&a.name));
-                        sc.decl_assigns.push((sc.words.len() - 1, a));
+                        if decl {
+                            sc.words.push(Word::lit(&a.name));
+                            sc.decl_assigns.push((sc.words.len() - 1, a));
+                        } else {
+                            sc.assigns.push(a);
+                        }
                         continue;
                     }
                 }
@@ -1912,6 +1931,9 @@ impl Parser {
             }
             Some('{') => {
                 self.pos += 2;
+                if matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r' | '|')) {
+                    return self.err("Bash 5.3 current-shell command substitution is not supported");
+                }
                 let pe = self.parse_brace_param(mode)?;
                 parts.push(WordPart::Param(Box::new(pe)));
             }

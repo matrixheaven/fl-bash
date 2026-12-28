@@ -1,5 +1,5 @@
 //! Completion inspects literal text and directory entries. It never expands a shell word.
-use crate::shell::Shell;
+use crate::shell::{Io, Shell};
 use std::collections::BTreeMap;
 
 struct Word {
@@ -7,13 +7,15 @@ struct Word {
     value: String,
     quote: Option<char>,
     command: bool,
+    previous: Vec<String>,
 }
 
-fn word(text: &str) -> Word {
+fn word(text: &str, tail: bool) -> Word {
     let mut start = 0;
     let mut value = String::new();
     let mut quote = None;
-    let mut command = true;
+    let mut command = !tail;
+    let mut previous = Vec::new();
     let mut chars = text.char_indices().peekable();
     while let Some((i, c)) = chars.next() {
         let in_path = value.as_bytes().get(1) == Some(&b':') || value.contains(['/', '\\']);
@@ -34,14 +36,20 @@ fn word(text: &str) -> Word {
                 }
             }
             (None, ' ' | '\t') => {
-                if !value.is_empty() && !(command && assignment(&value)) {
+                if i > start && !(command && assignment(&value)) {
                     command = false;
+                    previous.push(std::mem::take(&mut value));
                 }
                 start = i + c.len_utf8();
                 value.clear();
             }
             (None, ';' | '|' | '&' | '(' | '\n') => {
+                if tail {
+                    if i > start { previous.push(value); }
+                    return Word { start: i, value: String::new(), quote: None, command: false, previous };
+                }
                 command = true;
+                previous.clear();
                 start = i + 1;
                 value.clear();
             }
@@ -58,6 +66,7 @@ fn word(text: &str) -> Word {
         value,
         quote,
         command,
+        previous,
     }
 }
 
@@ -66,13 +75,14 @@ fn assignment(s: &str) -> bool {
         .is_some_and(|(name, _)| crate::parser::is_name(name))
 }
 
-pub fn complete(sh: &Shell, text: &str, cursor: usize) -> Option<(usize, String, Vec<String>)> {
+pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool) -> Option<(usize, String, Vec<String>)> {
     let Word {
         start,
         value,
         quote,
         command,
-    } = word(&text[..cursor]);
+        mut previous,
+    } = word(&text[..cursor], false);
     // Completing in the middle of a token can duplicate its suffix. Wait for
     // a word boundary so insertion cannot silently change a different argument.
     if text[cursor..]
@@ -82,6 +92,37 @@ pub fn complete(sh: &Shell, text: &str, cursor: usize) -> Option<(usize, String,
     {
         return None;
     }
+    let index = previous.len();
+    previous.push(value.clone());
+    if let Some(candidates) = command_line.then(|| {
+        let rest = &text[cursor..];
+        if !rest.is_empty() {
+            let parsed = word(rest, true);
+            previous.extend(parsed.previous);
+            if parsed.start < rest.len() && !parsed.value.is_empty() { previous.push(parsed.value); }
+        }
+        super::programmable::run(sh, io, super::programmable::Request {
+            line: text, cursor, words: previous, index,
+        })
+    }).flatten() {
+        let items: Vec<_> = candidates.items.into_iter().filter(|name| !name.is_empty() && !name.chars().any(char::is_control)).collect();
+        let first = items.first()?;
+        let unique = items.len() == 1;
+        let mut len = first.len();
+        for item in &items[1..] {
+            len = first[..len].char_indices().zip(item.chars()).take_while(|((_, a), b)| a == b)
+                .last().map_or(0, |((i, c), _)| i + c.len_utf8());
+        }
+        let directory = unique && candidates.options.contains("filenames")
+            && crate::path::resolve(&sh.cwd, first).is_dir();
+        let mut insert = if !unique && len < value.len() { text[start..cursor].to_owned() }
+            else if candidates.options.contains("noquote") { first[..len].to_owned() }
+            else { quoted(&first[..len], quote, unique && !directory) };
+        if directory && !insert.ends_with('/') { insert.push('/'); }
+        if unique && !directory && !candidates.options.contains("nospace") { insert.push(' '); }
+        return Some((start, insert, if unique { vec![] } else { items.into_iter().take(40).collect() }));
+    }
+    let command = command && command_line;
     let value = value.replace('\\', "/");
     let mut hits = BTreeMap::new();
     let add = |map: &mut BTreeMap<String, (String, bool)>, name: String, directory| {
@@ -264,13 +305,20 @@ mod tests {
 
     #[test]
     fn completion_uses_literal_input() {
-        let found = word(r#"echo "C:\Program Fi"#);
+        let found = word(r#"echo "C:\Program Fi"#, false);
         assert_eq!(
             (&*found.value, found.quote, found.command),
             ("C:/Program Fi", Some('"'), false)
         );
         assert_eq!(quoted("名字 $x", None, true), r"名字\ \$x");
         assert_eq!(quoted("a'b", Some('\''), true), "'a'\\''b'");
-        assert!(word("X=1; gre").command);
+        assert!(word("X=1; gre", false).command);
+    }
+
+    #[test]
+    fn completion_context_includes_later_arguments_in_the_same_command() {
+        let tail = word(" 'later word' another; echo unrelated", true);
+        assert_eq!(tail.previous, ["later word", "another"]);
+        assert!(tail.value.is_empty());
     }
 }

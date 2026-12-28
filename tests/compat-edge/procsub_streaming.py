@@ -77,6 +77,33 @@ def main():
             [[ $? == 141 ]]
         """)
         python = shlex.quote(Path(sys.executable).as_posix())
+        # A native consumer can stream through an inherited stdin handle on
+        # both platforms. Its path operand below deliberately needs a seek.
+        (cwd / "first.py").write_text(
+            "from pathlib import Path\nimport sys\n"
+            "assert sys.stdin.buffer.readline() == b'first\\n'\n"
+            "assert not Path('finished').exists()\n"
+            "Path('received').touch()\n"
+            "assert sys.stdin.buffer.read() == b'last\\n'\n",
+            encoding="utf-8",
+        )
+        run(f"""
+            producer() {{
+                echo first
+                until test -e received; do sleep 0.01; done
+                echo last
+                : > finished
+            }}
+            {python} first.py < <(producer)
+            wait "$!"
+            test -e finished
+            rm received finished
+        """)
+        run(f"""{python} -c 'import sys; sys.stdout.buffer.write(b"native"+bytes([10]))' > >(cat > result; exit 19)
+            p=$!
+            if wait "$p"; then exit 91; else [[ $? == 19 ]]; fi
+            cat result
+        """, b"native\n")
         run(f"""{python} -c 'import sys; f=open(sys.argv[1], "rb"); f.seek(-2, 2); sys.stdout.buffer.write(f.read(1)+bytes([10]))' <(echo xy)""", b"y\n")
     print("Streaming inputs and outputs, EOF, early close and seekable fallback passed.")
 

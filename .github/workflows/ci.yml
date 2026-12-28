@@ -185,6 +185,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\interactive_session.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\interactive_v14.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\classic_console.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\unicode_console.py target\release\flash-sh.exe
@@ -233,5 +235,6 @@ jobs:
             target/environment-windows.json
             target/conpty-failure.txt
             target/interactive-failure.txt
+            target/interactive-v14-failure.txt
           if-no-files-found: ignore
           retention-days: 7

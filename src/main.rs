@@ -313,7 +313,10 @@ fn run_bash_env(sh: &mut Shell, io: &mut Io) {
             if let Ok(b) = std::fs::read(&p) {
                 let env_src = shell::encode_raw_vec(b);
                 let env_src = env_src.strip_prefix('\u{feff}').unwrap_or(&env_src);
-                if let Err(Flow::Exit(s)) = sh.run_source_mode(env_src, io, true) {
+                sh.source_depth += 1;
+                let result = sh.run_source_mode(env_src, io, true);
+                sh.source_depth -= 1;
+                if let Err(Flow::Exit(s)) = result {
                     finish_execute(sh, io, s);
                 }
             }

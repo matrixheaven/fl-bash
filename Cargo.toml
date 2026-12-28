@@ -1,11 +1,11 @@
 [package]
 name = "flash-sh"
-version = "1.2.3"
+version = "1.4.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/LarryE135/fl-bash"
 readme = "README.md"
-description = "A small, self-contained, Windows-first Bash-compatible shell written in Rust for non-interactive CLI and AI agent tool execution"
+description = "A small, self-contained, Windows-first Bash-compatible shell for interactive use, scripts, and tool execution"
 keywords = ["bash", "shell", "windows", "cli", "agent"]
 categories = ["command-line-utilities"]
 

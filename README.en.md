@@ -11,6 +11,8 @@ A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) wr
 
 This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
+The source version is **1.4.0**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. See the [v1.4 compatibility matrix](docs/ROADMAP.md#v14) for the supported cases and platform limits.
+
 ---
 
 ## Highlights

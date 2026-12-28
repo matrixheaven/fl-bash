@@ -3,7 +3,7 @@ use super::terminal::{
     win::{Console, Event},
     Input,
 };
-use crate::shell::Shell;
+use crate::shell::{Io, Shell};
 use std::fmt::Write as _;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
@@ -237,9 +237,10 @@ fn remember(undo: &mut Vec<Buffer>, line: &Buffer) {
     undo.push(line.clone());
 }
 
-pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell) -> Option<Input> {
+pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, initial: &str, command_line: bool) -> Option<Input> {
     let _editing = console.edit()?;
     let mut line = Buffer::default();
+    line.replace(initial);
     let mut undo = Vec::new();
     let mut history = None;
     let mut index = None;
@@ -247,6 +248,8 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell) -> Option<Inp
     let mut search: Option<(String, usize)> = None;
     let mut literal = false;
     let mut high = None;
+    let vi = sh.opts.edit_mode == super::EditMode::Vi;
+    let mut vi_command = false;
     let mut screen = Screen {
         console,
         pos: Position::default(),
@@ -349,6 +352,44 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell) -> Option<Inp
             }
             continue;
         }
+        let (key, c) = if let Some(binding) = sh.rare.as_ref().and_then(|r| r.keymaps.mapped(vi, vi_command, super::keymap::Key(key, c))) {
+            let Some(super::keymap::Key(key, c)) = binding else { continue };
+            (key, c)
+        } else if vi && c == '\x1b' {
+            if !vi_command { line.cursor = line.previous(); }
+            vi_command = true;
+            screen.draw(prompt, &line, true);
+            continue;
+        } else if vi_command && key != 0x0d && !c.is_control() {
+            match c {
+                'h' => (0, '\x02'), 'l' => (0, '\x06'), '0' => (0, '\x01'), '$' => (0, '\x05'),
+                'x' => (0x2e, '\0'), 'X' => (0, '\x08'), 'u' => (0, '\x1f'), 'D' => (0, '\x0b'),
+                'j' => (0, '\x0e'), 'k' => (0, '\x10'),
+                'i' | 'a' | 'I' | 'A' => {
+                    vi_command = false;
+                    line.cursor = match c { 'a' => line.next(), 'A' => line.text.len(), 'I' => 0, _ => line.cursor };
+                    screen.draw(prompt, &line, true);
+                    continue;
+                }
+                'w' | 'b' => {
+                    for _ in 0..count {
+                        if c == 'w' {
+                            let tail = &line.text[line.cursor..];
+                            let white = tail.find(char::is_whitespace).unwrap_or(tail.len());
+                            line.cursor += white + tail[white..].len() - tail[white..].trim_start_matches(char::is_whitespace).len();
+                        } else {
+                            let head = line.text[..line.cursor].trim_end_matches(char::is_whitespace);
+                            line.cursor = head.rfind(char::is_whitespace).map_or(0, |i| i + head[i..].chars().next().unwrap().len_utf8());
+                        }
+                        line.align_cursor();
+                    }
+                    if line.cursor == line.text.len() { line.cursor = line.previous(); }
+                    screen.draw(prompt, &line, true);
+                    continue;
+                }
+                _ => continue,
+            }
+        } else { (key, c) };
         match (key, c) {
             (_, '\r' | '\n') | (0x0d, _) => {
                 screen.end_line("");
@@ -461,7 +502,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell) -> Option<Inp
             }
             (_, '\t') | (0x09, _) => {
                 if let Some((start, insert, candidates)) =
-                    super::completion::complete(sh, &line.text, line.cursor)
+                    super::completion::complete(sh, io, &line.text, line.cursor, command_line)
                 {
                     remember(&mut undo, &line);
                     line.text.replace_range(start..line.cursor, &insert);
@@ -490,6 +531,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell) -> Option<Inp
             }
             _ => continue,
         }
+        if vi_command && line.cursor == line.text.len() { line.cursor = line.previous(); }
         screen.draw(prompt, &line, true);
     }
 }

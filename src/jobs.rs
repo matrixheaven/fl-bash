@@ -26,6 +26,9 @@ pub struct JobCtl {
     pub children: Mutex<Vec<u32>>,
     pub foreground: Option<Arc<AtomicBool>>,
     pub wait_for_foreground_input: bool,
+    pub cooperative: bool,
+    // Positive signal requests a pause. Its negative value means parked.
+    pub(crate) pause: AtomicI32,
 }
 
 thread_local! {
@@ -59,6 +62,48 @@ pub fn cancelled() -> Option<i32> {
     CUR.with(|c| c.borrow().as_ref().map(|j| j.cancel.load(Ordering::SeqCst)).filter(|&s| s != 0))
 }
 
+pub fn pause_checkpoint() {
+    let active = CUR.with(|slot| slot.borrow().as_ref().filter(|job| job.pause.load(Ordering::Acquire) != 0).cloned());
+    if let Some(job) = active {
+        let sig = job.pause.load(Ordering::Acquire);
+        if sig > 0 {
+            let _ = job.pause.compare_exchange(sig, -sig, Ordering::AcqRel, Ordering::Acquire);
+        }
+        while job.pause.load(Ordering::Acquire) < 0 && job.cancel.load(Ordering::Acquire) == 0 {
+            std::thread::park();
+        }
+    }
+}
+
+pub fn can_pause_script(ao: &AndOr, sh: &crate::shell::Shell) -> bool {
+    fn pipeline(p: &Pipeline, sh: &crate::shell::Shell) -> bool {
+        p.cmds.len() == 1 && match p.cmds[0].as_ref() {
+            Command::Simple(simple) => simple.assigns.is_empty() && simple.redirs.is_empty() &&
+                simple.words.first().and_then(Word::as_plain).is_some_and(|name| {
+                    !sh.funcs.contains_key(&name) && match name.as_str() {
+                        "sleep" => crate::fast::enabled() && matches!(sh.resolve_command(&name), crate::shell::Resolved::Applet),
+                        ":" | "read" | "printf" | "echo" => sh.is_builtin_enabled(&name),
+                        _ => false,
+                    }
+                })
+                && simple.words.iter().all(|word| word.as_plain().is_some()),
+            Command::Compound(Compound::Brace(body) | Compound::Subshell(body), redirs) =>
+                redirs.is_empty() && body.items.iter().all(|item| !item.background && can_pause_script(&item.cmd, sh)),
+            _ => false,
+        }
+    }
+    pipeline(&ao.first, sh) && ao.rest.iter().all(|(_, p)| pipeline(p, sh))
+}
+
+#[cfg(windows)]
+pub(crate) fn console_stop(io: &crate::shell::Io) {
+    if let Some(job) = current().filter(|job| job.cooperative && is_foreground()) {
+        if crate::interactive::take_console_suspend(io) {
+            let _ = job.pause.compare_exchange(0, TSTP, Ordering::AcqRel, Ordering::Acquire);
+        }
+    }
+}
+
 /// Called when a child process is reaped so its PID is not later signalled after OS PID reuse.
 pub fn unnote_child(pid: u32) {
     if let Some(j) = current() {
@@ -83,12 +128,29 @@ pub struct Entry {
     pub ctl: Arc<JobCtl>,
     pub cmd: String,
     pub status: Option<i32>,
-    pub running_reported: bool,
+    pub reported_stopped: Option<bool>,
     pub procsub: bool,
     pub procsub_input: bool,
 }
 
 impl Entry {
+    pub fn stopped(&self) -> bool {
+        self.stop_status().is_some()
+    }
+
+    pub fn stop_status(&self) -> Option<i32> {
+        let sig = self.ctl.pause.load(Ordering::Acquire);
+        (self.status.is_none() && sig < 0).then_some(128 - sig)
+    }
+
+    pub fn resume(&self) -> bool {
+        if !self.ctl.cooperative { return false; }
+        let resumed = self.ctl.pause.swap(0, Ordering::AcqRel) != 0;
+        if resumed {
+            if let Kind::Thread(Some(thread)) = &self.kind { thread.thread().unpark(); }
+        }
+        resumed
+    }
     /// Non-blocking: has the job finished? Fills `status`.
     pub fn poll(&mut self) -> bool {
         if self.status.is_some() {
@@ -159,7 +221,10 @@ impl Clone for Table {
 
 impl Table {
     pub fn current_indices(&self) -> impl Iterator<Item = usize> + '_ {
-        self.list.iter().enumerate().rev().filter_map(|(i, e)| (!e.procsub).then_some(i))
+        [true, false].into_iter().flat_map(|stopped| {
+            self.list.iter().enumerate().rev().filter_map(move |(i, e)|
+                (!e.procsub && e.stopped() == stopped).then_some(i))
+        })
     }
 
     pub fn notify_completed(&mut self, io: &crate::shell::Io) {
@@ -182,7 +247,7 @@ impl Table {
     pub fn inherit(&mut self, parent: &Self) {
         self.list.extend(parent.list.iter().map(|e| Entry {
             num: e.num, pid: e.pid, kind: Kind::Inherited,
-            ctl: e.ctl.clone(), cmd: e.cmd.clone(), status: e.status, running_reported: e.running_reported,
+            ctl: e.ctl.clone(), cmd: e.cmd.clone(), status: e.status, reported_stopped: e.reported_stopped,
             procsub: e.procsub, procsub_input: e.procsub_input,
         }));
     }
@@ -217,6 +282,23 @@ impl Table {
         self.done.clear();
     }
 
+    pub fn detach(&mut self, i: usize) {
+        let entry = self.list.remove(i);
+        // A parked shell thread has no OS PID to which the caller can send
+        // SIGCONT after removing it from this table.
+        entry.resume();
+        if let Kind::Child(child) = entry.kind {
+            crate::proc::unregister(child.id());
+            #[cfg(unix)]
+            let _ = std::thread::Builder::new().spawn(move || {
+                let mut child = child;
+                let _ = child.wait();
+            });
+            #[cfg(windows)]
+            drop(child);
+        }
+    }
+
     pub fn add(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String) -> usize {
         self.add_inner(pid, kind, ctl, cmd, None)
     }
@@ -231,7 +313,7 @@ impl Table {
         // Process IDs can be reused after the OS child has been reaped.
         if matches!(kind, Kind::Child(_)) { self.done.retain(|e| e.0 != pid); }
         let num = if procsub.is_some() { 0 } else { self.list.iter().map(|e| e.num).max().unwrap_or(0) + 1 };
-        self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, running_reported: false,
+        self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, reported_stopped: None,
             procsub: procsub.is_some(), procsub_input: procsub == Some(true) });
         num
     }
@@ -269,6 +351,7 @@ pub fn signal_pid(pid: u32, sig: i32) -> bool {
     }
     #[cfg(windows)]
     unsafe {
+        if is_stop_or_continue(sig) { return false; }
         use windows_sys::Win32::Foundation::{CloseHandle, STILL_ACTIVE};
         use windows_sys::Win32::System::Threading::{
             GetExitCodeProcess, OpenProcess, TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
@@ -328,7 +411,18 @@ pub fn signal_entry(e: &Entry, sig: i32) -> bool {
             if sig == 0 {
                 return true;
             }
+            if sig == CONT {
+                if !e.ctl.cooperative { return false; }
+                e.resume();
+                return true;
+            }
+            if is_stop_or_continue(sig) {
+                if !e.ctl.cooperative || !e.ctl.children.lock().unwrap().is_empty() { return false; }
+                let _ = e.ctl.pause.compare_exchange(0, sig, Ordering::AcqRel, Ordering::Acquire);
+                return true;
+            }
             e.ctl.cancel.store(sig, Ordering::SeqCst);
+            e.resume();
             for &p in e.ctl.children.lock().unwrap().iter() {
                 signal_pgid(p, sig);
             }
@@ -339,10 +433,25 @@ pub fn signal_entry(e: &Entry, sig: i32) -> bool {
 
 // ------------------------------------------------------------------ signals by name
 
+#[cfg(unix)]
+use libc::{SIGCONT as CONT, SIGSTOP as STOP, SIGTSTP as TSTP, SIGTTIN as TTIN, SIGTTOU as TTOU};
+#[cfg(windows)]
+const CONT: i32 = 18;
+#[cfg(windows)]
+const STOP: i32 = 19;
+#[cfg(windows)]
+const TSTP: i32 = 20;
+#[cfg(windows)]
+const TTIN: i32 = 21;
+#[cfg(windows)]
+const TTOU: i32 = 22;
+
+pub(crate) fn is_stop_or_continue(sig: i32) -> bool { [CONT, STOP, TSTP, TTIN, TTOU].contains(&sig) }
+
 pub const SIGNALS: &[(i32, &str)] = &[
     (1, "HUP"), (2, "INT"), (3, "QUIT"), (4, "ILL"), (5, "TRAP"), (6, "ABRT"), (7, "BUS"), (8, "FPE"), (9, "KILL"),
     (10, "USR1"), (11, "SEGV"), (12, "USR2"), (13, "PIPE"), (14, "ALRM"), (15, "TERM"), (16, "STKFLT"), (17, "CHLD"),
-    (18, "CONT"), (19, "STOP"), (20, "TSTP"), (21, "TTIN"), (22, "TTOU"), (23, "URG"), (24, "XCPU"), (25, "XFSZ"),
+    (CONT, "CONT"), (STOP, "STOP"), (TSTP, "TSTP"), (TTIN, "TTIN"), (TTOU, "TTOU"), (23, "URG"), (24, "XCPU"), (25, "XFSZ"),
     (26, "VTALRM"), (27, "PROF"), (28, "WINCH"), (29, "IO"), (30, "PWR"), (31, "SYS"),
 ];
 

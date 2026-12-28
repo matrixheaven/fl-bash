@@ -1868,12 +1868,12 @@ pub fn sleep_cmd(args: &[String], io: &Io) -> i32 {
     }
     if !total.is_finite() {
         loop {
-            if !crate::proc::sleep(Duration::from_secs(3600)) {
+            if !crate::proc::sleep(Duration::from_secs(3600), io) {
                 return 130;
             }
         }
     }
-    if total > 0.0 && !crate::proc::sleep(crate::proc::safe_duration(total).unwrap_or_default()) {
+    if total > 0.0 && !crate::proc::sleep(crate::proc::safe_duration(total).unwrap_or_default(), io) {
         return 130;
     }
     0

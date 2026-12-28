@@ -4,7 +4,9 @@ mod completion;
 #[cfg(windows)]
 mod editor;
 mod history;
+mod keymap;
 mod prompt;
+mod programmable;
 mod terminal;
 
 use crate::parser::Parser;
@@ -14,9 +16,15 @@ use std::path::PathBuf;
 use terminal::{Input, Terminal};
 
 pub(crate) use history::builtin as history_builtin;
+pub(crate) use keymap::{builtin as bind_builtin, EditMode, Keymaps};
+pub(crate) use programmable::{builtin as completion_builtin, CompletionState};
 pub(crate) use terminal::suppress_echo;
 #[cfg(windows)]
 pub(crate) use terminal::write_console;
+#[cfg(windows)]
+pub(crate) use terminal::take_console_suspend;
+#[cfg(windows)]
+pub(crate) use terminal::edited_read;
 
 #[derive(Default)]
 pub(crate) struct Startup {
@@ -196,6 +204,8 @@ pub(crate) fn run(startup: &Startup, mode: Mode, sh: &mut Shell, io: &mut Io) ->
     if remember {
         history::defaults(sh);
     }
+    #[cfg(windows)]
+    if mode.edit { keymap::load_default(sh, io); }
     let code = if let Some(code) = startup.start(sh, io) {
         code
     } else {
@@ -234,9 +244,10 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         };
         crate::shell::flush_out();
         crate::builtins::note_other_reader();
-        let eof = match terminal.read(&ps, mode.edit && !sh.opts.noexec, sh, io) {
+        let eof = match terminal.read(&ps, mode.edit && !sh.opts.noexec && sh.opts.edit_mode != EditMode::Off, sh, io) {
             Input::Line(s) => {
                 consecutive_eof = 0;
+                if sh.opts.verbose { io.err(&s); }
                 pending.push_str(&s);
                 false
             }
@@ -270,6 +281,8 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         let mut parser = Parser::new_with_line(&pending, line);
         parser.set_eof_is_incomplete(!eof);
         parser.set_aliases(sh.aliases_for_parser());
+        parser.set_keyword_assignments(sh.opts.keyword);
+        parser.keep_empty_lines = sh.opts.onecmd;
         let mut groups = Vec::new();
         let error = loop {
             match parser.parse_next_line() {
@@ -320,7 +333,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         crate::shell::flush_out();
         terminal.restore();
         pending.clear();
-        if eof {
+        if eof || sh.opts.onecmd {
             return sh.status;
         }
     }

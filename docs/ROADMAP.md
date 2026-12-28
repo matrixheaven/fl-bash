@@ -1,6 +1,6 @@
 # fl-bash 开发路线图 · Windows 原生交互式 Shell
 
-> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　继续 v1.4 作业控制与 Bash 兼容。I09 的自动化屏幕检查已覆盖缩放，真实中文输入法候选提交仍待验收。
+> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　v1.5 Windows 文件、路径和工具兼容。v1.4 的支持范围见第 5 节。I09 的自动化屏幕检查已覆盖缩放，真实中文输入法候选提交仍待验收。
 >
 > **使用方法**　从最早的未勾选任务开始。做完一项，补上测试、提交号和验收记录，再勾选并更新「下一项」。版本号表示建议的交付顺序，尚未发布的行为均为设计目标。
 
@@ -233,44 +233,39 @@ exit 7
 
 ## 5. v1.4 · Bash 语义、流式 I/O 与作业控制
 
-### 5.1 先处理已复现的差异
+### 5.1 支持矩阵
 
-- [ ] **C01 输入进程替换。** `head -n 1 <(producer)` 和 `head -n 1 < <(producer)` 已有实时管道回归。下一步验证外部程序能否打开命名管道。对必须随机访问或多次打开文件的工具保留文件回退，列出适用条件。
-  - 修复 Linux 的 `p4-defer-test-t-and-p`。当宿主标准输入指向 `/dev/null`，而当前命令的标准输入来自管道时，`test -p /dev/stdin` 应检查当前命令的标准输入并返回成功。
-- [ ] **C02 输出进程替换。** 同时检查 `tee >(consumer)`、`> >(consumer)`、持久 `exec` 重定向、多个消费者和嵌套管道。验证关闭最后一个写端后才交付 EOF，提前关闭读端不会永久阻塞。对照 GNU Bash 检查 `$!`、`wait`、退出码和信号传播。
-- [ ] **C03 补齐选项语义。** 盘点 `set_opt` 的忽略列表和 `SHOPT_MISC`。优先实现 `set -P/+P`，用符号链接或目录联接检查 `cd ..`、`pwd`、`$PWD`、`$-` 和 `shopt -qo physical`。再检查 `-t`、`-v`、`-k`、`history`、`ignoreeof`。逐项记录支持程度，对未实现项明确说明兼容处理。
-- [x] **C04 统一行尾策略。** Windows 默认保留已有的 `read` 和命令替换行为。`shopt -s strict_line_endings` 保留文件及管道数据中的 CR，终端回车由终端层处理。字节回归覆盖混合行尾、非法 UTF-8、NUL、末行无 LF、`sed -i`、`awk`、`mapfile -t` 和 `wc -c`。
-- [x] **C05 跟踪权限状态。** 子 Shell、管道、命令替换和显式嵌套 `fsh` 继承掩码，子任务的更改不影响父 Shell。测试同时检查 Unix 创建模式。Windows 只传递 Shell 的掩码状态，外部程序仍遵循各自的规则，NTFS ACL 由 W04 单独验收。
-- [x] **C06 校验和互操作。** Windows 默认使用 Git Bash 的二进制清单标记。显式 `-b`、`-t` 使用各自的标记。 `md5sum`、`sha256sum` 的对照覆盖 LF、CRLF、二进制、带空格的文件名及双向 `-c` 校验。
+每项列出 v1.4 已实现和验证的行为，以及仍有差异的场景，供后续实现和验证。
 
-**已实现的选项和流式路径**
+| 项目 | 一致或已验证 | 平台差异或未支持 |
+|---|---|---|
+| C01 输入进程替换 | 进程内 `head`、`cat` 的独立 `<(…)` 参数可流式读取。`< <(…)` 可将实时管道交给 Shell 或原生程序。修复了管道中的 `test -p /dev/stdin`。 | 外部程序以路径参数打开 `<(…)` 时使用可寻址临时文件。原生程序需要实时数据时用标准输入重定向。Windows 通用命名管道路径尚未支持。 |
+| C02 输出进程替换 | 覆盖多路 `tee >(…)`、原生程序的 `> >(…)`、嵌套管道、持久化 `exec`、最后写端关闭后 EOF、提前关闭读端以及 `wait "$!"` 返回消费者状态。 | 只有可识别的进程内 `tee` 参数走实时输出路径。通用路径参数保留文件回退。没有复刻 Bash 的全部后台调度和信号传播顺序。 |
+| C03 Shell 选项 | `physical`、`keyword`、`verbose`、`onecmd`、`history`、`ignoreeof` 均有执行路径及回归。`-t` 在文件和 stdin 的第一条完整输入后结束，首行注释也计入。用 `-c` 时执行整个命令串。 | 与 GNU Bash 完整选项表有差异，见下方盘点。 |
+| C04 行尾与字节 | Windows 默认延续既有行为。`shopt -s strict_line_endings` 保留管道及文件数据中的 CR。覆盖非法 UTF-8、NUL、末行无 LF、`read`、`mapfile`、`sed`、`awk`、`wc`。 | 控制台回车由输入层规范化。Windows 默认数据行尾与 Unix 有已分类差异。 |
+| C05 权限状态 | `umask` 在子 Shell、管道、命令替换和显式嵌套 Shell 中继承，子任务可以独立修改。Unix 同时验证新建文件和目录的模式。 | Windows 上的 Shell 状态不会改写 NTFS ACL，也无法约束外部程序的文件创建规则。实际 ACL 由 W04 跟踪。 |
+| C06 校验和 | `md5sum` 和 `sha256sum` 对照 LF、CRLF、二进制、含空格文件名，双向读取对方清单。 | Windows 默认使用 Git Bash 的二进制标记。显式 `-b`、`-t` 分别遵循对应清单格式。 |
+| C07 作业表 | 区分原生进程、Shell 线程、管道及进程替换。验证 `jobs -l/-s/-n`、`%+/%-`、`wait -n -p`、`disown`，以及完成消息只显示一次、之后还能通过 PID 取状态。 | 原生后台程序直接写终端时可能打断编辑行的显示。异步输出协调与重绘由 E07 跟踪。`disown -h` 会给出诊断。Windows 上 `disown` 无法解除宿主 Job Object 的退出清理。 |
+| C08 前后台切换 | `fg` 可等待后台作业，并将终端输入交给等待中的 Shell `read`。可协作作业支持 `kill -STOP/-CONT`、`bg`，Windows 下可用 Ctrl+Z 暂停经 `fg` 接管的进程内 `sleep`。 | Windows 原生后台子进程启动时若会继承终端 stdin，则得到空输入。之后 `fg` 可以等待它，无法替换其 stdin。任意原生程序和其他阻塞 I/O 没有 Ctrl+Z 暂停能力。Windows 对不支持的原生暂停信号会报错，保留目标进程。 |
+| C09 协进程 | 支持匿名和命名 `coproc`、描述符数组和 PID。覆盖双向传输 256 KiB、EOF、退出码、嵌套协进程和等待后复用描述符。显式等待后关闭原描述符，并清理仍对应这个 PID 的变量。 | 完成时的即时清理和各类子进程继承规则与 Bash 有差异。可移植脚本应保存 PID、显式关闭写端、读完输出后调用 `wait`。 |
+| C10 可编程补全 | `complete`、`compgen`、`compopt` 支持常用候选来源、引号、前后缀和过滤。`compgen -V` 将候选写入数组。Windows 按 Tab 时将 `COMP_LINE`、UTF-8 字节位置 `COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 交给 `-F`，读取 `COMPREPLY`。 | `-W` 按字面词表解析，不延迟执行替换。`complete -F` 回调的 Shell 变量和选项改动留在副本内，标准输入输出接到空设备，回调仍可显式写文件或启动程序。`compgen -F`、`-C`、完整 Readline 分词和 Linux Tab 集成未支持。 |
+| C11 键位兼容 | Windows 支持 `INPUTRC` 或 `~/.inputrc`、`bind -f/-m/-r/-l/-p/-P/-q`、Emacs 编辑和 Vi 插入/命令模式。`read -e/-E` 可编辑 `-i` 初始文本，管道输入继续用普通 `read`。 | 键位支持见下文。系统行输入可用 `--nolineediting`。Unix 目前使用系统输入。`read -e/-E` 的超时、静默、指定字节数与自定义分隔符组合使用普通读取。 |
+| C12 语言差分 | 单独验证关联数组、nameref、函数和子 Shell 的 ERR trap、`set -euo pipefail`、别名解析时机，以及 `select` 的菜单、`PS3`、`REPLY`、无效选择和 EOF。`select` 与 `coproc` 通过 `-n` 和 `--inspect`，只读检查会拒绝执行。 | Bash 5.3 的当前 Shell 命令替换 `${ command; }` 与 `${\| …; }` 尚未支持。执行和三个静态入口均报语法错误。多列 `select` 菜单及更广的语法覆盖留待后续。 |
 
-- `set -P/+P` 改变默认的 `cd`、`pwd` 和命令替换中的 `pwd`。显式 `-L/-P` 优先。`history` 控制交互记录，`ignoreeof` 在终端提示符处理连续 EOF。`-t`、`-v`、`-k` 及 `SHOPT_MISC` 的完整盘点仍由 C03 跟踪。
-- 当字面命令解析为当前进程内的 `head`、`cat` 或 `tee` 时，单独作为参数的替换可直接走管道。`head`、`cat` 支持输入，`tee` 支持多个输出。函数、外部命令、拼接路径、带命令前置赋值或启用 `xtrace` 的命令保留临时文件路径，允许外部程序 seek 和重复打开。外部命名管道适用性仍由 C01 跟踪。
-- 进程替换回归验证首行先于生产结束、提前关闭读端、最后一个写端关闭后才产生 EOF，以及 `wait "$!"` 的退出码。完整的终端信号对照仍由 C02 跟踪。
+**流式验收方法**　生产者输出首行后等待文件标记。消费者在收到首行时创建标记，生产者随后输出剩余数据。两个进程出现死锁时由独立超时判失败。详见[实时管道和可寻址回退测试](../tests/compat-edge/procsub_streaming.py)。
 
-**C01 的可靠测试方法**　让生产者输出第一行后等待一个标记，消费者取到首行后创建该标记，生产者再结束。测试驱动设置独立超时并保留事件顺序。这样可以判定消费是否在生产结束前发生，避免把进程退出时间或整个管道关闭时间误当成首行延迟。
+### 5.2 选项与键位边界
 
-### 5.2 作业与交互兼容
+- `set` 仍接受以下兼容选项名，但不提供对应的 Bash 开关行为。包括 `hashall/-h`、`notify/-b`、`interactive-comments`、`histexpand/-H`、`nolog`、`privileged/-p`。不要把其中的安全、历史展开和即时通知行为视为已启用。
+- `SHOPT_MISC` 中有实际调用路径的选项包括 `extglob`、`extquote`、`progcomp`、`promptvars`、`sourcepath`、`patsub_replacement`、`assoc_expand_once`、`localvar_inherit`、`extdebug`、`checkhash`、`globskipdots`、`login_shell`、`strict_line_endings`。带调用路径表示至少有局部实现。完整选项差分仍以实测为准。
+- 其余 `SHOPT_MISC` 项可查询或保存设置，尚未接入运行逻辑。包括 `checkwinsize`、`histappend`、`globasciiranges`、`cmdhist`、`complete_fullquote`、`force_fignore`、`hostcomplete`、`interactive_comments`、`shift_verbose`、`gnu_errfmt`、`dirspell`、`cdspell`、`autocd`、`cdable_vars`、`checkjobs`、`direxpand`、`execfail`、`huponexit`、`lithist`、`mailwarn`、`no_empty_cmd_completion`、`noexpand_translation`、`progcomp_alias`、`restricted_shell`。
+- `bind -l` 可查看支持的编辑函数。`INPUTRC` 支持 `set editing-mode emacs|vi`、`set keymap …` 和受支持的按键到函数映射。无效行会提示并继续加载。Readline 宏、`bind -x`、条件块内部的指令和任意多键序列尚未支持。Vi 常用键包含 `h/l`、`0/$`、`w/b`、`x/X`、`D`、`u`、`j/k`、`i/a/I/A`。
+- [Windows 伪终端回归](../tests/windows/interactive_v14.py)验证中文字段与字节位置、默认与自定义补全、禁用补全、无效配置恢复、Vi 删除表情后继续插入、初始文本和管道回退。I09 的真实微软拼音候选提交仍待手测。
 
-- [ ] **C07 统一作业表。** 在 I05 后区分 OS 子进程、线程作业、整条管道和进程替换。验证 `jobs -l`、`%+`、`%-`、`wait -n -p`、`disown` 及完成通知。完成消息只显示一次，之后仍能按 PID 获取退出状态。后台输出不破坏正在编辑的行。
-- [ ] **C08 验证前后台切换。** 先实现 `fg` 对仍在运行的后台任务的等待和输入交接。再验证可协作暂停的任务是否支持 Ctrl+Z 和 `bg`。Windows 缺少 POSIX 终端前台进程组，不能保证任意程序可安全暂停。未支持的组合应返回清楚的诊断，不把暂停程序所有线程作为通用实现。
-- [ ] **C09 增加 `coproc`。** 在 C02、C07 后补解析器、AST、执行器和静态检查。依次支持匿名、命名协进程，读写描述符数组、PID、关闭和等待。复用 [WinSuite 的 coproc-basic](../winsuite-src/cases_core.py)，再测双向大数据、消费者退出、嵌套调用与句柄泄漏。
-- [ ] **C10 可编程补全。** 基于 I11 增加 `complete`、`compgen`、`compopt`、`COMP_LINE`、`COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 和 `COMPREPLY`。从固定单词表到函数补全，再用真实脚本测试。普通输入和高亮不能隐式触发补全函数。
-- [ ] **C11 键位兼容。** 在 I08 后支持 `bind`、`.inputrc`、Emacs 和 Vi 常用操作、`read -e`。验证按键冲突、无效配置恢复、模式切换与中文编辑。列出支持的 Readline 指令及差异。
-- [ ] **C12 扩充语言对照。** 按实际脚本增加关联数组与 nameref、`trap` 在函数和子 Shell 中的继承、`set -euo pipefail`、别名解析时机以及 Bash 5.3 新语法用例。用 `select` 验证提示、`REPLY`、无效选择和 EOF。每个语法改动同时测执行、`-n`、`--inspect` 和只读判定，未知结构默认拒绝。
+### 5.3 验收与复跑
 
-**已验证的作业与语法范围**
-
-- `set -m` 在提示符之间报告已结束的作业，保留 PID 供 `wait` 读取状态。`jobs -n` 只报告尚未列出的运行状态和新的结束状态。`fg` 能等待后台任务并把控制台交给协作式 `read`。任意原生后台进程的输入交接、Ctrl+Z、`bg` 恢复和后台输出的原地重绘仍待实现。
-- `coproc` 支持匿名命令、命名复合命令、读写描述符数组和 PID。测试涵盖显式关闭、双向传输 256 KiB、读到 EOF、PID 退出状态和等待后复用描述符。协进程变量及描述符的继承与自动清理仍需进一步和 Bash 对照。
-- `select` 验证两个候选的 `PS3`、`REPLY`、空行重显、无效选择、`break` 和 EOF。多列菜单布局及更广的语言差分仍待覆盖。`select` 和 `coproc` 均通过 `-n` 和 `--inspect`，只读检查会拒绝执行。
-
-**本机发布构建验收**　Windows 11 10.0.26300，MSVC x64，验证代码 `65edcf8`。169 项 Rust 测试、181 项 jq 测试、35 项作业控制测试、同会话 100 次中断、屏幕缓冲区缩放、终端交接及流式进程替换均通过。严格差分为 485/490 项一致（原始一致 481 项），其中 1 项行尾平台差异、3 项本机缺少 `chmod` 或 `stat`、1 项参照缺少 `jq`，没有新增未分类差异。原始报告为 `target/conformance-v14.json`。
-
-**本机资源复测**　产物为 3,960,320 字节，较 v1.3 基线增加 14,848 字节（0.38%）。`-c`、`-lc`、内置管道、外部命令和预热往返均未触发第 9 节的性能回退门槛。交互首屏中位数 24.43 ms，60 秒空闲 CPU 时间增量 0 ms，工作集中位数 4.76 MiB。ConPTY 按键回显 P95 为 16.04 ms，未达到 5 ms 目标，同机 Win32 回显对照也为 16.04 ms。原始样本为 `target/v14-before-after.json` 和 `target/v14-interactive.json`。
-
-**v1.4 完成条件**　差分报告逐项标注「一致、平台差异、未支持、参照缺失」。所有已支持行为有回归测试。对可流式处理的场景首行测试通过，提前结束、取消和异常退出无死锁。未实现的暂停或权限语义不能标记为完全兼容。
+- Windows 和 Linux 分别运行严格 Bash 差分。结果分类为一致、平台差异、未支持和参照缺失。新的命令语义检查见 [semantics_v14.py](../tests/conformance/semantics_v14.py)，原有差分仍覆盖 490 个场景。
+- 支持范围以自动化测试为准。对原生后台 stdin、文件回退、NTFS ACL 和 Readline 的限制按上表处理。用户的现有 `fsh.exe` 安装、PATH 和默认 Bash 保持独立。
 
 <a id="v15"></a>
 
@@ -308,6 +303,8 @@ exit 7
 - [ ] **E04 Git 状态。** 可选显示分支、分离 HEAD 和工作区状态。首屏先显示可用提示符，后台查询按工作目录缓存，限制并发和等待时间。覆盖无 Git、非仓库、大仓库、切换目录后旧结果迟到和查询超时。空闲时不轮询。
 - [ ] **E05 粘贴保护。** 在终端支持时启用 bracketed paste，多行粘贴先进入编辑区，按回车才提交。测试 CRLF、尾随换行、嵌入控制字符和取消粘贴。外部程序运行前恢复模式，能力缺失时明确说明限制。
 - [ ] **E06 主题与终端集成。** 支持浅色、深色、无色主题和 `NO_COLOR`。按终端能力发送工作目录、命令开始和结束标记。对路径中的控制字符做转义，禁用后确认无附加输出。提供 Windows Terminal 与 VS Code 的独立 `fsh.exe` 配置示例。
+
+- [ ] **E07 异步输出与重绘。** 协调后台作业和编辑器的控制台输出。先覆盖 Shell 内部输出，再评估原生程序的独立转发通道。验证连续输出、Unicode 换行、缩放、提示符和光标位置。
 
 **v1.6 完成条件**　用相同输入序列分别在基础配置和全部增强开启时运行。除明确接受的建议外，提交给解释器的命令、参数和退出码一致。慢 Git、慢补全或旧异步结果不会让光标跳动或覆盖新输入。
 
@@ -397,6 +394,9 @@ if ($LASTEXITCODE -ne 0) { throw '启动配置测试失败' }
 python tests/windows/terminal_smoke.py $exe --expect-interactive
 if ($LASTEXITCODE -ne 0) { throw '终端冒烟测试失败' }
 python tests/windows/interactive_session.py $exe
+if ($LASTEXITCODE -ne 0) { throw '长会话回归失败' }
+python tests/windows/interactive_v14.py $exe
+if ($LASTEXITCODE -ne 0) { throw 'v1.4 交互回归失败' }
 python tests/windows/unicode_console.py $exe
 if ($LASTEXITCODE -ne 0) { throw '交互会话测试失败' }
 python tests/windows/classic_console.py $exe

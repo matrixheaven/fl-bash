@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-pub const BUILTINS: &str = ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs fg bg ulimit disown help times caller enable history";
+pub const BUILTINS: &str = ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs fg bg ulimit disown help times caller enable history complete compgen compopt bind";
 
 pub fn is_special_builtin(name: &str) -> bool {
     matches!(
@@ -24,7 +24,7 @@ pub fn is_builtin(name: &str) -> bool {
             | "set" | "shift" | "exit" | "return" | "break" | "continue" | "eval" | "source" | "." | "test" | "[" | "read" | "type"
             | "command" | "which" | "hash" | "wait" | "trap" | "getopts" | "let" | "shopt" | "exec" | "pushd" | "popd" | "dirs"
             | "umask" | "alias" | "unalias" | "mapfile" | "readarray" | "builtin" | "kill" | "jobs" | "ulimit" | "disown" | "help"
-            | "times" | "caller" | "enable" | "history" | "fg" | "bg"
+            | "times" | "caller" | "enable" | "history" | "fg" | "bg" | "complete" | "compgen" | "compopt" | "bind"
     )
 }
 
@@ -215,8 +215,10 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
             st
         }
         "jobs" => jobs_builtin(sh, args, io),
+        "complete" | "compgen" | "compopt" => return Ok(crate::interactive::completion_builtin(sh, name, args, io)),
+        "bind" => return Ok(crate::interactive::bind_builtin(sh, args, io)),
         "fg" => return foreground_job(sh, args, io),
-        "bg" => usage(sh, io, "bg: stopped-job resumption is not supported"),
+        "bg" => background_job(sh, args, io),
         "type" | "which" => type_builtin(sh, name, args, io),
         "command" => return command_builtin(sh, args, io),
         "builtin" => {
@@ -232,25 +234,42 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
         }
         "hash" => hash_builtin(sh, args, io),
         "disown" => {
-            let j = &mut sh.jobs;
-            let specs: Vec<&String> = args.iter().filter(|a| !a.starts_with('-') || a.starts_with("%")).collect();
-            if specs.is_empty() || args.iter().any(|a| a == "-a") {
-                if args.iter().any(|a| a == "-a") || j.list.len() > 0 && specs.is_empty() {
-                    if specs.is_empty() && !args.iter().any(|a| a == "-a") {
-                        if let Some(e) = j.list.pop() {
-                            std::mem::forget(e);
-                        }
+            let mut all = false;
+            let mut running = false;
+            let mut specs = Vec::new();
+            let mut options = true;
+            for arg in args {
+                if options {
+                    match arg.as_str() {
+                        "--" => { options = false; continue; }
+                        "-a" => { all = true; continue; }
+                        "-r" => { running = true; continue; }
+                        "-h" => return Ok(usage(sh, io, "disown: -h is not supported")),
+                        _ if arg.starts_with('-') => return Ok(usage(sh, io, "disown: invalid option")),
+                        _ => options = false,
+                    }
+                }
+                specs.push(arg.as_str());
+            }
+            sh.jobs.own_jobs();
+            let mut status = 0;
+            if specs.is_empty() && (all || running) {
+                for i in (0..sh.jobs.list.len()).rev() {
+                    let entry = &mut sh.jobs.list[i];
+                    if !entry.procsub && (!running || !entry.stopped() && !entry.poll()) { sh.jobs.detach(i); }
+                }
+            } else {
+                if specs.is_empty() { specs.push("%+"); }
+                for spec in specs {
+                    if let Some(i) = sh.jobs.find(spec).filter(|&i| !sh.jobs.list[i].procsub) {
+                        sh.jobs.detach(i);
                     } else {
-                        j.list.drain(..).for_each(std::mem::forget);
+                        sh.err_kv2(io, "disown", spec, "no such job");
+                        status = 1;
                     }
                 }
             }
-            for sp in specs {
-                if let Some(i) = j.find(sp) {
-                    std::mem::forget(j.list.remove(i));
-                }
-            }
-            0
+            status
         }
         "alias" => alias_builtin(sh, args, io),
         "unalias" => unalias_builtin(sh, args, io),
@@ -3771,11 +3790,11 @@ pub fn shopt_is_enabled(opts: &crate::shell::Opts, name: &str) -> bool {
     }
 }
 
-fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 26] {
+fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 27] {
     [
         ("allexport", sh.opts.allexport),
         ("braceexpand", !sh.opts.nobraceexpand),
-        ("emacs", false),
+        ("emacs", sh.opts.edit_mode.emacs(sh.opts.interactive)),
         ("errexit", sh.opts.errexit),
         ("errtrace", sh.opts.errtrace),
         ("functrace", sh.opts.functrace),
@@ -3784,7 +3803,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 26] {
         ("history", sh.opts.history_enabled()),
         ("ignoreeof", sh.opts.ignoreeof),
         ("interactive-comments", true),
-        ("keyword", false),
+        ("keyword", sh.opts.keyword),
         ("monitor", sh.opts.monitor),
         ("noclobber", sh.opts.noclobber),
         ("noexec", sh.opts.noexec),
@@ -3792,12 +3811,13 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 26] {
         ("nolog", false),
         ("notify", false),
         ("nounset", sh.opts.nounset),
-        ("onecmd", false),
+        ("onecmd", sh.opts.onecmd),
         ("physical", sh.opts.physical),
         ("pipefail", sh.opts.pipefail),
         ("posix", sh.opts.posix),
         ("privileged", false),
-        ("verbose", false),
+        ("verbose", sh.opts.verbose),
+        ("vi", sh.opts.edit_mode == crate::interactive::EditMode::Vi),
         ("xtrace", sh.opts.xtrace),
     ]
 }
@@ -3842,7 +3862,8 @@ pub fn bashopts_string(sh: &Shell) -> String {
 }
 
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
-    const IGNORED: &str = "verbose v hashall h notify b vi emacs interactive-comments histexpand H nolog keyword k onecmd t privileged p";
+    use crate::interactive::EditMode;
+    const IGNORED: &str = "hashall h notify b interactive-comments histexpand H nolog privileged p";
     match name {
         "errexit" | "e" => sh.opts.errexit = on,
         "errtrace" | "E" => sh.opts.errtrace = on,
@@ -3850,6 +3871,13 @@ pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
         "nounset" | "u" => sh.opts.nounset = on,
         "monitor" | "m" => sh.opts.monitor = on,
         "physical" | "P" => sh.opts.physical = on,
+        "keyword" | "k" => sh.opts.keyword = on,
+        "onecmd" | "t" => sh.opts.onecmd = on,
+        "verbose" | "v" => sh.opts.verbose = on,
+        "emacs" if on => sh.opts.edit_mode = EditMode::Emacs,
+        "vi" if on => sh.opts.edit_mode = EditMode::Vi,
+        "emacs" => { if sh.opts.edit_mode.emacs(sh.opts.interactive) { sh.opts.edit_mode = EditMode::Off; } }
+        "vi" => { if sh.opts.edit_mode == EditMode::Vi { sh.opts.edit_mode = EditMode::Off; } }
         "history" => sh.opts.history = Some(on),
         "ignoreeof" => sh.opts.ignoreeof = on,
         "pipefail" => sh.opts.pipefail = on,
@@ -4370,6 +4398,11 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             "hashall" | "interactive-comments" => true,
             "history" => sh.opts.history_enabled(),
             "ignoreeof" => sh.opts.ignoreeof,
+            "emacs" => sh.opts.edit_mode.emacs(sh.opts.interactive),
+            "vi" => sh.opts.edit_mode == crate::interactive::EditMode::Vi,
+            "keyword" => sh.opts.keyword,
+            "verbose" => sh.opts.verbose,
+            "onecmd" => sh.opts.onecmd,
             "monitor" => sh.opts.monitor,
             "physical" => sh.opts.physical,
             "noclobber" => sh.opts.noclobber,
@@ -5703,6 +5736,10 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
     let mut timeout: Option<std::time::Duration> = None;
     let mut raw = false;
     let mut silent = false;
+    #[allow(unused_variables, unused_assignments)]
+    let mut editing = 0;
+    #[allow(unused_variables, unused_assignments)]
+    let mut initial = "";
     let mut prompt: Option<&str> = None;
     let mut arr: Option<&str> = None;
     let mut delim: Option<u8> = Some(b'\n');
@@ -5744,12 +5781,13 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
                 match b {
                     b'r' => raw = true,
                     b's' => silent = true,
-                    b'e' => {}
+                    b'e' | b'E' => { editing = b; }
                     b'i' => {
-                        if take(&mut i, k).is_none() {
+                        let Some(text) = take(&mut i, k) else {
                             sh.errf(io, format_args!("read: -i: option requires an argument"));
                             return Ok(2);
-                        }
+                        };
+                        initial = text;
                         break;
                     }
                     b'p' => {
@@ -5850,6 +5888,7 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
         && io.get_fd(fd).is_some_and(|f| std::io::IsTerminal::is_terminal(f.as_ref()))
     {
         while !crate::jobs::is_foreground() {
+            crate::jobs::pause_checkpoint();
             if let Some(sig) = crate::jobs::cancelled() { return Ok(128 + sig); }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
@@ -5886,6 +5925,18 @@ fn read_fast_impl(sh: &mut Shell, args: &[&str], ifs_override: Option<&str>, inl
             return Ok(1);
         }
     }
+    #[cfg(windows)]
+    let edited = if editing != 0 && inline_input.is_none() && !silent && nchars.is_none()
+        && timeout.is_none() && delim == Some(b'\n') && io.get_fd(fd).is_some_and(|f| std::io::IsTerminal::is_terminal(f.as_ref()))
+    {
+        match crate::interactive::edited_read(sh, io, fd, prompt.unwrap_or(""), initial, editing == b'E') {
+            Some(Ok(line)) => Some(crate::shell::decode_raw_bytes(&line).into_owned()),
+            Some(Err(status)) => return Ok(status),
+            None => None,
+        }
+    } else { None };
+    #[cfg(windows)]
+    let inline_input = inline_input.or(edited.as_deref());
     #[derive(Clone, Copy)]
     enum FastReadIfs {
         Reply,
@@ -7825,7 +7876,7 @@ fn getopts(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
 #[inline(never)]
 fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
     crate::shell::flush_out();
-    let (mut any, mut dest) = (false, None);
+    let (mut any, mut force, mut dest) = (false, false, None);
     while let Some((arg, rest)) = args.split_first() {
         if !arg.starts_with('-') || arg == "-" { break; }
         args = rest;
@@ -7834,7 +7885,7 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
         while let Some(c) = opts.next() {
             match c {
                 'n' => any = true,
-                'f' => {}
+                'f' => force = true,
                 'p' => {
                     dest = Some(if !opts.as_str().is_empty() { opts.as_str() }
                         else if let Some((v, rest)) = args.split_first() { args = rest; v.as_str() }
@@ -7900,6 +7951,9 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
                 result = Some(res);
                 break;
             }
+            let mut selected = sh.jobs.list.iter().enumerate()
+                .filter(|(i, _)| args.is_empty() || indices.contains(i));
+            if !force && selected.all(|(_, entry)| entry.stopped()) { return Ok(127); }
             if let Some(sig) = crate::proc::peek_unignored_signal() {
                 sh.check_pending_signals(io)?;
                 return Ok(128 + sig);
@@ -7922,6 +7976,7 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
                     i += 1;
                 }
             }
+            if !force && sh.jobs.list.iter().all(crate::jobs::Entry::stopped) { break; }
             if !sh.jobs.list.is_empty() && !progressed {
                 std::thread::sleep(std::time::Duration::from_millis(2));
             }
@@ -7939,6 +7994,9 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
                     }
                     if sh.jobs.list[i].poll() {
                         break Some(sh.jobs.reap(i));
+                    }
+                    if !force {
+                        if let Some(status) = sh.jobs.list[i].stop_status() { return Ok(status); }
                     }
                     std::thread::sleep(std::time::Duration::from_millis(2));
                 }
@@ -7988,6 +8046,7 @@ fn foreground_job(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
         flag.store(true, std::sync::atomic::Ordering::Release);
         crate::jobs::ForegroundPipe(std::sync::Arc::clone(flag))
     });
+    job.resume();
     io.outf(format_args!("{}\n", job.cmd.trim_end_matches(" &")));
     crate::shell::flush_out();
     loop {
@@ -8000,8 +8059,28 @@ fn foreground_job(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             sh.close_coprocs_after_wait(io, Some(pid));
             return Ok(status);
         }
+        if let Some(status) = sh.jobs.list[index].stop_status() {
+            let job = &sh.jobs.list[index];
+            io.errf(format_args!("\n[{}]+  Stopped                 {}\n", job.num, job.cmd));
+            return Ok(status);
+        }
         std::thread::sleep(std::time::Duration::from_millis(4));
     }
+}
+
+fn background_job(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
+    if !sh.opts.interactive || crate::jobs::current().is_some() { return usage(sh, io, "bg: no interactive job control"); }
+    let mut status = 0;
+    for spec in args.iter().map(String::as_str).chain(args.is_empty().then_some("%+")) {
+        if let Some(job) = sh.jobs.find(spec).map(|i| &sh.jobs.list[i]).filter(|job| !job.procsub) {
+            if job.resume() {
+                sh.last_bg = Some(job.pid);
+                io.outf(format_args!("[{}]+ {}\n", job.num, job.cmd));
+            }
+            else { sh.err_kv2(io, "bg", spec, "job is running or does not support cooperative resumption"); status = 1; }
+        } else { sh.err_kv2(io, "bg", spec, "no such job"); status = 1; }
+    }
+    status
 }
 
 fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
@@ -8031,7 +8110,6 @@ fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         }
     }
     let j = &mut sh.jobs;
-    if stopped_only { return 0; }
     let (newest, previous) = {
         let mut marks = j.current_indices();
         (marks.next(), marks.next())
@@ -8048,7 +8126,9 @@ fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         }
         let finished = j.list[i].poll();
         let e = &j.list[i];
-        if (running_only && finished) || (changed_only && !finished && e.running_reported) {
+        let stopped = e.stopped();
+        if (running_only && (finished || stopped)) || (stopped_only && !stopped)
+            || (changed_only && !finished && e.reported_stopped == Some(stopped)) {
             continue;
         }
         if only_pid {
@@ -8058,6 +8138,7 @@ fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         }
         let mark = if newest == Some(i) { '+' } else if previous == Some(i) { '-' } else { ' ' };
         let state = match e.status {
+            None if stopped => "Stopped".to_string(),
             None => "Running".to_string(),
             Some(0) => "Done".to_string(),
             Some(s) if s > 128 => crate::jobs::sig_name(s - 128).map_or(format!("Exit {}", s), |n| match n {
@@ -8079,7 +8160,7 @@ fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         if finished {
             done.push(i);
         } else {
-            j.list[i].running_reported = true;
+            j.list[i].reported_stopped = Some(stopped);
         }
     }
     // Hide reported jobs, but keep their status for an explicit wait PID.
@@ -8183,7 +8264,9 @@ fn kill(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
             let j = &sh.jobs;
             if let Some(k) = j.find(t) {
                 if !jobs::signal_entry(&j.list[k], sig) {
-                    if sig != 0 {
+                    if jobs::is_stop_or_continue(sig) {
+                        sh.err_kv2(io, "kill", t, "job does not support this stop or continue signal");
+                    } else if sig != 0 {
                         sh.errf(io, format_args!("kill: ({}) - No such process", t));
                     }
                     st = 1;
@@ -8204,6 +8287,11 @@ fn kill(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                 continue;
             }
         };
+        if cfg!(windows) && pid == sh.shell_pid && jobs::is_stop_or_continue(sig) {
+            sh.err_kv2(io, "kill", t, "the Windows shell process cannot be suspended");
+            st = 1;
+            continue;
+        }
         // the shell itself or the current subshell: behave like a delivered signal
         if pid == sh.bashpid || pid == sh.shell_pid && sh.subshell == 0 {
             if sig == 0 {
@@ -8243,7 +8331,9 @@ fn kill(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
             crate::proc::kill_all_and_exit(128 + sig, None);
         }
         if !jobs::signal_pid(pid, sig) {
-            if sig != 0 {
+            if cfg!(windows) && jobs::is_stop_or_continue(sig) {
+                sh.err_kv2(io, "kill", t, "native processes do not support this stop or continue signal");
+            } else if sig != 0 {
                 sh.errf(io, format_args!("kill: ({}) - No such process", pid));
             }
             st = 1;
@@ -8385,7 +8475,7 @@ mod builtin_table_tests {
             assert!(super::is_builtin(b), "{}", b);
             count += 1;
         }
-        assert_eq!(count, 55);
+        assert_eq!(count, 59);
         assert!(!super::is_builtin("ls") && !super::is_builtin("") && !super::is_builtin("[["));
     }
 }

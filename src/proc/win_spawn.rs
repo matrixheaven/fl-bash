@@ -281,6 +281,18 @@ pub(crate) fn spawn(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option
     let mut launch = command::Launch::new(cmd)?;
     let background = super::in_interactive_session()
         && (matches!(kind, CommandKind::Background) || crate::jobs::current().is_some());
+    // Native Windows processes cannot change their inherited console input
+    // when fg is called. Leave the terminal input queue to the interactive
+    // shell unless the child was started while its job owned the foreground.
+    let detach_input = background && (matches!(kind, CommandKind::Background)
+        || !crate::jobs::is_foreground() && crate::jobs::current().is_some_and(|j| j.wait_for_foreground_input))
+        && io.get_fd(0).is_some_and(|fd| std::io::IsTerminal::is_terminal(fd.as_ref()));
+    let mut detached;
+    let io = if detach_input {
+        detached = io.clone();
+        detached.set_fd(0, None);
+        &detached
+    } else { io };
     let tree = CommandTree::prepare(kind, keep_desc)?;
     let streams = Stdio::new(io, launch.is_self)?;
     if let Some(ef) = streams.extra_fds_env() {

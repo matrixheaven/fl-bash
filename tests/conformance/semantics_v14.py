@@ -1,6 +1,7 @@
 """Verify shell options, descriptors, byte handling, manifests and new syntax."""
 
 import json
+import os
 from pathlib import Path
 import shlex
 import stat
@@ -81,6 +82,72 @@ def line_endings(fsh, cwd):
     """, b"40000")
 
 
+def options_and_language(fsh, reference, cwd):
+    cases = [
+        ("probe() { printf '%s:%s\\n' \"$assigned\" \"$*\"; }\nset -k\nprobe before assigned=yes; "
+         "shopt -qo keyword && [[ $- == *k* ]]\nset +k\nprintf '[%s]\\n' ordinary=value",
+         (0, b"yes:before\n[ordinary=value]\n", b"")),
+        ("echo first\nset -v\n# comment\necho second\nset +v\necho third",
+         (0, b"first\nsecond\nthird\n", b"# comment\necho second\nset +v\n")),
+        (r'''declare -A map=([alpha]=start ['with space']=kept)
+            f() { local -n ref=$1; ref[alpha]=updated; }
+            f map; printf '%s/%s\n' "${map[alpha]}" "${map[with space]}"''',
+         (0, b"updated/kept\n", b"")),
+        (r'''set -E; trap 'printf "ERR:%s\n" "$?"' ERR
+            f() { false; echo func; }
+            f; (false; echo subshell)''',
+         (0, b"ERR:1\nfunc\nERR:1\nsubshell\n", b"")),
+        ("set -euo pipefail\nprintf 'before\\n'; (exit 17) | cat; echo missed",
+         (17, b"before\n", b"")),
+        ("shopt -s expand_aliases\nalias run='printf \"expanded\\n\"'; type -t run\nrun",
+         (0, b"alias\nexpanded\n", b"")),
+        (r"""compgen -W 'z a z b' -X a -P prefix- -S -suffix
+            compgen -V entries -W '"two words" third "two words"' -- t
+            printf '[%s]\n' "${entries[@]}" """,
+         (0, b"prefix-z-suffix\nprefix-z-suffix\nprefix-b-suffix\n[two words]\n[third]\n[two words]\n", b"")),
+    ]
+    for script, expected in cases:
+        for exe in (reference, fsh):
+            result = run(exe, cwd, script)
+            assert (result.returncode, result.stdout, result.stderr) == expected, (script, result)
+
+    data = b"if true; then\n  echo first\nfi; echo same-line\necho missed\n"
+    (cwd / "startup.env").write_bytes(b"echo env-one\necho env-two\n")
+    (cwd / "sourced.sh").write_bytes(b"echo source-one\necho source-two\n")
+    for script, stdout in [
+        (data, b"first\nsame-line\n"),
+        (b"# comment\n" + data, b""),
+        (b". ./sourced.sh\necho missed\n", b"source-one\nsource-two\n"),
+    ]:
+        (cwd / "onecmd.sh").write_bytes(script)
+        for exe in (reference, fsh):
+            for args, stdin in [(("-t", "onecmd.sh"), None), (("-t", "-s"), script)]:
+                result = subprocess.run([exe, "--noprofile", "--norc", *args], cwd=cwd,
+                                        input=stdin, capture_output=True, timeout=8)
+                assert (result.returncode, result.stdout, result.stderr) == (0, stdout, b""), result
+    for exe in (reference, fsh):
+        result = run(exe, cwd, "echo one; echo two\necho three", flags=("-t",))
+        assert (result.returncode, result.stdout, result.stderr) == (0, b"one\ntwo\nthree\n", b""), result
+        for flag, stdout in [("-v", b"last\n"), ("-nv", b"")]:
+            result = run(exe, cwd, "echo last", flags=(flag,))
+            assert (result.returncode, result.stdout, result.stderr) == (0, stdout, b"echo last\n"), result
+        result = subprocess.run([exe, "--noprofile", "--norc", "-t", "-s"],
+                                input=data, cwd=cwd, env=dict(os.environ, BASH_ENV="./startup.env"),
+                                capture_output=True, timeout=8)
+        assert (result.returncode, result.stdout, result.stderr) == (0, b"env-one\nenv-two\nfirst\nsame-line\n", b""), result
+
+    # Current-environment substitutions introduced in Bash 5.3 are classified
+    # explicitly. All entry points must reject them before running the payload.
+    for syntax, stdout in [
+        ('x=${ printf left; }; printf "%s" "$x"', b"left"),
+        ('x=${| REPLY=right; }; printf "%s" "$x"', b"right"),
+    ]:
+        expect(reference, cwd, syntax, stdout)
+        for flags in [(), ("-n",), ("--inspect",), ("--check=read-only",)]:
+            rejected = run(fsh, cwd, syntax, flags=flags)
+            assert rejected.returncode == 2 and b"current-shell command substitution" in rejected.stdout + rejected.stderr, rejected
+
+
 def masks(fsh, cwd):
     runner = shlex.quote(Path(fsh).as_posix())
     expect(fsh, cwd, f"""
@@ -157,7 +224,23 @@ def new_syntax(fsh, reference, cwd):
         IFS= read -r line <&"$new"
         wait "$p"
         printf '%s\n' "$line"
+        [[ ! -v AGAIN_PID && ! -v AGAIN[0] ]]
     ''', b"ready\n")
+    expect(fsh, cwd, r'''
+        set -e
+        coproc OUTER {
+            coproc INNER { echo nested; }
+            inner=$INNER_PID; r=${INNER[0]}
+            IFS= read -r line <&"$r"
+            wait "$inner"
+            echo "$line"
+        }
+        outer=$OUTER_PID; r=${OUTER[0]}
+        IFS= read -r line <&"$r"
+        wait "$outer"
+        echo "$line"
+        [[ ! -v OUTER_PID && ! -v INNER_PID ]]
+    ''', b"nested\n")
     assert (cwd / "roundtrip").read_bytes() == (cwd / "bulk").read_bytes()
     for feature, syntax in [
         ("select", "select x in one; do : > touched; done"),
@@ -179,6 +262,7 @@ def main():
         expect(fsh, cwd, "echo x | (test -p /dev/stdin && echo pipe); test ! -p /dev/stdin",
                b"pipe\n")
         physical(fsh, cwd)
+        options_and_language(fsh, reference, cwd)
         line_endings(fsh, cwd)
         masks(fsh, cwd)
         checksums(fsh, reference, cwd)

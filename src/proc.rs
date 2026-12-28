@@ -287,6 +287,9 @@ mod win_sig {
 }
 
 #[cfg(windows)]
+pub(crate) fn record_console_interrupt() { win_sig::record(2); }
+
+#[cfg(windows)]
 pub(crate) fn try_soft_signal(pid: u32, sig: i32) -> bool {
     win_sig::send(pid, sig)
 }
@@ -587,13 +590,16 @@ pub(crate) fn close_interactive() {
 }
 
 /// A long-running in-process applet can yield to a foreground interrupt.
-pub(crate) fn sleep(duration: std::time::Duration) -> bool {
+pub(crate) fn sleep(duration: std::time::Duration, _io: &crate::shell::Io) -> bool {
     if !interactive_foreground() && crate::jobs::current().is_none() {
         std::thread::sleep(duration);
         return true;
     }
     let start = std::time::Instant::now();
     loop {
+        #[cfg(windows)]
+        crate::jobs::console_stop(_io);
+        crate::jobs::pause_checkpoint();
         if interactive_interrupt() || crate::jobs::cancelled().is_some() {
             return false;
         }
