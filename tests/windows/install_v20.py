@@ -156,7 +156,9 @@ def main():
             # CI has no unverified download dependency. A PE overlay keeps the program executable.
             previous = Path(directory) / "previous-fixture.exe"
             previous.write_bytes(exe.read_bytes() + b"\nprevious installer test fixture\n")
-        results = exercise(exe, previous, Path(directory), pwsh)
+        # Hosted Windows TEMP can use an 8.3 user directory. The installer
+        # resolves it to the long name before registering the PATH entry.
+        results = exercise(exe, previous, Path(directory).resolve(strict=True), pwsh)
         report = dict(sha256=digest(exe), previous_sha256=digest(previous),
                       real_previous_version=args.previous is not None, windows=platform.platform(), **results)
     print(json.dumps(report, indent=2))
