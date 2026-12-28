@@ -114,8 +114,12 @@ def checksums(fsh, reference, cwd):
             assert marker + b"with space\n" in results[0].stdout, results[0]
             for i, result in enumerate(results):
                 (cwd / "manifest").write_bytes(result.stdout)
-                expect([reference, fsh][i], cwd, f"{cmd} -c manifest",
-                       b"lf: OK\nwith space: OK\nbinary: OK\n")
+                checked = run([reference, fsh][i], cwd, f"{cmd} -c manifest")
+                assert (checked.returncode, checked.stderr) == (0, b""), checked
+                # Coreutils versions differ in how they display a filename
+                # in the status output; the manifest itself was compared above.
+                assert checked.stdout in (b"lf: OK\nwith space: OK\nbinary: OK\n",
+                                          b"lf: OK\n'with space': OK\nbinary: OK\n"), checked
 
 
 def new_syntax(fsh, reference, cwd):
