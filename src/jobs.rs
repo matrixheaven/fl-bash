@@ -117,6 +117,7 @@ pub fn unnote_child(pid: u32) {
 pub enum Kind {
     // Read-only job metadata visible to `jobs` in a pipeline or $(...).
     Inherited,
+    Completed,
     Thread(Option<std::thread::JoinHandle<i32>>),
     Child(crate::proc::Child),
 }
@@ -158,7 +159,7 @@ impl Entry {
         }
         let sig = self.ctl.cancel.load(Ordering::SeqCst);
         match &mut self.kind {
-            Kind::Inherited => {}
+            Kind::Inherited | Kind::Completed => {}
             Kind::Thread(h) => {
                 if h.as_ref().map_or(true, |h| h.is_finished()) {
                     let st = h.take().map(|h| h.join().unwrap_or(1)).unwrap_or(0);
@@ -169,6 +170,7 @@ impl Entry {
                 if let Ok(Some(s)) = c.try_wait() {
                     crate::proc::unregister(c.id());
                     self.status = Some(crate::proc::status_code(s));
+                    self.kind = Kind::Completed;
                 }
             }
         }
@@ -181,7 +183,7 @@ impl Entry {
         }
         let sig = self.ctl.cancel.load(Ordering::SeqCst);
         let st = match &mut self.kind {
-            Kind::Inherited => return 127,
+            Kind::Inherited | Kind::Completed => return 127,
             Kind::Thread(h) => {
                 let st = h.take().map(|h| h.join().unwrap_or(1)).unwrap_or(0);
                 let sig = self.ctl.cancel.load(Ordering::SeqCst).max(sig);
@@ -227,10 +229,17 @@ impl Table {
         })
     }
 
-    pub fn notify_completed(&mut self, io: &crate::shell::Io) {
+    pub fn notify_completed(&mut self, io: &crate::shell::Io, monitor: bool) {
         let mut i = 0;
         while i < self.list.len() {
-            if !self.list[i].poll() || matches!(self.list[i].kind, Kind::Inherited) {
+            let entry = &mut self.list[i];
+            if matches!(entry.kind, Kind::Inherited) || !entry.poll() {
+                i += 1;
+                continue;
+            }
+            // Keep completed jobs visible to jobs and wait -n with set +m, after poll
+            // has released their handles. Process substitutions are always silent.
+            if !monitor && !entry.procsub {
                 i += 1;
                 continue;
             }
@@ -241,6 +250,20 @@ impl Table {
                 io.errf(format_args!("[{}]  {:<24}{}\n", e.num, state, e.cmd.trim_end_matches(" &")));
             }
             self.reap(i);
+        }
+        if !monitor {
+            let completed = self.list.iter().filter(|e| !e.procsub && e.status.is_some()).count();
+            let mut excess = completed.saturating_sub(4096);
+            if excess > 0 {
+                self.list.retain(|e| {
+                    if excess > 0 && !e.procsub && e.status.is_some() {
+                        excess -= 1;
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
         }
     }
 
@@ -311,7 +334,10 @@ impl Table {
     fn add_inner(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String, procsub: Option<bool>) -> usize {
         self.own_jobs();
         // Process IDs can be reused after the OS child has been reaped.
-        if matches!(kind, Kind::Child(_)) { self.done.retain(|e| e.0 != pid); }
+        if matches!(kind, Kind::Child(_)) {
+            self.done.retain(|e| e.0 != pid);
+            self.list.retain(|e| e.pid != pid || e.status.is_none());
+        }
         let num = if procsub.is_some() { 0 } else { self.list.iter().map(|e| e.num).max().unwrap_or(0) + 1 };
         self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, reported_stopped: None,
             procsub: procsub.is_some(), procsub_input: procsub == Some(true) });
@@ -397,7 +423,7 @@ pub fn signal_pgid(pgid: u32, sig: i32) -> bool {
 /// Signal a job: a child process directly, a thread job through its control block.
 pub fn signal_entry(e: &Entry, sig: i32) -> bool {
     match &e.kind {
-        Kind::Inherited => false,
+        Kind::Inherited | Kind::Completed => false,
         Kind::Child(c) => {
             if e.status.is_some() {
                 return false;

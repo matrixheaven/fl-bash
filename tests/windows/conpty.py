@@ -216,6 +216,12 @@ class Console:
         with self._changed:
             return bytes(self._output)
 
+    def discard_consumed(self):
+        """Keep unread output while bounding storage in long-running tests."""
+        with self._changed:
+            del self._output[:self._offset]
+            self._offset = 0
+
     def transcript(self):
         data = self.raw_output().decode("utf-8", "replace")
         # Remove terminal title updates, formatting and control characters.

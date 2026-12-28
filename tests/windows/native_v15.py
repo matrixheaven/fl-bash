@@ -183,6 +183,8 @@ test ! -e work
     for command, expected in [("fsh --version", version), ("bash.exe", b"bash\n")]:
         observed = checked(invoke(SYSTEM / "cmd.exe", ["/d", "/c", command], cwd, env))
         assert observed == expected, observed
+    cmdline = f"{quoted((SYSTEM / 'cmd.exe').as_posix())} /d /c echo nested"
+    checked(sh(cmdline), out=b"nested\r\n")
     if pwsh:
         query = ("(Get-Command fsh -CommandType Application | Select-Object -First 1).Source; "
                  "(Get-Command bash -CommandType Application | Select-Object -First 1).Source")

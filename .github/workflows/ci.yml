@@ -40,7 +40,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: linux-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: linux-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml') }}
           restore-keys: linux-
 
       - name: Build release
@@ -49,23 +49,26 @@ jobs:
           ls -lh target/release/flash-sh
           ./target/release/flash-sh --version
 
+      - name: Stage Linux candidate
+        run: python3 tests/release/candidate.py release-candidate/linux --from-binary target/release/flash-sh --target x86_64-unknown-linux-gnu
+
       - name: Rust unit tests
         run: cargo test --release --locked
 
       - name: Built-in jq test suite (181 cases)
-        run: python3 tests/jq/run.py target/release/flash-sh --expected-only
+        run: python3 tests/jq/run.py release-candidate/linux/flash-sh --expected-only
 
       - name: Process isolation & timeout tests
-        run: bash tests/process/run.sh "$(pwd)/target/release/flash-sh"
+        run: bash tests/process/run.sh "$(pwd)/release-candidate/linux/flash-sh"
 
       - name: Process substitution temp cleanup
-        run: python3 tests/compat-edge/procsub_cleanup.py target/release/flash-sh
+        run: python3 tests/compat-edge/procsub_cleanup.py release-candidate/linux/flash-sh
 
       - name: Streaming process substitution
-        run: python3 tests/compat-edge/procsub_streaming.py target/release/flash-sh
+        run: python3 tests/compat-edge/procsub_streaming.py release-candidate/linux/flash-sh
 
       - name: Interactive startup and script isolation
-        run: python3 tests/interactive/startup.py target/release/flash-sh
+        run: python3 tests/interactive/startup.py release-candidate/linux/flash-sh
 
       - name: Build pinned GNU Bash 5.3 reference
         run: |
@@ -80,18 +83,31 @@ jobs:
 
       - name: Verify Bash reference and conformance runner
         run: |
-          python3 bench/verify_baseline.py target/release/flash-sh --ref "$REFERENCE_BASH" --target "$(rustc -vV | sed -n 's/^host: //p')" --environment-only --json target/environment-linux.json
-          python3 tests/conformance/verify_runner.py target/release/flash-sh "$REFERENCE_BASH"
+          python3 bench/verify_baseline.py release-candidate/linux/flash-sh --ref "$REFERENCE_BASH" --target "$(rustc -vV | sed -n 's/^host: //p')" --environment-only --json target/environment-linux.json
+          python3 tests/conformance/verify_runner.py release-candidate/linux/flash-sh "$REFERENCE_BASH"
 
       - name: Conformance vs GNU Bash 5.3
         run: |
           result=0
-          python3 tests/conformance/run.py target/release/flash-sh --ref "$REFERENCE_BASH" --strict --json target/conformance-linux.json || result=$?
+          python3 tests/conformance/run.py release-candidate/linux/flash-sh --ref "$REFERENCE_BASH" --strict --json target/conformance-linux.json || result=$?
           python3 -c 'import json; d = json.load(open("target/conformance-linux.json", encoding="utf-8")); print("### Linux Conformance vs GNU Bash 5.3"); print(d["counts"])' >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
 
       - name: Shell syntax, descriptor, option and byte regressions
-        run: python3 tests/conformance/semantics_v14.py target/release/flash-sh "$REFERENCE_BASH"
+        run: python3 tests/conformance/semantics_v14.py release-candidate/linux/flash-sh "$REFERENCE_BASH"
+
+      - name: Verify standby and candidate payload
+        run: |
+          python3 tests/compat-edge/standby.py release-candidate/linux/flash-sh
+          python3 tests/release/candidate.py release-candidate/linux
+
+      - name: Upload tested Linux payload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flash-sh-linux-candidate
+          path: release-candidate/linux/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload test reports
         if: always()
@@ -101,6 +117,7 @@ jobs:
           path: |
             target/environment-linux.json
             target/conformance-linux.json
+            release-candidate/linux/manifest.json
           if-no-files-found: ignore
           retention-days: 7
 
@@ -128,7 +145,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: windows-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml') }}
+          key: windows-${{ hashFiles('Cargo.lock', 'Cargo.toml', '.cargo/config.toml') }}
           restore-keys: windows-
 
       - name: Build release (MSVC)
@@ -141,8 +158,17 @@ jobs:
           & $exe.FullName --version
           "### Windows Build (MSVC)`n- Size: $($exe.Length) bytes`n- Build time: $([int]$t.TotalSeconds) s" >> $env:GITHUB_STEP_SUMMARY
 
+      - name: Stage and audit Windows candidate (MSVC)
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs = & $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          $dumpbin = Get-ChildItem -Path "$vs/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Parent.Parent.Name } -Descending | Select-Object -First 1
+          if (-not $dumpbin) { throw 'dumpbin.exe was not found' }
+          python tests/release/candidate.py release-candidate/windows --from-binary target/release/flash-sh.exe --target x86_64-pc-windows-msvc --dumpbin $dumpbin.FullName
+
       - name: Verify native Windows workflow (v1.5)
-        run: python tests/windows/native_v15.py target/release/flash-sh.exe --json native-v15.json
+        run: python tests/windows/native_v15.py release-candidate/windows/fsh.exe --json native-v15.json
 
       - name: Rust unit tests
         run: |
@@ -153,12 +179,12 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          python tests\jq\run.py target\release\flash-sh.exe --expected-only 2>&1 | Out-Host
+          python tests\jq\run.py release-candidate\windows\fsh.exe --expected-only 2>&1 | Out-Host
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Windows-specific tests (paths, PATHEXT, Job Object kill tree)
+      - name: Windows-specific tests (paths, PATHEXT, scripts and streams)
         run: |
-          python tests\windows\wintest.py target\release\flash-sh.exe --json wintest-msvc.json 2>&1 | Out-Host
+          python tests\windows\wintest.py release-candidate\windows\fsh.exe --json wintest-msvc.json 2>&1 | Out-Host
           $j = Get-Content wintest-msvc.json -Raw | ConvertFrom-Json
           "- Windows-specific tests: **$($j.passed)/$($j.total)**" >> $env:GITHUB_STEP_SUMMARY
           if ($j.passed -ne $j.total) {
@@ -170,7 +196,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          python tests\windows\job_control.py target\release\flash-sh.exe -v 2>&1 | Out-Host
+          python tests\windows\job_control.py release-candidate\windows\fsh.exe -v 2>&1 | Out-Host
           if ($LASTEXITCODE -ne 0) {
             Write-Error "Windows job control tests failed (exit $LASTEXITCODE)"
             exit 1
@@ -182,36 +208,36 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          python tests\interactive\startup.py target\release\flash-sh.exe
+          python tests\interactive\startup.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\terminal_smoke.py target\release\flash-sh.exe --expect-interactive
+          python tests\windows\terminal_smoke.py release-candidate\windows\fsh.exe --expect-interactive
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\interactive_session.py target\release\flash-sh.exe
+          python tests\windows\interactive_session.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\interactive_v14.py target\release\flash-sh.exe
+          python tests\windows\interactive_v14.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\interactive_v16.py target\release\flash-sh.exe
+          python tests\windows\interactive_v16.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\classic_console.py target\release\flash-sh.exe
+          python tests\windows\classic_console.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\unicode_console.py target\release\flash-sh.exe
+          python tests\windows\unicode_console.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\windows\terminal_lifetime.py target\release\flash-sh.exe
+          python tests\windows\terminal_lifetime.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\compat-edge\standby.py target\release\flash-sh.exe
+          python tests\compat-edge\standby.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\compat-edge\procsub_cleanup.py target\release\flash-sh.exe
+          python tests\compat-edge\procsub_cleanup.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\compat-edge\procsub_streaming.py target\release\flash-sh.exe
+          python tests\compat-edge\procsub_streaming.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify Windows environment and conformance runner
         env:
           PYTHONUTF8: "1"
         run: |
-          python bench\verify_baseline.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --target x86_64-pc-windows-msvc --environment-only --json target\environment-windows.json
+          python bench\verify_baseline.py release-candidate\windows\fsh.exe --ref "$env:GIT_BASH" --target x86_64-pc-windows-msvc --environment-only --json target\environment-windows.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python tests\conformance\verify_runner.py target\release\flash-sh.exe "$env:GIT_BASH"
+          python tests\conformance\verify_runner.py release-candidate\windows\fsh.exe "$env:GIT_BASH"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Conformance vs Git Bash
@@ -219,7 +245,7 @@ jobs:
           PYTHONUTF8: "1"
         run: |
           # The 200,000-line pipe case occasionally exceeds 20 s in Git Bash on hosted runners.
-          python tests\conformance\run.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --reference-timeout 45 --strict --json conformance-msvc.json
+          python tests\conformance\run.py release-candidate\windows\fsh.exe --ref "$env:GIT_BASH" --reference-timeout 45 --strict --json conformance-msvc.json
           $result = $LASTEXITCODE
           $j = Get-Content conformance-msvc.json -Raw | ConvertFrom-Json
           "- Conformance vs Git Bash: **$($j.passed)/$($j.total)** matched ($($j.raw_passed) raw)" >> $env:GITHUB_STEP_SUMMARY
@@ -227,7 +253,25 @@ jobs:
           exit $result
 
       - name: Shell syntax, descriptor, option and byte regressions
-        run: python tests/conformance/semantics_v14.py target/release/flash-sh.exe "$env:GIT_BASH"
+        run: python tests/conformance/semantics_v14.py release-candidate/windows/fsh.exe "$env:GIT_BASH"
+
+      - name: Isolated installer, rollback and interactive resource regression
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python tests/windows/install_v20.py release-candidate/windows/fsh.exe --json target/installer-v20.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/windows/soak_v20.py release-candidate/windows/fsh.exe --commands 10000 --json target/soak-v20.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/release/candidate.py release-candidate/windows
+
+      - name: Upload tested Windows payload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flash-sh-windows-msvc-candidate
+          path: release-candidate/windows/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload test reports
         if: always()
@@ -238,6 +282,9 @@ jobs:
             native-v15.json
             wintest-msvc.json
             conformance-msvc.json
+            release-candidate/windows/manifest.json
+            target/installer-v20.json
+            target/soak-v20.json
             target/environment-windows.json
             target/conpty-failure.txt
             target/interactive-failure.txt

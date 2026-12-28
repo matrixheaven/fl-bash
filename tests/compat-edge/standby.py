@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the actual one-shot FSHR/FSH1 exchange, not only pre-buffered input."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
+from contextlib import ExitStack
 import json
 from pathlib import Path
 import subprocess
@@ -8,6 +9,35 @@ import sys
 import tempfile
 
 from run import environment, frame
+
+
+def parallel_workers(flash, root, worker, child):
+    count = 12
+    with ThreadPoolExecutor(count) as pool:
+        # Ensure child pipes are closed or killed before the executor joins on failure.
+        with ExitStack() as workers:
+            processes = []
+            for _ in range(count):
+                p = workers.enter_context(subprocess.Popen(
+                    [flash, "--standby"], cwd=root, env=worker, stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                ))
+                workers.callback(lambda child=p: child.kill() if child.poll() is None else None)
+                processes.append(p)
+            ready = [pool.submit(p.stdout.read, 4) for p in processes]
+            assert all(result.result(timeout=10) == b"FSHR" for result in ready)
+            requests = []
+            for i, p in enumerate(processes):
+                folder = root / str(i)
+                folder.mkdir()
+                first = frame('read -r x; printf "%s:%s\\n" "$TOKEN" "$?"; exit 19',
+                              folder, dict(child, TOKEN=str(i)), 5000)
+                second = frame('touch unexpected-second-frame', folder, child, 5000)
+                requests.append(pool.submit(p.communicate, first + second, timeout=10))
+            for i, (p, result) in enumerate(zip(processes, requests, strict=True)):
+                assert result.result(timeout=12) == (f"{i}:1\n".encode(), b"")
+                assert p.returncode == 19
+                assert not (root / str(i) / "unexpected-second-frame").exists()
 
 
 def main():
@@ -54,6 +84,8 @@ def main():
                 results[name] = ok
                 if not ok:
                     print(name, ready, p.returncode, stdout[:200], stderr[:200], file=sys.stderr)
+        parallel_workers(flash, base, worker, child)
+        results["parallel_one_frame"] = True
     print(json.dumps(results))
     return int(not all(results.values()))
 

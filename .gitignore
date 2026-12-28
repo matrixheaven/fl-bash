@@ -1,4 +1,5 @@
 /target
+/release-candidate/
 /target-*
 /prebuilt/*.exe
 /env.sh

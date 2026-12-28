@@ -236,10 +236,8 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
     loop {
         let continued = !pending.is_empty();
         if mode.prompts && !continued && !sh.opts.noexec {
-            if sh.opts.monitor {
-                // Report before the editor owns its screen rows.
-                sh.jobs.notify_completed(io);
-            }
+            // Reap before the editor owns its screen rows. Only monitor mode reports jobs.
+            sh.jobs.notify_completed(io, sh.opts.monitor);
             if let Some(code) = prompt::before_primary(sh, io) {
                 return code;
             }

@@ -164,6 +164,11 @@ def main():
                      "[[ ! -s detached ]] && printf 'detached-%s\\n' ok")
                 line("detached-ok")
                 prompt()
+                send('set +m; (exit 17) & delayed=$!; sleep 0.05')
+                prompt()
+                send(r'''wait -n -p got "$delayed"; printf 'silent-wait=%s,%s\n' "$?" "$([[ $got == "$delayed" ]] && echo pid)"''')
+                line("silent-wait=17,pid")
+                prompt()
                 send("exit 0")
                 assert c.exit_code() == 0
             except BaseException:

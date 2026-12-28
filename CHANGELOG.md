@@ -2,6 +2,14 @@
 
 All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
 
+## [2.0.0-rc.1]
+
+- Added checksummed CI candidate packages for Windows MSVC x64 and Linux x64. Windows builds statically link the Visual C++ runtime.
+- Added a per-user Windows installer with optional PATH and Windows Terminal integration, verified rollback, and explicit adoption of existing installations. The optional standalone compatibility entry checks for an existing Bash before installation.
+- Released completed process substitution and native job handles during interactive sessions with job notifications disabled. Preserved recent job statuses for `wait` and `wait -n`.
+- Fixed direct CMD launches through forward-slash absolute paths. Added isolated real-program and long-session verification, including parallel one-frame standby workers.
+- See the [release candidate guide](docs/RELEASE_CANDIDATE.md) for migration, rollback and promotion criteria.
+
 ## [1.6.0]
 
 - Added optional Windows editor syntax highlighting, inline history suggestions, and an asynchronous completion menu with explicit typo confirmation. Only explicit Tab requests run programmable completion.

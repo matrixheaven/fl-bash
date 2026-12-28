@@ -2,9 +2,11 @@
 import argparse
 import ctypes as c
 from ctypes import wintypes as w
+import hashlib
 import os
 from pathlib import Path
 import json
+import platform
 import shlex
 import shutil
 import subprocess
@@ -104,6 +106,11 @@ def fixture(exe, root):
     pid = (root / "pid.txt").read_text().strip()
     assert (root / "result.txt").read_text().strip() == "130 42 " + pid
     assert k.GetConsoleMode(h, c.byref(mode)) and mode.value == original
+    return dict(stdin_mode=hex(original), restored_stdin_mode=hex(mode.value),
+                windows_terminal=bool(os.environ.get("WT_SESSION")),
+                terminal_program=os.environ.get("TERM_PROGRAM", ""),
+                scenarios=["read", "native console input", "alternate screen",
+                           "nested fsh", "editor recovery", "foreground Ctrl+C"])
 
 
 def native_fixture(name):
@@ -177,16 +184,18 @@ def main():
     host.add_argument("--windows-terminal", action="store_true")
     host.add_argument("--vscode", type=Path, help="absolute path to an isolated or installed Code.exe")
     parser.add_argument("--fixture", type=Path)
+    parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     exe = args.flash.resolve(strict=True)
     if args.fixture:
         rc = 0
         try:
-            fixture(exe, args.fixture)
+            details = fixture(exe, args.fixture)
         except BaseException:
             result, rc = traceback.format_exc(), 1
         else:
             result = "ok"
+            (args.fixture / "fixture-details.json").write_text(json.dumps(details), encoding="utf-8")
         report = args.fixture / "fixture-result.tmp"
         report.write_text(result, encoding="utf-8")
         report.replace(args.fixture / "fixture-result.txt")
@@ -199,7 +208,7 @@ def main():
             wt = shutil.which("wt.exe")
             if not wt:
                 raise SystemExit("Windows Terminal is unavailable")
-            subprocess.run([wt, "-w", "new", "new-tab", "--title", "fl-bash v1.3 acceptance",
+            subprocess.run([wt, "-w", "new", "new-tab", "--title", "fl-bash terminal acceptance",
                             "--startingDirectory", directory, *argv], timeout=10, check=True)
             until((root / "fixture-result.txt").exists, "Windows Terminal fixture did not report", 30)
         elif args.vscode:
@@ -212,7 +221,12 @@ def main():
                            timeout=35)
         result = (root / "fixture-result.txt").read_text(encoding="utf-8")
         assert result == "ok", result
+        details = json.loads((root / "fixture-details.json").read_text(encoding="utf-8"))
     host = "Windows Terminal" if args.windows_terminal else "VS Code" if args.vscode else "Win32 console"
+    if args.json:
+        report = dict(host=host, windows=platform.platform(),
+                      sha256=hashlib.sha256(exe.read_bytes()).hexdigest(), **details)
+        args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(f"Interactive {host} handoff passed")
 
 

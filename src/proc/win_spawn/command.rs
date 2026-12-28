@@ -183,7 +183,15 @@ impl Launch {
             system_dir(GetSystemDirectoryW)?.join("cmd.exe")
         } else {
             line.push(b'"' as u16);
-            line.extend(cmd.get_program().encode_wide());
+            if program.file_name().is_some_and(|name| name.eq_ignore_ascii_case("cmd.exe")) {
+                // CMD scans the raw command line itself and treats a slash in argv[0]
+                // as the start of an option. This matters for /c and a nested CMD REPL.
+                line.extend(user_path(&program).as_os_str().encode_wide().map(|unit| {
+                    if unit == u16::from(b'/') { u16::from(b'\\') } else { unit }
+                }));
+            } else {
+                line.extend(cmd.get_program().encode_wide());
+            }
             program
         };
         line.push(b'"' as u16);

@@ -4,11 +4,10 @@ timeout + process-tree kill, Ctrl+C / Ctrl+Break, shebang scripts, UTF-8, big pi
 
 usage: python wintest.py C:\\path\\to\\flash-sh.exe [--json out.json]
 """
-import ctypes, json, os, signal, subprocess, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 
 FSH = os.path.abspath(sys.argv[1])
 RESULTS = []
-CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 
 def rec(name, ok, detail=""):
@@ -17,21 +16,12 @@ def rec(name, ok, detail=""):
 
 
 def sh(script, timeout=60, cwd=None, args=(), extra_env=None, opts=()):
-    env = dict(os.environ)
+    env = dict(os.environ, HOME=TMP, USERPROFILE=TMP, TEMP=TMP, TMP=TMP)
     if extra_env:
         env.update(extra_env)
     t = time.perf_counter()
-    p = subprocess.run([FSH, *opts, "-c", script, *args], capture_output=True, timeout=timeout, cwd=cwd, env=env)
+    p = subprocess.run([FSH, *opts, "-c", script, *args], capture_output=True, timeout=timeout, cwd=cwd or TMP, env=env)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace"), time.perf_counter() - t
-
-
-def count_proc(image):
-    out = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {image}", "/FO", "CSV", "/NH"], capture_output=True, text=True).stdout
-    return sum(1 for l in out.splitlines() if l.lower().startswith(f'"{image.lower()}"'))
-
-
-def kill_all(image):
-    subprocess.run(["taskkill", "/F", "/IM", image], capture_output=True)
 
 
 def guard(name, fn):
@@ -41,7 +31,8 @@ def guard(name, fn):
         rec(name, False, f"exception: {e!r}")
 
 
-TMP = tempfile.mkdtemp(prefix="fsh-win-")
+WORK = tempfile.TemporaryDirectory(prefix="fsh-win-")
+TMP = WORK.name
 TMP_POSIX = "/" + TMP[0].lower() + TMP[2:].replace("\\", "/")
 PY = sys.executable
 
@@ -87,62 +78,7 @@ def t_pathext():
     rec("native-exe-in-path", "via-cmd" in o, (rc, o, e))
 
 
-# ------------------------------------------------------ timeout / job
-def t_timeout_tree():
-    kill_all("ping.exe")
-    rc, o, e, el = sh("ping -n 40 127.0.0.1 >/dev/null & ping -n 41 127.0.0.1 | cat >/dev/null; echo never",
-                      opts=("--timeout", "2"), timeout=60)
-    time.sleep(1.0)
-    left = count_proc("ping.exe")
-    rec("job-timeout-124", rc == 124 and el < 8, f"rc={rc} elapsed={el:.2f}s err={e[:200]}")
-    rec("job-timeout-tree-killed", left == 0, f"ping.exe left: {left}")
-    kill_all("ping.exe")
-    # nested flash-sh inside flash-sh
-    fp = FSH.replace("\\", "/")
-    rc, o, e, el = sh(f'"{fp}" -c "ping -n 42 127.0.0.1 >/dev/null"', opts=("--timeout", "2"), timeout=60)
-    time.sleep(1.0)
-    left = count_proc("ping.exe")
-    rec("job-timeout-nested-shell", rc == 124 and left == 0, f"rc={rc} left={left} el={el:.2f}")
-    kill_all("ping.exe")
-
-
-def t_kill_parent():
-    kill_all("ping.exe")
-    p = subprocess.Popen([FSH, "-c", "ping -n 60 127.0.0.1 >/dev/null"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(1.5)
-    before = count_proc("ping.exe")
-    p.kill()  # TerminateProcess: the job handle closes -> KILL_ON_JOB_CLOSE
-    p.wait()
-    time.sleep(1.0)
-    left = count_proc("ping.exe")
-    rec("job-kill-on-close", before >= 1 and left == 0, f"before={before} left={left}")
-    kill_all("ping.exe")
-
-
-def t_ctrl_events():
-    k32 = ctypes.windll.kernel32
-    if not k32.GetConsoleWindow():
-        k32.AllocConsole()
-    for name, ev in (("ctrl-break", 1), ("ctrl-c", 0)):
-        kill_all("ping.exe")
-        p = subprocess.Popen([FSH, "-c", "ping -n 60 127.0.0.1 >/dev/null; echo not-reached"],
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=CREATE_NEW_PROCESS_GROUP)
-        time.sleep(1.5)
-        before = count_proc("ping.exe")
-        ok_send = k32.GenerateConsoleCtrlEvent(ev, p.pid)
-        try:
-            out, _ = p.communicate(timeout=10)
-            rc = p.returncode
-        except subprocess.TimeoutExpired:
-            p.kill()
-            out, _ = p.communicate()
-            rc = "TIMEOUT"
-        time.sleep(1.0)
-        left = count_proc("ping.exe")
-        rec(f"{name}-exit-130", rc == 130 and b"not-reached" not in out, f"send={ok_send} rc={rc} before={before}")
-        rec(f"{name}-tree-killed", left == 0, f"left={left}")
-        kill_all("ping.exe")
-
+# Process-tree and isolated console-signal coverage lives in job_control.py.
 
 # ------------------------------------------------------------ misc
 def t_misc():
@@ -172,8 +108,7 @@ def t_misc():
     rec("git-from-path", o.strip() == "git-ok", (rc, o, e))
 
 
-for name, fn in (("paths", t_paths), ("pathext", t_pathext), ("timeout", t_timeout_tree), ("kill-parent", t_kill_parent),
-                 ("ctrl", t_ctrl_events), ("misc", t_misc)):
+for name, fn in (("paths", t_paths), ("pathext", t_pathext), ("misc", t_misc)):
     guard(name, fn)
 
 passed = sum(r["ok"] for r in RESULTS)
