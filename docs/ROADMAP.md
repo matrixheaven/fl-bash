@@ -1,6 +1,6 @@
 # fl-bash 开发路线图 · Windows 原生交互式 Shell
 
-> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**当前源码**　v2.0.0-rc.1。**下一项**　完成候选的八小时稳定性、性能和真实宿主验收。I09 的自动化屏幕检查已覆盖缩放，真实中文输入法候选提交仍待验收。
+> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**当前源码**　v2.0.0-rc.1。**下一项**　完成候选的八小时稳定性、性能和真实宿主验收。Windows Terminal 已通过微软拼音提交和窄窗口编辑复测，其他宿主的真实输入法验收仍待完成。
 >
 > **使用方法**　从最早的未勾选任务开始。做完一项，补上测试、提交号和验收记录，再勾选并更新「下一项」。版本号表示建议的交付顺序，尚未发布的行为均为设计目标。
 
@@ -204,7 +204,7 @@ exit 7
 | I03、I04 会话状态 | 多行结构、Heredoc、反斜杠续行、错误后继续输入、变量、别名、函数、目录和进程号保留。`exit 7` 与 EOF 均验证返回值和一次 `EXIT` trap | 显式启用 `set -e` 后，未受保护的失败会结束交互会话 |
 | I05 前台中断 | 编辑与 Heredoc 取消，`sleep`、内置循环、阻塞 `read`、原生进程和混合管道中断，Ctrl+Break，连续 100 次取消和后台哨兵存活。超时仍返回 124 | Windows 进程按测试覆盖的控制台场景取消。暂停、继续和完整作业控制由 C07–C08 跟踪 |
 | I07、I08 编辑 | `PS1`、`PS2`、常用转义、`PROMPT_COMMAND` 保留上一条状态，重绘不额外运行钩子。基础光标移动、删除、撤销、清屏、搜索和空行 Ctrl+D；`--nolineediting` 可回退 | Unix 使用系统行输入。提示符支持状态和简单变量插值，命令可放进 `PROMPT_COMMAND`。Readline 配置由 C11 跟踪 |
-| I09 Unicode | 编辑器分别使用 UTF-8 字节偏移、Unicode 字符簇边界和终端行列。自动化先缩窄再放宽窗口，在换行前后编辑中文、组合音标、Emoji 和字面制表符。验证 Win32 屏幕缓冲区、实际光标坐标和旧行清除，另测外部程序收到的 Unicode 参数 | 测试注入已提交的字符。微软拼音候选窗口、真实提交和各宿主的字体渲染需要人工验收 |
+| I09 Unicode | 编辑器分别使用 UTF-8 字节偏移、Unicode 字符簇边界和终端行列。自动化先缩窄再放宽窗口，在换行前后编辑中文、组合音标、Emoji 和字面制表符。验证 Win32 屏幕缓冲区、实际光标坐标和旧行清除，另测外部程序收到的 Unicode 参数 | Windows Terminal 的微软拼音候选提交与窄窗编辑已人工复测。候选取消、字形和其他宿主见下方验收范围 |
 | I10、I11 历史与补全 | 多行历史、大小限制、过滤、并行追加和关闭持久化。`read -s` 回答不回显、不落盘。Tab 支持字面命令和路径候选，覆盖带空格、中文、引号和 Windows 路径，补全过程不运行命令替换 | 仅支持基础候选和 `history [-c] [count]`；可编程补全由 C10 跟踪 |
 
 **I09 真实输入法验收**　实现提交 `95f2eea`。用同一构建分别在 Windows Terminal、传统控制台和 VS Code 集成终端执行以下步骤。记录宿主版本、所用字体、输入法和验收结果。
@@ -212,6 +212,8 @@ exit 7
 1. 输入 `printf '<%s>\n' '`，切换到微软拼音，键入 `zhongwen` 并选择候选「中文」。候选确认应仅把「中文」送入编辑行。随后取消另一次尚未确认的组合，确认命令未改变。
 2. 在同一个引号内粘贴 `é🙂👨‍👩‍👧‍👦`（`e` 后是 U+0301），按 Ctrl+V 后按 Tab 插入字面制表符，再输入 `Z'`。缩窄窗口直到命令换行，再放宽。
 3. 在每种宽度下用左右键跨过中文、组合音标和 Emoji，用 Backspace 或 Delete 删掉一个完整字符簇，并在同处重新插入。检查光标停在字符簇边界，未出现半个字符或旧行残影，也没有擦掉上方的历史输出。回车后核对 `printf` 收到的内容。
+
+2026 年 12 月 28 日，Windows 11 的 Windows Terminal 1.25.3551.0 使用下文 MSVC x64 候选复测。用户用微软拼音提交「中文」，缩窄窗口至命令换行，再移动光标、插入字符并分别用退格和 Delete 删除。用户确认光标、重绘和回显正常，结果文件核对为 `E4 B8 AD E6 96 87 0A`。首次试跑只留下换行，未计入通过。本次未单独记录字体及候选取消，也未覆盖传统控制台和 VS Code 的真实输入法。
 
 本机 Windows 回归覆盖 Rust 169 项、内置 jq 181 项、路径与进程专项 30 项、作业与进程树 35 项、预热 5 项以及进程替换清理。本地 Git Bash 5.3.20 的 490 项文件模式差分仍为原始 479 项一致，规范化后 483 项一致，无新增差异或超时。报告 `target/conformance-v13.json` 保留 3 项平台差异、3 项候选缺少工具和 1 项参照缺少 jq。进程被强制结束或临时文件被独占时，仍可能残留进程替换文件。
 
@@ -260,7 +262,7 @@ exit 7
 - `SHOPT_MISC` 中有实际调用路径的选项包括 `extglob`、`extquote`、`progcomp`、`promptvars`、`sourcepath`、`patsub_replacement`、`assoc_expand_once`、`localvar_inherit`、`extdebug`、`checkhash`、`globskipdots`、`login_shell`、`strict_line_endings`。带调用路径表示至少有局部实现。完整选项差分仍以实测为准。
 - 其余 `SHOPT_MISC` 项可查询或保存设置，尚未接入运行逻辑。包括 `checkwinsize`、`histappend`、`globasciiranges`、`cmdhist`、`complete_fullquote`、`force_fignore`、`hostcomplete`、`interactive_comments`、`shift_verbose`、`gnu_errfmt`、`dirspell`、`cdspell`、`autocd`、`cdable_vars`、`checkjobs`、`direxpand`、`execfail`、`huponexit`、`lithist`、`mailwarn`、`no_empty_cmd_completion`、`noexpand_translation`、`progcomp_alias`、`restricted_shell`。
 - `bind -l` 可查看支持的编辑函数。`INPUTRC` 支持 `set editing-mode emacs|vi`、`set keymap …` 和受支持的按键到函数映射。无效行会提示并继续加载。Readline 宏、`bind -x`、条件块内部的指令和任意多键序列尚未支持。Vi 常用键包含 `h/l`、`0/$`、`w/b`、`x/X`、`D`、`u`、`j/k`、`i/a/I/A`。
-- [Windows 伪终端回归](../tests/windows/interactive_v14.py)验证中文字段与字节位置、默认与自定义补全、禁用补全、无效配置恢复、Vi 删除表情后继续插入、初始文本和管道回退。I09 的真实微软拼音候选提交仍待手测。
+- [Windows 伪终端回归](../tests/windows/interactive_v14.py)验证中文字段与字节位置、默认与自定义补全、禁用补全、无效配置恢复、Vi 删除表情后继续插入、初始文本和管道回退。真实输入法结果见 I09。
 
 ### 5.3 验收与复跑
 
@@ -349,12 +351,14 @@ exit 7
 ### 2.0.0-rc.1 验收记录
 
 - [候选安装与迁移指南](RELEASE_CANDIDATE.md)记录校验、升级和推广步骤。CI 将 MSVC x64 和 Linux x64 最终候选文件直接用于回归，并记录构建身份、二进制依赖和每个文件的校验和。Windows GNU 精简构建不在本次候选范围内。
+- 提交 `5e45d82` 的 [CI](https://github.com/matrixheaven/fl-bash/actions/runs/52315364623) 两个平台均通过。Linux 的 GNU Bash 5.3 差分为 490/490，Windows 的 Git Bash 差分为 486/490，余下 3 项已知差异和 1 项 Windows 平台差异。Windows CI 候选的 SHA-256 为 `08ee99576ad1a74d87d2be6fea1978fd94271c83270c11fa246a25fbc7eefc43`，通过夹具回退及 10,000 条混合命令。下方本机验收针对单独构建的文件。
 - 在 Windows 11 的初版压力测试中，每次输入进程替换都会滞留一个已结束线程的句柄。10,000 条混合命令后，句柄数达到 1,070。候选在交互提示符处回收已结束的进程替换，并释放未报告的已完成原生作业句柄。最近的作业状态仍可查询。
 - 本机静态链接 MSVC x64 候选为 4,328,448 字节。SHA-256 为 `f16e185f92235800a2218e96a4852d1f2ffd69c7376178b710b807de24858542`。第 2,000 至 10,000 条命令各采样点均为 70 个句柄，工作集最高 6.88 MiB，没有遗留子进程或测试临时文件。八小时阶段独立记录，命令压力通过不代表八小时已通过。
 - [长时测试工具](../tests/windows/soak_v20.py)分别记录命令压力和八小时周期负载。安装器在隔离路径上使用实际的 v1.6.0 本机对照文件演练，未更改已安装的 `fsh.exe`、真实 PATH 或默认 Bash。
+- 从本机候选 ZIP 解压后复核了版本、14 个文件的校验值和依赖清单。解压文件独立完成 10,000 条混合命令，退出后的历史保留 2,000 条。静态检查和 AST 检查未触发启动文件，12 个并行预热进程各处理一个请求帧。
 - Windows 11 上，传统控制台、Windows Terminal 1.25 和隔离的 VS Code 1.151 通过读入、全屏切换、嵌套 Shell 和 Ctrl+C 交接。ConPTY 通过 Python 3.12、Node.js 22、Git 与 less、Vim 9.2、PowerShell 7.7 和 CMD 场景。精简 PATH 下的常用工具回归通过。真实程序和宿主的交叉组合仍须单独记录。
-- 本机 ConPTY 首屏中位数 27.80 ms。空闲工作集中位数 5.47 MiB，60 秒内 CPU 增量为 0 ms。按键 P95 为 8.47 ms，同轮 Win32 回显对照为 8.42 ms。非交互三轮对照没有触发相对 v1.6.0 的回退阈值。原始记录位于 `target/v2.0.0-rc.1/`。
-- 实际宿主交叉测试、真实中文输入法候选提交以及 5 ms 的按键目标仍是推广门槛。ConPTY 注入的 Unicode 字符不会计为输入法验收。
+- 本机 ConPTY 首屏中位数两轮分别为 27.80 和 37.95 ms，第二轮的 v1.6.0 对照为 38.44 ms。候选空闲工作集中位数分别为 5.47 和 5.50 MiB，两轮 60 秒内 CPU 增量均为 0 ms。候选按键 P95 分别为 8.47 和 15.68 ms，对应的 Win32 回显对照为 8.42 和 15.62 ms。首屏 30 ms 和按键 5 ms 目标仍需复核。非交互三轮对照没有触发相对 v1.6.0 的回退阈值。原始记录位于 `target/v2.0.0-rc.1/`。
+- Windows Terminal 已人工复测微软拼音候选提交与窄窗编辑。传统控制台、VS Code 的真实输入法、实际宿主交叉测试及性能复核仍是推广门槛。ConPTY 注入的 Unicode 字符不会计为输入法验收。
 
 | 手测场景 | 操作 | 通过标准 |
 |---|---|---|
