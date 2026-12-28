@@ -11,6 +11,10 @@ pub(super) enum Input {
 pub(super) struct Terminal {
     #[cfg(windows)]
     console: Option<win::Console>,
+    #[cfg(windows)]
+    modern: super::modern::Session,
+    #[cfg(windows)]
+    integration: Option<super::modern::Host>,
     #[cfg(unix)]
     termios: Option<(Fd, libc::termios)>,
 }
@@ -20,6 +24,10 @@ impl Terminal {
         Self {
             #[cfg(windows)]
             console: win::Console::new(_io),
+            #[cfg(windows)]
+            modern: super::modern::Session::default(),
+            #[cfg(windows)]
+            integration: None,
             #[cfg(unix)]
             termios: _io
                 .get_fd(0)
@@ -39,12 +47,36 @@ impl Terminal {
         }
     }
 
-    pub fn read(&mut self, prompt: &Prompt, _edit: bool, _sh: &Shell, io: &Io) -> Input {
+    pub fn command_start(&self, _io: &Io) {
         #[cfg(windows)]
-        if let Some(console) = &self.console {
-            if _edit && console.matches(io) {
-                if let Some(input) = super::editor::read(console, prompt, _sh, io, "", true) {
-                    return input;
+        if let (Some(console), Some(host)) = (&self.console, self.integration) {
+            if console.matches(_io) { console.mark(host.command_start()); }
+        }
+    }
+
+    pub fn command_end(&mut self, _io: &Io, _sh: &Shell, _status: Option<i32>) {
+        #[cfg(windows)]
+        {
+            if _status.is_some() { self.modern.after_command(&_sh.cwd); }
+            if let (Some(console), Some(host)) = (&self.console, self.integration.take()) {
+                if console.matches(_io) { console.mark(&host.command_end(_status)); }
+            }
+        }
+    }
+
+    pub fn read(&mut self, prompt: &Prompt, _continued: bool, _edit: bool, _sh: &Shell, io: &Io) -> Input {
+        #[cfg(windows)]
+        {
+            self.integration = None;
+            if let Some(console) = &self.console {
+                if _edit && console.matches(io) {
+                    let settings = super::modern::Settings::read(_sh);
+                    if let Some(input) = super::editor::read(console, prompt, _sh, io, "", true,
+                        settings, Some(&mut self.modern), _continued)
+                    {
+                        self.integration = settings.integration;
+                        return input;
+                    }
                 }
             }
         }
@@ -75,7 +107,7 @@ pub(crate) fn edited_read(sh: &Shell, io: &Io, fd: usize, prompt: &str, initial:
     input_io.set_fd(0, io.get_fd(fd).cloned());
     let console = win::Console::new(&input_io)?;
     let prompt = Prompt { plain: prompt.to_owned(), styled: prompt.to_owned() };
-    Some(match super::editor::read(&console, &prompt, sh, &input_io, initial, programmable)? {
+    Some(match super::editor::read(&console, &prompt, sh, &input_io, initial, programmable, Default::default(), None, false)? {
         Input::Line(s) => Ok(s),
         Input::Interrupt => {
             if crate::proc::in_interactive_session() { crate::proc::record_console_interrupt(); }
@@ -193,9 +225,9 @@ pub(super) mod win {
     use std::sync::Arc;
     use windows_sys::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Console::*;
-    use windows_sys::Win32::System::Threading::{WaitForMultipleObjects, INFINITE};
+    use windows_sys::Win32::System::Threading::{WaitForMultipleObjects};
 
-    pub(super) fn handle(fd: &Fd) -> HANDLE {
+    pub(in crate::interactive) fn handle(fd: &Fd) -> HANDLE {
         fd.as_raw_handle()
     }
 
@@ -247,7 +279,7 @@ pub(super) mod win {
                     .is_some_and(|(fd, _)| io.get_fd(2).is_some_and(|f| Arc::ptr_eq(f, fd)))
         }
 
-        pub fn edit(&self) -> Option<Editing<'_>> {
+        pub fn edit(&self, paste: bool) -> Option<Editing<'_>> {
             let (out, out_mode) = self.error.as_ref()?;
             let input = self.input_mode
                 & !(ENABLE_LINE_INPUT
@@ -259,15 +291,32 @@ pub(super) mod win {
                 | ENABLE_VIRTUAL_TERMINAL_PROCESSING
                 | ENABLE_WRAP_AT_EOL_OUTPUT
                 | DISABLE_NEWLINE_AUTO_RETURN;
-            let guard = Editing(self);
+            let mut guard = Editing { console: self, paste: false };
             unsafe {
-                if SetConsoleMode(handle(&self.input), input | ENABLE_WINDOW_INPUT) == 0
+                if SetConsoleMode(handle(&self.input), input | ENABLE_WINDOW_INPUT
+                    | if paste { ENABLE_VIRTUAL_TERMINAL_INPUT } else { 0 }) == 0
                     || SetConsoleMode(handle(out), output) == 0
                 {
                     return None;
                 }
             }
+            if paste {
+                guard.paste = true;
+                self.write("\x1b[?2004h");
+            }
             Some(guard)
+        }
+
+        pub fn mark(&self, sequence: &str) {
+            let Some((out, _)) = &self.error else { return; };
+            let h = handle(out);
+            let Some(current) = mode(h) else { return; };
+            unsafe {
+                if SetConsoleMode(h, current | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 {
+                    self.write(sequence);
+                    SetConsoleMode(h, current);
+                }
+            }
         }
 
         pub fn restore(&self) {
@@ -323,19 +372,34 @@ pub(super) mod win {
             }
         }
 
-        pub fn input(&self) -> Event {
+        pub fn input(&self, wake: Option<HANDLE>, timeout: u32) -> Event {
+            use windows_sys::Win32::Foundation::WAIT_TIMEOUT;
             use windows_sys::Win32::System::Threading::WaitForSingleObject;
             if crate::proc::interactive_interrupt() {
                 return Event::Interrupt;
             }
             let h = handle(&self.input);
-            let event = crate::proc::sig_event_handle();
-            let ready = if event.is_null() {
-                unsafe { WaitForSingleObject(h, INFINITE) }
+            let signal = crate::proc::sig_event_handle();
+            let mut handles = [h; 3];
+            let mut n = 0;
+            if !signal.is_null() {
+                handles[n] = signal;
+                n += 1;
+            }
+            handles[n] = h;
+            let input_index = n;
+            n += 1;
+            if let Some(wake) = wake {
+                handles[n] = wake;
+                n += 1;
+            }
+            let ready = if n == 1 {
+                unsafe { WaitForSingleObject(h, timeout) }
             } else {
-                unsafe { WaitForMultipleObjects(2, [event, h].as_ptr(), 0, INFINITE) }
+                unsafe { WaitForMultipleObjects(n as u32, handles.as_ptr(), 0, timeout) }
             };
-            if !event.is_null() && ready == WAIT_OBJECT_0 {
+            if ready == WAIT_TIMEOUT { return Event::Timeout; }
+            if !signal.is_null() && ready == WAIT_OBJECT_0 {
                 return if crate::proc::interactive_interrupt() {
                     Event::Interrupt
                 } else if crate::proc::peek_unignored_signal().is_some() {
@@ -344,7 +408,10 @@ pub(super) mod win {
                     Event::Other
                 };
             }
-            if ready != WAIT_OBJECT_0 + u32::from(!event.is_null()) {
+            if ready == WAIT_OBJECT_0 + input_index as u32 + 1 && wake.is_some() {
+                return Event::Wake;
+            }
+            if ready != WAIT_OBJECT_0 + input_index as u32 {
                 return Event::Eof;
             }
             let mut record = INPUT_RECORD::default();
@@ -385,6 +452,12 @@ pub(super) mod win {
             ))
         }
 
+        pub fn output_fds(&self) -> Option<(Fd, Option<Fd>)> {
+            let err = self.error.as_ref()?.0.clone();
+            let out = self.output.as_ref().map(|(fd, _)| fd.clone());
+            Some((err, out))
+        }
+
         pub fn row_geometry(&self) -> (usize, usize, usize) {
             self.info().map_or((80, 0, 25), |info| (
                 info.dwSize.X.clamp(2, 32767) as usize,
@@ -405,7 +478,7 @@ pub(super) mod win {
         }
     }
 
-    pub(super) fn write_wide(h: HANDLE, text: &str) -> bool {
+    pub(in crate::interactive) fn write_wide(h: HANDLE, text: &str) -> bool {
         let mut units = [0; 256];
         let mut len = 0;
         let flush = |units: &[u16]| {
@@ -436,17 +509,23 @@ pub(super) mod win {
     pub enum Event {
         Key(u16, u16, u16),
         Resize,
+        Wake,
+        Timeout,
         Interrupt,
         Signal,
         Other,
         Eof,
     }
 
-    pub struct Editing<'a>(&'a Console);
+    pub struct Editing<'a> {
+        console: &'a Console,
+        paste: bool,
+    }
 
     impl Drop for Editing<'_> {
         fn drop(&mut self) {
-            self.0.restore();
+            if self.paste { self.console.write("\x1b[?2004l"); }
+            self.console.restore();
         }
     }
 }

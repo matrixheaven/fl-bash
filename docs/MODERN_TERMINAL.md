@@ -1,0 +1,59 @@
+# 可选的现代终端体验
+
+fl-bash 1.6 将这些功能放在 Windows 原生行编辑器里。默认全部关闭。`-c`、脚本、重定向输入、`--standby`、`--nolineediting` 和其它平台保留原有行为。命令行上的增强功能也不应用到 `read -e` 的输入框。
+
+在 `~/.fshrc` 里启用。重新打开交互会话，或在当前会话执行同样的赋值。
+
+```bash
+FSH_MODERN=all
+FSH_THEME=dark
+```
+
+`FSH_MODERN=off` 关闭全部增强。也可以只设置所需的项目，例如 `FSH_MODERN=highlight,suggest,menu`。逗号分隔，无需 `export`。要通过父终端配置传入，可把它设为环境变量。可用 `FSH_THEME=light` 选择浅色配色，`FSH_THEME=none` 或非空的 `NO_COLOR` 禁用增强功能添加的颜色。用户自行写入 `PS1` 和命令输出的颜色保持原样。
+
+| 开关 | 行为 |
+|---|---|
+| `highlight` | 显示关键字、引号、变量、注释和重定向。无法找到的纯文本命令名会在后台检查后标红。不完整或复杂语法的预览是近似结果。键入 `$(…)` 不会运行其中的命令。 |
+| `suggest` | 行尾显示最近匹配历史的后缀。按 **→** 接受，随后仍需按 **Enter** 提交。建议遵守 `HISTCONTROL` 的前导空格规则、`HISTIGNORE` 和历史开关。无色模式用 `‹…›` 标明后缀。终端的屏幕区域复制可能包含可见建议。 |
+| `menu` | **Tab** 查询路径、命令和既有的 `complete` 候选。单一精确候选照常插入。多候选时用 **Tab** 或方向键循环，**Page Up / Page Down** 翻页，**Esc** 关闭菜单并保留原文。菜单中的 **Enter** 只插入候选。再按一次 **Enter** 才提交命令。以 `?` 标记的命令拼写建议也必须确认。 |
+| `git` | 当前目录的 Git 查询在提示符绘制后启动。显示分支名或分离 HEAD 的短提交 ID，`*` 表示检测到工作树、暂存区或未跟踪文件的变更。Git 可选，空闲时不轮询。忽略子模块状态，限制查询耗时和读取量。 |
+| `paste` | 对已识别的终端发送 bracketed paste 开关，并在编辑期间接收带边界的粘贴。多行数据保留在编辑区，规范化 CRLF，保留制表符和尾随换行，去除其余控制字符。收到 Ctrl+C 会丢弃正在接收的粘贴。超过 256 KiB 的单次粘贴也会丢弃。执行前台程序前关闭粘贴模式并恢复输入模式。 |
+| `integration` | Windows Terminal 接收 OSC 9;9 和 OSC 133，VS Code 接收 OSC 633。标记报告当前目录和命令生命周期。路径中的控制字符经过转义。 |
+| `async-output` | Shell 内部以 UTF-8 写入原控制台的后台输出会暂时让出编辑行，之后恢复提示符和光标。重定向、管道和原生子进程仍使用原来的 I/O 路径。 |
+
+### 宿主与限制
+
+- 默认用 `WT_SESSION` 和 `TERM_PROGRAM=vscode` 识别宿主。可设 `FSH_TERMINAL=windows-terminal`、`vscode`，或用 `none` 禁用粘贴协议和集成。只有终端实际发送了 bracketed paste 边界才有多行粘贴保护。对无法确认的宿主，先在编辑器检查多行内容再粘贴。
+- 同时最多运行一个目录补全任务和一个 Git 查询。输入或光标变化会使旧补全请求失效。已进入 Windows 文件系统调用的网络查询可能要等系统返回，编辑器继续接收输入。通过 `complete -F` 显式配置的函数仍会在按 Tab 时运行。
+- Git 子进程的查询预算为 750 ms，读取输出最多约 64 KiB，超时终止该查询。进入系统调用的 PATH 查找可能更久。长分支名会截断。
+- ConPTY 自动化覆盖 VT 上的 Unicode、缩放、粘贴协议及输出协调。真实中文输入法的候选提交仍由路线图 I09 跟踪。保留原生子程序直接写控制台时的行为，独立的输出转发留到后续版本。
+
+### Windows Terminal
+
+在 `profiles.list` 增加条目。使用上面的 `~/.fshrc` 开关启用增强。其它配置和默认终端入口保持原样。
+
+```json
+{
+  "name": "fl-bash",
+  "commandline": "\"%LOCALAPPDATA%\\Programs\\fl-bash\\fsh.exe\"",
+  "startingDirectory": "%USERPROFILE%"
+}
+```
+
+### VS Code
+
+在 `settings.json` 合并以下配置，通过「终端 → 选择默认配置文件」或终端下拉菜单选择 fl-bash。自动注入由 VS Code 按宿主和 Shell 支持情况决定，本配置的标记由 fsh 发送。
+
+```json
+{
+  "terminal.integrated.profiles.windows": {
+    "fl-bash": {
+      "path": "${env:LOCALAPPDATA}\\Programs\\fl-bash\\fsh.exe",
+      "env": {
+        "FSH_MODERN": "all",
+        "FSH_TERMINAL": "vscode"
+      }
+    }
+  }
+}
+```

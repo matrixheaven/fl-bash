@@ -212,9 +212,12 @@ class Console:
             raise TimeoutError("ConPTY child did not exit")
         return win.GetExitCodeProcess(self.process)
 
-    def transcript(self):
+    def raw_output(self):
         with self._changed:
-            data = self._output.decode("utf-8", "replace")
+            return bytes(self._output)
+
+    def transcript(self):
+        data = self.raw_output().decode("utf-8", "replace")
         # Remove terminal title updates, formatting and control characters.
         data = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]", "", data)
         return "".join(char for char in data if char >= " " or char in "\n\r\t")

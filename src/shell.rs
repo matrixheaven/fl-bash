@@ -510,6 +510,10 @@ fn outbuf_enabled() -> bool {
 fn write_raw(f: &Fd, data: &[u8]) -> bool {
     crate::builtins::before_fd_write(f);
     #[cfg(windows)]
+    if let Some(ok) = crate::interactive::route_console_output(f, data) {
+        return ok;
+    }
+    #[cfg(windows)]
     if proc::in_interactive_session() && !data.is_ascii() {
         if let Some(ok) = crate::interactive::write_console(f, data) {
             return ok;

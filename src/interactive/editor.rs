@@ -1,3 +1,10 @@
+use super::completion::Matches;
+use super::modern::{GitKey, Session, Settings, Theme};
+use super::output::{Capture, Output};
+use super::paste::{Action, Paste};
+use crate::parser::Preview;
+use std::collections::VecDeque;
+use std::sync::Arc;
 use super::prompt::Prompt;
 use super::terminal::{
     win::{Console, Event},
@@ -122,12 +129,120 @@ impl Position {
     }
 }
 
+struct Menu {
+    matches: Matches,
+    selected: usize,
+}
+
+impl Menu {
+    fn step(&mut self, amount: isize) {
+        self.selected = (self.selected as isize + amount)
+            .rem_euclid(self.matches.candidates.len() as isize) as usize;
+    }
+
+    fn page(&mut self, rows: usize, direction: isize) {
+        let last = self.matches.candidates.len() - 1;
+        let page = (self.selected / rows) as isize;
+        let count = last / rows + 1;
+        self.selected = ((page + direction).rem_euclid(count as isize) as usize * rows
+            + self.selected % rows).min(last);
+    }
+}
+
+#[derive(Default)]
+struct Decor {
+    colors: Option<Theme>,
+    spans: Vec<(std::ops::Range<usize>, Preview, bool)>,
+    ghost: Option<String>,
+    menu: Vec<String>,
+    selected: usize,
+    correction: bool,
+    git: Option<String>,
+}
+
+impl Decor {
+    fn color(&self, token: Preview, invalid: bool) -> &'static str {
+        match (self.colors, token, invalid) {
+            (Some(Theme::Dark), Preview::Command, true) => "\x1b[91m",
+            (Some(Theme::Light), Preview::Command, true) => "\x1b[31m",
+            (_, Preview::Command, _) | (None, _, _) => "",
+            (Some(Theme::Dark), Preview::Keyword, _) => "\x1b[96m",
+            (Some(Theme::Light), Preview::Keyword, _) => "\x1b[34m",
+            (Some(Theme::Dark), Preview::Quote, _) => "\x1b[92m",
+            (Some(Theme::Light), Preview::Quote, _) => "\x1b[32m",
+            (Some(Theme::Dark), Preview::Variable, _) => "\x1b[93m",
+            (Some(Theme::Light), Preview::Variable, _) => "\x1b[35m",
+            (_, Preview::Comment, _) => "\x1b[90m",
+            (Some(Theme::Dark), Preview::Redirect, _) => "\x1b[95m",
+            (Some(Theme::Light), Preview::Redirect, _) => "\x1b[33m",
+        }
+    }
+}
+
+struct Features<'a> {
+    settings: Settings,
+    session: Option<&'a mut Session>,
+    git: Option<GitKey>,
+    git_requested: bool,
+    skip_suggestion: bool,
+    menu: Option<Menu>,
+    ghost: Option<String>,
+}
+
+impl Features<'_> {
+    fn draw(&mut self, screen: &mut Screen<'_>, prompt: &Prompt, line: &Buffer, sh: &Shell,
+        redraw: bool, normal: bool)
+    {
+        let mut decor = Decor { colors: self.settings.colors, ..Default::default() };
+        if normal {
+            if let Some(key) = &self.git {
+                decor.git = self.session.as_ref().and_then(|s| s.git_label(key)).map(str::to_owned);
+            }
+            if self.settings.highlight && line.text.len() <= 8192 {
+                let mut commands = 0;
+                decor.spans = crate::parser::preview(&line.text).into_iter().map(|(range, token)| {
+                    let invalid = if token == Preview::Command && commands < 16 {
+                        commands += 1;
+                        self.session.as_mut().is_some_and(|s| s.unknown_command(sh, &line.text[range.clone()]))
+                    } else { false };
+                    (range, token, invalid)
+                }).collect();
+            }
+            if let Some(menu) = &self.menu {
+                let rows = screen.menu_rows();
+                let start = menu.selected / rows * rows;
+                let end = (start + rows).min(menu.matches.candidates.len());
+                decor.selected = menu.selected - start;
+                decor.correction = menu.matches.correction;
+                decor.menu = menu.matches.candidates[start..end].iter().map(|c| c.label.clone()).collect();
+                if end < menu.matches.candidates.len() || start > 0 {
+                    decor.menu.push(format!("  {}-{} / {}", start + 1, end, menu.matches.candidates.len()));
+                }
+            } else if self.settings.suggest && !self.skip_suggestion && line.cursor == line.text.len() {
+                decor.ghost = super::history::suggestion(sh, &line.text);
+            }
+        }
+        self.ghost = decor.ghost.clone();
+        screen.draw_decorated(prompt, line, redraw, &decor);
+        if !self.git_requested {
+            if let (Some(session), Some(key)) = (&mut self.session, &self.git) {
+                self.git_requested = session.refresh_git(key);
+            }
+        }
+    }
+}
+
 struct Screen<'a> {
     console: &'a Console,
     pos: Position,
     end: Position,
     width: usize,
     origin_row: usize,
+    output: Option<Arc<Output>>,
+    marker: String,
+    decorated: bool,
+    shown: Position,
+    git_label: Option<String>,
 }
 
 impl Screen<'_> {
@@ -140,8 +255,30 @@ impl Screen<'_> {
         let _ = write!(out, "\x1b[{}G", to.col + 1);
     }
 
+    fn menu_rows(&self) -> usize {
+        self.console.row_geometry().2.saturating_sub(4).clamp(1, 5)
+    }
+
     fn draw(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool) {
+        self.draw_decorated(prompt, line, redraw, &Decor::default());
+    }
+
+    fn draw_decorated(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool, decor: &Decor) {
+        let output = self.output.clone();
+        let mut frame = output.as_ref().map(|o| o.lock());
+        let dirty = frame.as_ref().is_some_and(|f| f.dirty);
+        if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
         let (width, row, height) = self.console.row_geometry();
+        let resized = self.width != width;
+        let start = if redraw && !dirty { self.origin_row.min(height - 1) } else { row };
+        self.draw_inner(prompt, line, redraw && !dirty, decor, width, row, height);
+        if let Some(frame) = &mut frame { frame.drawn(start, self.origin_row, resized); }
+    }
+
+    fn draw_inner(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool, decor: &Decor,
+        width: usize, row: usize, height: usize)
+    {
+        let resized = self.width != width;
         self.width = width;
         let mut out = String::new();
         if redraw {
@@ -149,7 +286,14 @@ impl Screen<'_> {
             // The host can reflow the old edit on resize. Its live cursor row
             // supersedes the previous width's logical cursor offset.
             Self::move_to(&mut out, Position { row, col: 0 }, Position { row: self.origin_row, col: 0 });
-            out.push_str("\x1b[J");
+            if resized {
+                out.push_str("\x1b[J");
+            } else {
+                out.push_str("\x1b[K");
+                let rows = self.shown.row.min(height - self.origin_row - 1);
+                for _ in 0..rows { out.push_str("\x1b[B\x1b[K"); }
+                if rows != 0 { let _ = write!(out, "\x1b[{}A", rows); }
+            }
         } else {
             self.origin_row = row;
         }
@@ -157,7 +301,13 @@ impl Screen<'_> {
         // did not end with a newline. The caller starts a fresh row in that case.
         out.push_str(&prompt.styled.replace("\r\n", "\n").replace('\n', "\r\n"));
         let mut end = Position::from_prompt(&prompt.plain, self.width);
+        if let Some(git) = &decor.git {
+            for g in git.graphemes(true) { end.advance(g, width, &mut out); }
+        }
+        out.push_str(&std::mem::take(&mut self.marker));
         let mut target = end;
+        let mut spans = decor.spans.iter().peekable();
+        let mut color = "";
         for (at, g) in line.text.grapheme_indices(true) {
             if line.cursor == at {
                 target = end;
@@ -167,6 +317,13 @@ impl Screen<'_> {
                         col: 0,
                     };
                 }
+            }
+            while spans.peek().is_some_and(|(range, _, _)| range.end <= at) { spans.next(); }
+            let next = spans.peek().filter(|(range, _, _)| range.contains(&at))
+                .map_or("", |(_, token, invalid)| decor.color(*token, *invalid));
+            if color != next {
+                out.push_str(if next.is_empty() { "\x1b[0m" } else { next });
+                color = next;
             }
             end.advance(g, self.width, &mut out);
             if g.chars().nth(1).is_some() && !g.contains(['\r', '\n']) {
@@ -187,12 +344,43 @@ impl Screen<'_> {
         if line.cursor == line.text.len() {
             target = end;
         }
+        if !color.is_empty() { out.push_str("\x1b[0m"); }
         self.pos = target;
         self.end = end;
+        let mut shown = end;
+        self.git_label.clone_from(&decor.git);
+        self.decorated = decor.ghost.is_some() || !decor.menu.is_empty();
+        if let Some(ghost) = &decor.ghost {
+            // Without color the brackets still distinguish a suggestion from input.
+            if decor.colors.is_some() { out.push_str("\x1b[90m"); }
+            else { shown.advance("‹", width, &mut out); }
+            for g in ghost.graphemes(true).take(512) {
+                shown.advance(g, width, &mut out);
+                if shown.row >= end.row + height.saturating_sub(2).clamp(1, 4) { break; }
+            }
+            if decor.colors.is_some() { out.push_str("\x1b[0m"); }
+            else { shown.advance("›", width, &mut out); }
+        }
+        for (i, label) in decor.menu.iter().enumerate() {
+            shown.advance("\n", width, &mut out);
+            if i == decor.selected && decor.colors.is_some() { out.push_str("\x1b[7m"); }
+            let prefix = if i == decor.selected {
+                if decor.correction { "? " } else { "> " }
+            } else { "  " };
+            let mut cells = 0;
+            for g in prefix.graphemes(true).chain(label.graphemes(true)) {
+                let n = g.width();
+                if cells + n >= width { break; }
+                shown.advance(g, width, &mut out);
+                cells += n;
+            }
+            if i == decor.selected && decor.colors.is_some() { out.push_str("\x1b[0m"); }
+        }
         self.console.write(&out);
         let (_, live_end_row, _) = self.console.row_geometry();
-        self.origin_row = live_end_row.saturating_sub(end.row);
-        if target != end {
+        self.origin_row = live_end_row.saturating_sub(shown.row);
+        self.shown = shown;
+        if target != shown {
             out.clear();
             Self::move_to(&mut out, Position { row: live_end_row, col: 0 }, Position {
                 row: (self.origin_row + target.row).min(height - 1),
@@ -203,6 +391,8 @@ impl Screen<'_> {
     }
 
     fn append(&mut self, c: char) -> bool {
+        let frame = self.output.as_ref().map(|o| o.lock());
+        if frame.as_ref().is_some_and(|f| f.dirty) { return false; }
         if self.width != self.console.width()
             || self.pos != self.end
             || !c.is_ascii_graphic() && c != ' '
@@ -214,10 +404,21 @@ impl Screen<'_> {
         self.console.write(c.encode_utf8(&mut buf));
         self.pos.col += 1;
         self.end = self.pos;
+        self.shown = self.pos;
         true
     }
 
-    fn end_line(&mut self, suffix: &str) {
+    fn end_line(&mut self, prompt: &Prompt, line: &Buffer, suffix: &str) {
+        let output = self.output.clone();
+        let mut frame = output.as_ref().map(|o| o.lock());
+        let dirty = frame.as_ref().is_some_and(|f| f.dirty);
+        if self.decorated || dirty {
+            if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
+            let (w, row, h) = self.console.row_geometry();
+            let decor = Decor { git: self.git_label.clone(), ..Default::default() };
+            self.draw_inner(prompt, line, !dirty, &decor, w, row, h);
+        }
+        if let Some(frame) = &mut frame { frame.origin = None; frame.dirty = false; }
         let mut out = String::new();
         if self.pos != self.end {
             Self::move_to(&mut out, self.pos, self.end);
@@ -237,8 +438,23 @@ fn remember(undo: &mut Vec<Buffer>, line: &Buffer) {
     undo.push(line.clone());
 }
 
-pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, initial: &str, command_line: bool) -> Option<Input> {
-    let _editing = console.edit()?;
+pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, initial: &str,
+    command_line: bool, settings: Settings, mut session: Option<&mut Session>, continued: bool,
+) -> Option<Input> {
+    let _editing = console.edit(settings.paste)?;
+    let wake = if settings.needs_event() {
+        session.as_mut().and_then(|s| s.wake()).cloned()
+    } else { None };
+    if let Some(s) = &mut session { s.begin_edit(); s.collect(); }
+    let capture = if settings.async_output {
+        console.output_fds().zip(wake.clone()).map(|((err, out), wake)| Capture::new(err, out, wake))
+    } else { None };
+    let git = (settings.git && !continued && wake.is_some()).then(|| GitKey::new(sh));
+    let mut features = Features {
+        settings, session, git, git_requested: false, skip_suggestion: false, menu: None, ghost: None,
+    };
+    let mut paste = Paste::default();
+    let mut replay = VecDeque::new();
     let mut line = Buffer::default();
     line.replace(initial);
     let mut undo = Vec::new();
@@ -256,29 +472,61 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
         end: Position::default(),
         width: console.width(),
         origin_row: 0,
+        output: capture.as_ref().map(Capture::output),
+        marker: settings.integration.map_or_else(String::new, |host| host.after_prompt(continued).into()),
+        decorated: false,
+        shown: Position::default(),
+        git_label: None,
     };
     if console.column() != 0 {
         console.write("\r\n");
     }
-    screen.draw(prompt, &line, false);
+    if let Some(host) = settings.integration { console.write(&host.prompt(&sh.cwd, continued)); }
+    features.draw(&mut screen, prompt, &line, sh, false, true);
     loop {
-        let (key, unit, count) = match console.input() {
+        let (key, c, count) = if let Some(key) = replay.pop_front() { key } else {
+        let (key, unit, count) = match console.input(wake.as_ref().map(|w| w.handle()),
+            if settings.paste { paste.timeout() } else { u32::MAX })
+        {
             Event::Key(k, ch, n) => (k, ch, n),
             Event::Interrupt => {
-                screen.end_line("^C");
+                screen.end_line(prompt, &line, "^C");
                 return Some(Input::Interrupt);
             }
             Event::Signal => return Some(Input::Signal),
             Event::Eof => return Some(Input::Eof),
-            Event::Resize => {
-                screen.draw(prompt, &line, true);
+            Event::Wake | Event::Resize => {
+                if let Some(session) = &mut features.session {
+                    session.collect();
+                    if let Some(matches) = session.take_completion() {
+                        if matches.candidates.len() == 1 && !matches.correction {
+                            remember(&mut undo, &line);
+                            line.text.replace_range(matches.start..line.cursor, &matches.insert);
+                            line.cursor = matches.start + matches.insert.len();
+                            line.align_cursor();
+                        } else if !matches.candidates.is_empty() {
+                            features.menu = Some(Menu { matches, selected: 0 });
+                        }
+                    }
+                }
+                if let Some((query, _)) = &search {
+                    let name = format!("(reverse-i-search)[{}] ", query);
+                    features.draw(&mut screen, &Prompt { plain: name.clone(), styled: name },
+                        &line, sh, true, false);
+                } else {
+                    features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
+                }
+                continue;
+            }
+            Event::Timeout => {
+                if let Action::Key(key) = paste.expire() { replay.push_back(key); }
                 continue;
             }
             Event::Other => continue,
         };
         // ReadConsoleInputW returns UTF-16 code units; combine surrogate pairs
         // before editing so they never become separate cursor stops.
-        if unit == 0 && !matches!(key, 0x23..=0x28 | 0x2e) {
+        if unit == 0 && !matches!(key, 0x21..=0x28 | 0x2e) {
             continue;
         }
         let decoded = if (0xd800..=0xdbff).contains(&unit) {
@@ -292,17 +540,71 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             char::from_u32(u32::from(unit))
         };
         let Some(c) = decoded else { continue };
+        if settings.paste {
+            if c == '\x1b' {
+                if let Some(session) = &mut features.session { session.invalidate_completion(); }
+            }
+            match paste.key((key, c, count)) {
+                Action::Key(key) => key,
+                Action::Keys(keys) => {
+                    replay.extend(keys);
+                    continue;
+                }
+                Action::Insert(text) => {
+                    if search.take().is_some() { line = draft.clone(); }
+                    if let Some(session) = &mut features.session { session.invalidate_completion(); }
+                    features.menu = None;
+                    literal = false;
+                    vi_command = false;
+                    remember(&mut undo, &line);
+                    line.insert(&text);
+                    features.draw(&mut screen, prompt, &line, sh, true, true);
+                    continue;
+                }
+                Action::Wait => continue,
+            }
+        } else { (key, c, count) }
+        };
+        if let Some(menu) = &mut features.menu {
+            match (key, c) {
+                (0x09, _) | (_, '\t') | (0x28 | 0x27, _) => menu.step(1),
+                (0x26 | 0x25, _) => menu.step(-1),
+                (0x22, _) => menu.page(screen.menu_rows(), 1),
+                (0x21, _) => menu.page(screen.menu_rows(), -1),
+                (0x0d, _) | (_, '\r' | '\n') => {
+                    remember(&mut undo, &line);
+                    let choice = &menu.matches.candidates[menu.selected].insert;
+                    line.text.replace_range(menu.matches.start..line.cursor, choice);
+                    line.cursor = menu.matches.start + choice.len();
+                    line.align_cursor();
+                    features.menu = None;
+                }
+                (_, '\x1b') => features.menu = None,
+                _ => {
+                    features.menu = None;
+                    features.draw(&mut screen, prompt, &line, sh, true, !vi_command && c != '\x03');
+                    replay.push_front((key, c, count));
+                    continue;
+                }
+            }
+            features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
+            continue;
+        }
+        if c != '\t' && key != 0x09 {
+            if let Some(session) = &mut features.session { session.invalidate_completion(); }
+        }
         if let Some((query, from)) = &mut search {
             match c {
                 '\r' | '\n' => {
-                    screen.end_line("");
+                    screen.end_line(prompt, &line, "");
                     line.text.push('\n');
                     return Some(Input::Line(line.text));
                 }
                 '\x1b' | '\x07' => {
                     line = draft.clone();
                     search = None;
-                    screen.draw(prompt, &line, true);
+                    features.skip_suggestion = true;
+                    features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
                     continue;
                 }
                 '\x08' | '\x7f' => {
@@ -317,7 +619,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                     *from = usize::MAX;
                 }
                 '\x03' => {
-                    screen.end_line("^C");
+                    screen.end_line(prompt, &line, "^C");
                     return Some(Input::Interrupt);
                 }
                 _ => continue,
@@ -348,7 +650,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             if c == '\t' || !c.is_control() {
                 remember(&mut undo, &line);
                 line.insert(c.encode_utf8(&mut [0; 4]));
-                screen.draw(prompt, &line, true);
+                features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
             }
             continue;
         }
@@ -358,7 +660,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
         } else if vi && c == '\x1b' {
             if !vi_command { line.cursor = line.previous(); }
             vi_command = true;
-            screen.draw(prompt, &line, true);
+            features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
             continue;
         } else if vi_command && key != 0x0d && !c.is_control() {
             match c {
@@ -368,7 +670,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 'i' | 'a' | 'I' | 'A' => {
                     vi_command = false;
                     line.cursor = match c { 'a' => line.next(), 'A' => line.text.len(), 'I' => 0, _ => line.cursor };
-                    screen.draw(prompt, &line, true);
+                    features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
                     continue;
                 }
                 'w' | 'b' => {
@@ -384,15 +686,16 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                         line.align_cursor();
                     }
                     if line.cursor == line.text.len() { line.cursor = line.previous(); }
-                    screen.draw(prompt, &line, true);
+                    features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
                     continue;
                 }
                 _ => continue,
             }
         } else { (key, c) };
+        features.skip_suggestion = false;
         match (key, c) {
             (_, '\r' | '\n') | (0x0d, _) => {
-                screen.end_line("");
+                screen.end_line(prompt, &line, "");
                 line.text.push('\n');
                 return Some(Input::Line(line.text));
             }
@@ -400,11 +703,11 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 if sh.traps.get("INT").is_some_and(String::is_empty) {
                     continue;
                 }
-                screen.end_line("^C");
+                screen.end_line(prompt, &line, "^C");
                 return Some(Input::Interrupt);
             }
             (_, '\x04' | '\x1a') if line.text.is_empty() => {
-                screen.end_line("");
+                screen.end_line(prompt, &line, "");
                 return Some(Input::Eof);
             }
             (0x25, _) | (_, '\x02') => {
@@ -413,6 +716,14 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 }
             }
             (0x27, _) | (_, '\x06') => {
+                if key == 0x27 && line.cursor == line.text.len() && !vi_command {
+                    if let Some(ghost) = features.ghost.take() {
+                        remember(&mut undo, &line);
+                        line.insert(&ghost);
+                        features.draw(&mut screen, prompt, &line, sh, true, true);
+                        continue;
+                    }
+                }
                 for _ in 0..count {
                     line.cursor = line.next();
                 }
@@ -452,7 +763,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             }
             (_, '\x0c') => {
                 console.write("\x1b[2J\x1b[H");
-                screen.draw(prompt, &line, false);
+                features.draw(&mut screen, prompt, &line, sh, false, !vi_command);
                 continue;
             }
             (_, '\x1f') => {
@@ -501,6 +812,12 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 continue;
             }
             (_, '\t') | (0x09, _) => {
+                if settings.menu && wake.is_some() {
+                    if let Some(session) = &mut features.session {
+                        session.complete(sh, io, &line.text, line.cursor);
+                    }
+                    continue;
+                }
                 if let Some((start, insert, candidates)) =
                     super::completion::complete(sh, io, &line.text, line.cursor, command_line)
                 {
@@ -509,10 +826,10 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                     line.cursor = start + insert.len();
                     line.align_cursor();
                     if !candidates.is_empty() {
-                        screen.end_line("");
+                        screen.end_line(prompt, &line, "");
                         console.write(&candidates.join("  "));
                         console.write("\r\n");
-                        screen.draw(prompt, &line, false);
+                        features.draw(&mut screen, prompt, &line, sh, false, !vi_command);
                         continue;
                     }
                 } else {
@@ -525,14 +842,14 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 for _ in 0..count {
                     line.insert(c.encode_utf8(&mut [0; 4]));
                 }
-                if at_end && count == 1 && screen.append(c) {
+                if at_end && count == 1 && !settings.highlight && !settings.suggest && screen.append(c) {
                     continue;
                 }
             }
             _ => continue,
         }
         if vi_command && line.cursor == line.text.len() { line.cursor = line.previous(); }
-        screen.draw(prompt, &line, true);
+        features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
     }
 }
 

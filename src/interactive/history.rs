@@ -189,17 +189,9 @@ pub fn record(sh: &Shell, command: &str) {
         return;
     }
     let control = sh.get_str("HISTCONTROL").unwrap_or_default();
-    let control = |flag| control.split(':').any(|x| x == flag);
+    let control = |flag: &str| control.split(':').any(|x| x == flag);
     let ignore = sh.get_str("HISTIGNORE");
-    if ((control("ignorespace") || control("ignoreboth")) && line.starts_with(' '))
-        || ignore.as_deref().is_some_and(|patterns| {
-            patterns
-                .split(':')
-                .any(|pattern| !pattern.is_empty() && pattern != "&" && match_ignore(pattern, line))
-        })
-    {
-        return;
-    }
+    if filtered(line, &control, ignore.as_deref()) { return; }
     CURRENT.with(|slot| {
         let mut ctx = slot.borrow_mut();
         let Some(h) = ctx.as_mut() else { return };
@@ -221,6 +213,34 @@ pub fn record(sh: &Shell, command: &str) {
         trim(&mut h.entries, limit(sh, "HISTSIZE"));
         trim(&mut h.new, limit(sh, "HISTFILESIZE"));
     });
+}
+
+fn filtered(line: &str, control: &impl Fn(&str) -> bool, ignore: Option<&str>) -> bool {
+    ((control("ignorespace") || control("ignoreboth")) && line.starts_with(' '))
+        || ignore.is_some_and(|patterns| {
+            patterns.split(':').any(|pattern|
+                !pattern.is_empty() && pattern != "&" && match_ignore(pattern, line))
+        })
+}
+
+#[cfg(windows)]
+pub(super) fn suggestion(sh: &Shell, prefix: &str) -> Option<String> {
+    if prefix.is_empty() || !sh.opts.history_enabled() || limit(sh, "HISTSIZE") == Some(0) {
+        return None;
+    }
+    let control = sh.get_str("HISTCONTROL").unwrap_or_default();
+    let ignore = sh.get_str("HISTIGNORE");
+    CURRENT.with(|slot| {
+        let slot = slot.borrow();
+        let history = slot.as_ref()?;
+        history.entries.iter().rev().find_map(|value| {
+            let suffix = value.strip_prefix(prefix)?;
+            if suffix.is_empty() || filtered(value, &|flag| control.split(':').any(|x| x == flag), ignore.as_deref())
+                || value.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n'))
+            { return None; }
+            Some(suffix.to_owned())
+        })
+    })
 }
 
 fn match_ignore(pattern: &str, line: &str) -> bool {

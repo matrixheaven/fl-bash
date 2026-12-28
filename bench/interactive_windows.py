@@ -91,8 +91,11 @@ def measure_keys(session, count):
     samples = []
     for i in range(count):
         start = time.perf_counter()
-        session.keys(b"z")
-        session.expect(rb"z", plain=True)
+        # Redraw can echo previous keys as well. Wait for a character that
+        # has never appeared in the current edit.
+        key = bytes([ord("A") + i % 16])
+        session.keys(key)
+        session.expect(key, plain=True)
         samples.append((time.perf_counter() - start) * 1000)
         if i % 16 == 15:
             session.interrupt()
@@ -110,6 +113,7 @@ def main():
     parser.add_argument("--keys", type=int, default=1000)
     parser.add_argument("--idle-seconds", type=int, default=60)
     parser.add_argument("--control-keys", type=int, default=0, help="also measure a minimal Win32 echo loop")
+    parser.add_argument("--modern", help="FSH_MODERN features measured with a Windows Terminal profile")
     parser.add_argument("--json", type=Path, required=True)
     args = parser.parse_args()
     if min(args.starts, args.keys, args.idle_seconds) < 1 or args.control_keys < 0:
@@ -123,6 +127,9 @@ def main():
         env = {k: os.environ[k] for k in ("SystemRoot", "COMSPEC", "WINDIR", "PATHEXT") if k in os.environ}
         env.update(HOME=directory, USERPROFILE=directory, HISTFILE="", PS1="ready> ",
                    PATH=os.pathsep.join([str(root / "System32"), str(root)]))
+
+        if args.modern is not None:
+            env.update(FSH_MODERN=args.modern, FSH_TERMINAL="windows-terminal")
 
         for i in range(args.starts + 3):
             with Console.open([str(exe)], home, env) as session:
@@ -154,7 +161,7 @@ def main():
                 session.keys(b"\x04")
                 assert session.exit_code() == 0
 
-    report = dict(host=platform.platform(), bytes=exe.stat().st_size,
+    report = dict(host=platform.platform(), bytes=exe.stat().st_size, modern=args.modern,
                   prompt_ms=metrics(startup), key_ms=metrics(keys),
                   idle_seconds=args.idle_seconds, idle_cpu_ms=idle_cpu,
                   idle_working_bytes=metrics([m["working"] for m in idle]),

@@ -2,6 +2,13 @@
 
 All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
 
+## [1.6.0]
+
+- Added optional Windows editor syntax highlighting, inline history suggestions, and an asynchronous completion menu with explicit typo confirmation. Only explicit Tab requests run programmable completion.
+- Added a cached, bounded Git status prompt and coordinated display of UTF-8 output from shell jobs while editing. Native subprocess output still goes directly to the console.
+- Added protected multiline paste for supported hosts, light and dark palettes with `NO_COLOR` support, and Windows Terminal and VS Code working-directory and command markers.
+- All enhancements default to off. See the [configuration guide](docs/MODERN_TERMINAL.md) and [v1.6 verification](docs/ROADMAP.md#v16).
+
 ## [1.5.0]
 
 - Unified Windows executable lookup across the shell and `env`. Track `PATHEXT` changes, handle drive-relative paths, and launch `.ps1` files with PowerShell 7. The standalone Windows entry point is `fsh.exe`.

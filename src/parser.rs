@@ -66,6 +66,171 @@ pub fn is_name(s: &str) -> bool {
     it.all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
 
+const REDIRECTIONS: &[(&str, RedirOp)] = &[
+    ("&>>", RedirOp::AndAppend),
+    ("&>", RedirOp::AndOut),
+    ("<<<", RedirOp::HereString),
+    ("<<-", RedirOp::HereDoc),
+    ("<<", RedirOp::HereDoc),
+    ("<>", RedirOp::InOut),
+    ("<&", RedirOp::DupIn),
+    ("<", RedirOp::In),
+    (">>", RedirOp::Append),
+    (">|", RedirOp::Clobber),
+    (">&", RedirOp::DupOut),
+    (">", RedirOp::Out),
+];
+
+#[cfg(windows)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Preview {
+    Keyword,
+    Quote,
+    Variable,
+    Comment,
+    Redirect,
+    Command,
+}
+
+/// Best-effort lexical spans for the editor. Positions refer to the original
+/// UTF-8 input. Neither alias expansion nor any shell evaluation runs here.
+#[cfg(windows)]
+pub(crate) fn preview(src: &str) -> Vec<(std::ops::Range<usize>, Preview)> {
+    let bytes: Vec<_> = src.char_indices().map(|(i, _)| i).chain([src.len()]).collect();
+    let mut p = Parser::new(src);
+    let mut spans = Vec::new();
+    let mut add = |a, b, kind| spans.push((bytes[a]..bytes[b], kind));
+    let mut command = true;
+    let mut redirect = false;
+    while let Some(c) = p.peek() {
+        let start = p.pos;
+        match c {
+            ' ' | '\t' | '\r' => { p.pos += 1; continue; }
+            '#' => {
+                while !matches!(p.peek(), None | Some('\n')) { p.pos += 1; }
+                add(start, p.pos, Preview::Comment);
+                continue;
+            }
+            _ => {}
+        }
+        let after_cont = p.skip_cont_at(start);
+        if after_cont > start {
+            p.pos = after_cont;
+            continue;
+        }
+        if p.at_redir_start() {
+            // A here-doc has a different lexer after the next newline. Avoid
+            // treating its body as commands in this partial preview.
+            let mut op = start;
+            while p.s.get(op).is_some_and(char::is_ascii_digit) { op += 1; }
+            if p.s.get(op) == Some(&'{') {
+                if let Some(end) = p.redir_var_end() { op = end + 1; }
+            }
+            if let Some((end, here)) = REDIRECTIONS.iter().find_map(|(operator, kind)| {
+                p.pos = op;
+                p.match_op(operator).map(|end| (end, *kind == RedirOp::HereDoc))
+            })
+            {
+                p.pos = end;
+                add(start, end, Preview::Redirect);
+                redirect = true;
+                if here { break; }
+                continue;
+            }
+            p.pos = start;
+        }
+        if matches!(c, '\n' | ';' | '&' | '|' | '(' | ')') {
+            command = c != ')';
+            redirect = false;
+            p.pos += 1;
+            continue;
+        }
+        if command && !redirect {
+            if let Some((name, end)) = ["if", "then", "elif", "else", "fi", "for", "while", "until",
+                "in", "do", "done", "case", "esac", "select", "function", "coproc", "time", "!", "{", "}", "[["]
+                .into_iter().find_map(|kw| p.keyword_end(kw).map(|end| (kw, end)))
+            {
+                p.pos = end;
+                command = matches!(name, "if" | "then" | "elif" | "else" | "while" | "until" | "do" | "coproc" | "time" | "!" | "{");
+                add(start, end, Preview::Keyword);
+                continue;
+            }
+        }
+        let parsed = p.read_word(false);
+        if p.pos <= start { p.pos = start + 1; }
+        p.pos = p.pos.min(p.s.len());
+        let end = p.pos;
+        let raw = &src[bytes[start]..bytes[end]];
+        if command && !redirect
+            && parsed.as_ref().is_ok_and(|w| w.is_some())
+            && raw.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '/' | ':' | '+'))
+            && !src[bytes[end]..].trim_start_matches([' ', '\t']).starts_with('(')
+        {
+            add(start, end, Preview::Command);
+        }
+        if redirect {
+            redirect = false;
+        } else if !raw.split_once('=').is_some_and(|(name, _)| is_name(name.trim_end_matches('+'))) {
+            command = false;
+        }
+        let mut quote = None;
+        let mut i = start;
+        while i < end {
+            let c = p.s[i];
+            if c == '\\' && quote != Some('\'') {
+                let next = (i + 2).min(end);
+                add(i, next, Preview::Quote);
+                i = next;
+                continue;
+            }
+            if c == '$' && quote != Some('\'') {
+                let mut next = i + 1;
+                match p.s.get(next).copied().filter(|_| next < end) {
+                    Some('{' | '(' | '[') => next += 1,
+                    Some('?' | '#' | '$' | '*' | '@' | '!' | '-' | '_' | '0'..='9') |
+                    Some('a'..='z' | 'A'..='Z') => {
+                        if matches!(p.s[next], '_' | 'a'..='z' | 'A'..='Z') {
+                            while next < end && (p.s[next].is_ascii_alphanumeric() || p.s[next] == '_') { next += 1; }
+                        } else { next += 1; }
+                    }
+                    _ => {}
+                }
+                if next > i + 1 {
+                    add(i, next, Preview::Variable);
+                    i = next;
+                    continue;
+                }
+            }
+            let was_quoted = quote.is_some();
+            if quote == Some(c) {
+                quote = None;
+            } else if quote.is_none() && matches!(c, '\'' | '"' | '`') {
+                quote = Some(c);
+            }
+            if was_quoted || quote.is_some() { add(i, i + 1, Preview::Quote); }
+            i += 1;
+        }
+    }
+    spans
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn preview_reports_utf8_spans_from_partial_input() {
+    let input = "if true; then echo 中 \"$HOME 2>text; # note";
+    let spans = preview(input);
+    let has = |token, text| spans.iter().any(|(r, kind)| *kind == token && &input[r.clone()] == text);
+    assert!(has(Preview::Keyword, "if"));
+    assert!(has(Preview::Keyword, "then"));
+    assert!(has(Preview::Command, "echo"));
+    assert!(has(Preview::Quote, "\""));
+    assert!(has(Preview::Variable, "$HOME"));
+    let scanned = "echo '中' 2>file # comment";
+    let spans = preview(scanned);
+    assert!(spans.iter().any(|(r, t)| *t == Preview::Redirect && &scanned[r.clone()] == "2>"));
+    assert!(spans.iter().any(|(r, t)| *t == Preview::Comment && &scanned[r.clone()] == "# comment"));
+}
+
 pub fn parse_script(src: &str) -> PResult<Program> {
     parse_script_with_warnings(src).map(|(prog, _)| prog)
 }
@@ -1422,21 +1587,7 @@ impl Parser {
                 fd = n.parse().ok();
             }
         }
-        let ops: &[(&str, RedirOp)] = &[
-            ("&>>", RedirOp::AndAppend),
-            ("&>", RedirOp::AndOut),
-            ("<<<", RedirOp::HereString),
-            ("<<-", RedirOp::HereDoc),
-            ("<<", RedirOp::HereDoc),
-            ("<>", RedirOp::InOut),
-            ("<&", RedirOp::DupIn),
-            ("<", RedirOp::In),
-            (">>", RedirOp::Append),
-            (">|", RedirOp::Clobber),
-            (">&", RedirOp::DupOut),
-            (">", RedirOp::Out),
-        ];
-        for (t, op) in ops {
+        for (t, op) in REDIRECTIONS {
             if let Some(end) = self.match_op(t) {
                 let strip = *t == "<<-";
                 self.pos = end;

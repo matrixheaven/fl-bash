@@ -3,6 +3,12 @@
 mod completion;
 #[cfg(windows)]
 mod editor;
+#[cfg(windows)]
+mod modern;
+#[cfg(windows)]
+mod output;
+#[cfg(windows)]
+mod paste;
 mod history;
 mod keymap;
 mod prompt;
@@ -21,6 +27,8 @@ pub(crate) use programmable::{builtin as completion_builtin, CompletionState};
 pub(crate) use terminal::suppress_echo;
 #[cfg(windows)]
 pub(crate) use terminal::write_console;
+#[cfg(windows)]
+pub(crate) use output::route as route_console_output;
 #[cfg(windows)]
 pub(crate) use terminal::take_console_suspend;
 #[cfg(windows)]
@@ -244,7 +252,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         };
         crate::shell::flush_out();
         crate::builtins::note_other_reader();
-        let eof = match terminal.read(&ps, mode.edit && !sh.opts.noexec && sh.opts.edit_mode != EditMode::Off, sh, io) {
+        let eof = match terminal.read(&ps, continued, mode.edit && !sh.opts.noexec && sh.opts.edit_mode != EditMode::Off, sh, io) {
             Input::Line(s) => {
                 consecutive_eof = 0;
                 if sh.opts.verbose { io.err(&s); }
@@ -252,6 +260,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                 false
             }
             Input::Interrupt => {
+                terminal.command_end(io, sh, None);
                 line += pending.bytes().filter(|&b| b == b'\n').count();
                 pending.clear();
                 if let Some(code) = deliver_interrupt(sh, io) {
@@ -260,12 +269,14 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                 continue;
             }
             Input::Signal => {
+                terminal.command_end(io, sh, None);
                 if let Err(Flow::Exit(code)) = sh.check_pending_signals(io) {
                     return code;
                 }
                 continue;
             }
             Input::Eof if !continued => {
+                terminal.command_end(io, sh, None);
                 if sh.opts.ignoreeof && mode.prompts && std::io::stdin().is_terminal() {
                     let limit = sh.get_str("IGNOREEOF").and_then(|s| s.parse::<u32>().ok()).unwrap_or(10);
                     if consecutive_eof < limit {
@@ -297,26 +308,30 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         sh.emit_parse_warnings(parser.take_warnings(), io);
         line += pending.bytes().filter(|&b| b == b'\n').count();
         if let Some(e) = error {
+            terminal.command_start(io);
             let saved = sh.line;
             sh.line = e.line;
             sh.errmsg(io, &e.msg);
             sh.line = saved;
             sh.status = 2;
+            terminal.command_end(io, sh, Some(sh.status));
         } else if !sh.opts.noexec && groups.iter().any(|g| !g.is_empty()) {
             if sh.opts.history_enabled() {
                 history::record(sh, &pending);
             }
+            terminal.command_start(io);
             let mut status = sh.status;
+            let mut exit = None;
             for items in &groups {
                 let result = sh.run_top_line(items, io, true, &mut status);
                 if crate::proc::interactive_interrupt() {
                     if let Some(code) = deliver_interrupt(sh, io) {
-                        return code;
+                        exit = Some(code);
                     }
                     break;
                 }
                 match result {
-                    Err(Flow::Exit(code)) => return code,
+                    Err(Flow::Exit(code)) => { exit = Some(code); break; }
                     Err(
                         Flow::Return(code)
                         | Flow::CmdAbort(code)
@@ -329,6 +344,11 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                     _ => {}
                 }
             }
+            crate::shell::flush_out();
+            terminal.command_end(io, sh, Some(exit.unwrap_or(sh.status)));
+            if let Some(code) = exit { return code; }
+        } else {
+            terminal.command_end(io, sh, None);
         }
         crate::shell::flush_out();
         terminal.restore();

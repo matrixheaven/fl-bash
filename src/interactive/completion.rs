@@ -75,7 +75,34 @@ fn assignment(s: &str) -> bool {
         .is_some_and(|(name, _)| crate::parser::is_name(name))
 }
 
-pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool) -> Option<(usize, String, Vec<String>)> {
+pub(super) struct Candidate {
+    pub label: String,
+    pub insert: String,
+}
+
+pub(super) struct Matches {
+    pub start: usize,
+    pub insert: String,
+    pub candidates: Vec<Candidate>,
+    pub correction: bool,
+}
+
+pub(super) fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool)
+    -> Option<(usize, String, Vec<String>)>
+{
+    let found = find(sh, io, text, cursor, command_line, None)?;
+    let display = if found.candidates.len() == 1 { Vec::new() } else {
+        found.candidates.into_iter().take(40).map(|c| c.label).collect()
+    };
+    Some((found.start, found.insert, display))
+}
+
+pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> Option<Matches> {
+    let cancelled = || cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
+    if cancelled() { return None; }
+    let cap = if cancel.is_some() { 256 } else { 40 };
     let Word {
         start,
         value,
@@ -120,16 +147,35 @@ pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bo
             else { quoted(&first[..len], quote, unique && !directory) };
         if directory && !insert.ends_with('/') { insert.push('/'); }
         if unique && !directory && !candidates.options.contains("nospace") { insert.push(' '); }
-        return Some((start, insert, if unique { vec![] } else { items.into_iter().take(40).collect() }));
+        let candidates = items.into_iter().take(cap).filter_map(|name| {
+            if cancelled() { return None; }
+            let directory = candidates.options.contains("filenames") &&
+                (if unique { directory } else if cancel.is_some() {
+                    crate::path::resolve(&sh.cwd, &name).is_dir()
+                } else { false });
+            let mut replacement = if candidates.options.contains("noquote") { name.clone() }
+                else { quoted(&name, quote, !directory) };
+            if directory && !replacement.ends_with('/') { replacement.push('/'); }
+            if !directory && !candidates.options.contains("nospace") { replacement.push(' '); }
+            Some(Candidate { label: name, insert: replacement })
+        }).collect();
+        return Some(Matches { start, insert, candidates, correction: false });
     }
     let command = command && command_line;
     let value = value.replace('\\', "/");
+    let prefix = value.to_lowercase();
     let mut hits = BTreeMap::new();
-    let add = |map: &mut BTreeMap<String, (String, bool)>, name: String, directory| {
-        if name.to_lowercase().starts_with(&value.to_lowercase())
-            && !name.chars().any(char::is_control)
-        {
-            map.entry(name.to_lowercase()).or_insert((name, directory));
+    let mut corrections = BTreeMap::new();
+    let can_correct = cancel.is_some() && command && prefix.len() >= 2 && prefix.is_ascii()
+        && !prefix.contains(['/', ':']);
+    let mut add = |map: &mut BTreeMap<String, (String, bool)>, name: String, directory| {
+        if name.chars().any(char::is_control) { return; }
+        let key = name.to_lowercase();
+        if key.starts_with(&prefix) {
+            map.entry(key).or_insert((name, directory));
+        } else if can_correct && !directory && key.is_ascii() && typo(prefix.as_bytes(), key.as_bytes()) {
+            corrections.entry(key).or_insert((name, false));
+            if corrections.len() > 40 { corrections.pop_last(); }
         }
     };
     if command && !value.contains(['/', ':']) {
@@ -154,10 +200,12 @@ pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bo
             .into_iter()
             .flat_map(|s| crate::shell::split_path_list(&s))
         {
+            if cancelled() { return None; }
             let Ok(entries) = std::fs::read_dir(crate::path::resolve(&sh.cwd, &dir)) else {
                 continue;
             };
             for e in entries.flatten() {
+                if cancelled() { return None; }
                 let enc = crate::shell::encode_os_str(&e.file_name(), false);
                 if let Some((stem, suffix)) = enc.rsplit_once('.') {
                     if ext.split(';').any(|s| {
@@ -190,15 +238,17 @@ pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bo
             if head.is_empty() { "." } else { head },
         ))
     };
+    if cancelled() { return None; }
     if let Some(entries) = dir.and_then(|d| std::fs::read_dir(d).ok()) {
         for e in entries.flatten() {
+            if cancelled() { return None; }
             let name = crate::shell::encode_os_str(&e.file_name(), false);
             if (name.starts_with('.') && !tail.starts_with('.'))
                 || !name.to_lowercase().starts_with(&tail.to_lowercase())
             {
                 continue;
             }
-            let directory = e.path().is_dir();
+            let directory = e.file_type().is_ok_and(|f| f.is_dir() || f.is_symlink() && e.path().is_dir());
             if command && head.is_empty() && !directory {
                 continue;
             }
@@ -209,8 +259,20 @@ pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bo
             );
         }
     }
+    if cancelled() { return None; }
+    let replacement = |name: &str, directory: bool| {
+        let mut insert = quoted(name, quote, !directory);
+        if !directory { insert.push(' '); }
+        insert
+    };
     if hits.is_empty() {
-        return None;
+        if corrections.is_empty() { return None; }
+        return Some(Matches {
+            start, insert: text[start..cursor].into(), correction: true,
+            candidates: corrections.into_values().map(|(name, _)| Candidate {
+                insert: replacement(&name, false), label: name,
+            }).collect(),
+        });
     }
     let mut names = hits.values();
     let (first, dir) = names.next()?;
@@ -228,21 +290,34 @@ pub fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bo
                 .last()
                 .unwrap_or(0);
         }
-        if bytes < value.len() {
-            return None;
-        }
-        &first[..bytes]
+        if bytes < value.len() && cancel.is_none() { return None; }
+        if bytes < value.len() { &text[start..cursor] } else { &first[..bytes] }
     };
-    let mut insert = quoted(matched, quote, unique && !dir);
-    if unique && !dir {
-        insert.push(' ');
-    }
-    let display = if unique {
-        Vec::new()
+    let mut insert = if unique { replacement(matched, *dir) } else { quoted(matched, quote, false) };
+    if !unique && !matched.to_lowercase().starts_with(&prefix) { insert = text[start..cursor].into(); }
+    let make = |(name, directory): &(String, bool)| Candidate {
+        insert: replacement(name, *directory), label: name.clone(),
+    };
+    let candidates = if cancel.is_some() && command && head.is_empty() {
+        // Rank command names separately from directories in the current
+        // directory. Each group keeps its case-insensitive name order.
+        hits.values().filter(|(_, dir)| !dir).chain(hits.values().filter(|(_, dir)| *dir))
+            .take(cap).map(make).collect()
     } else {
-        hits.into_values().take(40).map(|(name, _)| name).collect()
+        hits.values().take(cap).map(make).collect()
     };
-    Some((start, insert, display))
+    Some(Matches { start, insert, candidates, correction: false })
+}
+
+fn typo(a: &[u8], b: &[u8]) -> bool {
+    let i = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let (a, b) = (&a[i..], &b[i..]);
+    match a.len().cmp(&b.len()) {
+        std::cmp::Ordering::Equal => !a.is_empty() && (a[1..] == b[1..]
+            || a.len() >= 2 && a[0] == b[1] && a[1] == b[0] && a[2..] == b[2..]),
+        std::cmp::Ordering::Less => b.get(1..) == Some(a),
+        std::cmp::Ordering::Greater => a.get(1..) == Some(b),
+    }
 }
 
 fn quoted(value: &str, quote: Option<char>, close: bool) -> String {

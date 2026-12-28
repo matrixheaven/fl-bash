@@ -190,6 +190,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\interactive_v14.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\interactive_v16.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\classic_console.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\unicode_console.py target\release\flash-sh.exe
