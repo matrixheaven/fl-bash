@@ -141,7 +141,7 @@ def new_syntax(fsh, reference, cwd):
     (cwd / "bulk").write_bytes(bytes(range(256)) * 1024)
     expect(fsh, cwd, r'''
         set -e
-        coproc WORK { cat; exit 19; }
+        coproc WORK { cat > received; cat received; exit 19; }
         p=$WORK_PID; r=${WORK[0]}; w=${WORK[1]}
         cat bulk >&"$w"
         exec {w}>&-
