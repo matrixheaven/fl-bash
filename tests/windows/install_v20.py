@@ -36,9 +36,11 @@ def exercise(exe, previous, directory, pwsh):
     history = root / ".fsh_history"
     history.write_bytes(b"echo kept\n")
     path = root / "user-path.txt"
-    original_path = r"%SystemRoot%\System32;;C:\Custom Tools;"
+    private_bin = root / "system-bin"
+    private_bin.mkdir()
+    original_path = r"%FSH_INSTALL_TEST_BIN%;;C:\Custom Tools;"
     path.write_text(original_path, encoding="utf-8")
-    env = dict(os.environ, PATH=str(Path(os.environ["SystemRoot"]) / "System32"), HOME=str(root))
+    env = dict(os.environ, PATH=str(private_bin), HOME=str(root), FSH_INSTALL_TEST_BIN=str(private_bin))
     base = [str(pwsh), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
             "-File", str(INSTALLER), "-SandboxRoot", str(root)]
     results = {}
