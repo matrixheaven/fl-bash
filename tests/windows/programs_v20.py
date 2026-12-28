@@ -84,7 +84,8 @@ def cmd(session, path, root, _env):
     session.expect(rb"Microsoft Windows", plain=True)
     session.expect(rb"[^\n]+>", plain=True)
     send(session, 'child.cmd "hello world"')
-    session.expect(rb"Argument=\[hello world\]\r*\n", plain=True)
+    # ConPTY may position the next row with a cursor move instead of CRLF.
+    session.expect(rb"Argument=\[hello world\]", plain=True)
     session.expect(rb"rc-cmd>", plain=True)
     send(session, "exit 26")
     return 26
