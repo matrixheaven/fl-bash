@@ -165,7 +165,7 @@ if os.name == "nt":
     psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
 
 
-def measure_peak_memory_mb(argv, cwd: Path, runs: int = 5):
+def measure_peak_memory_mb(argv, cwd: Path, runs: int = 5, *, samples=False):
     """Return median peak memory (MB) across `runs` via Win32 Job Object + PeakWorkingSet."""
     if os.name != "nt":
         return None
@@ -227,7 +227,10 @@ def measure_peak_memory_mb(argv, cwd: Path, runs: int = 5):
     ws_med = round(statistics.median(ws_peaks), 1) if ws_peaks else None
     job_med = round(statistics.median(job_peaks), 1) if job_peaks else None
     effective = round(max(ws_med or 0.0, job_med or 0.0), 1)
-    return {"effective_mb": effective, "peak_ws_mb": ws_med, "peak_job_commit_mb": job_med}
+    result = {"effective_mb": effective, "peak_ws_mb": ws_med, "peak_job_commit_mb": job_med}
+    if samples:
+        result.update(working_set_mib_samples=ws_peaks, job_commit_mib_samples=job_peaks)
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -247,7 +250,8 @@ def encode_fsh1(script: str, work: Path, env: dict, timeout_ms: int = 30000) -> 
     )
 
 
-def bench_standby(flash_sh: str, script: str, cwd: Path, warmup: int, runs: int):
+def bench_standby(flash_sh: str, script: str, cwd: Path, warmup: int, runs: int, *,
+                  expected=None, samples=False):
     """Measure pre-warmed --standby round-trip latency (after FSHR ready handshake)."""
     env = dict(os.environ)
     env["LC_ALL"] = "C.UTF-8"
@@ -274,6 +278,8 @@ def bench_standby(flash_sh: str, script: str, cwd: Path, warmup: int, runs: int)
                 dt = (time.perf_counter() - t0) * 1000.0
                 if p.returncode != 0:
                     raise RuntimeError(f"standby rc={p.returncode}: {err.decode(errors='replace')}")
+                if expected is not None and (out != expected or err):
+                    raise RuntimeError(f"standby output differs: {out[:200]!r} {err[:200]!r}")
                 last_out = out.decode("utf-8", errors="replace").strip()
                 if idx >= warmup:
                     ts.append(dt)
@@ -281,12 +287,15 @@ def bench_standby(flash_sh: str, script: str, cwd: Path, warmup: int, runs: int)
                 if p.poll() is None:
                     p.kill()
                     p.communicate()
-    return {
+    result = {
         "median_ms": round(statistics.median(ts), 2),
         "min_ms": round(min(ts), 2),
         "max_ms": round(max(ts), 2),
         "out": last_out[:80],
     }
+    if samples:
+        result["ms_samples"] = ts
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -299,7 +308,7 @@ def to_posix_path(p: Path) -> str:
     return s.replace("\\", "/")
 
 
-def bench_cmd(argv, cwd: Path, warmup: int, runs: int, env=None):
+def bench_cmd(argv, cwd: Path, warmup: int, runs: int, env=None, *, expected=None, samples=False):
     run_env = dict(os.environ)
     run_env["LC_ALL"] = "C.UTF-8"
     if env:
@@ -322,15 +331,20 @@ def bench_cmd(argv, cwd: Path, warmup: int, runs: int, env=None):
                 f"Command failed (rc={p.returncode}): {argv}\n"
                 f"stdout={p.stdout[:200]!r}\nstderr={p.stderr[:400]!r}"
             )
+        if expected is not None and (p.stdout != expected or p.stderr):
+            raise RuntimeError(f"unexpected output: {argv} {p.stdout[:200]!r} {p.stderr[:200]!r}")
         last_out = p.stdout.decode("utf-8", errors="replace").strip()
         if idx >= warmup:
             ts.append(dt)
-    return {
+    result = {
         "median_ms": round(statistics.median(ts), 2),
         "min_ms": round(min(ts), 2),
         "max_ms": round(max(ts), 2),
         "out": last_out[:80],
     }
+    if samples:
+        result["ms_samples"] = ts
+    return result
 
 
 def make_fixtures(root: Path):

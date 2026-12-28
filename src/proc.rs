@@ -458,7 +458,7 @@ extern "C" fn on_signal(sig: libc::c_int) {
 }
 
 #[cfg(unix)]
-fn start_sig_thread() {
+pub(crate) fn start_sig_thread() {
     SIG_THREAD.call_once(|| {
         let rd = SIG_PIPE_R.load(std::sync::atomic::Ordering::SeqCst);
         if rd < 0 {
@@ -754,6 +754,9 @@ pub fn kill_all_and_exit(code: i32, msg: Option<&str>) -> ! {
         eprintln!("{}", m);
     }
     let _ = std::io::stderr().flush();
+    // The Windows job can terminate this process too. Remove the files first.
+    // Do not run pending process-substitution consumers on this path.
+    crate::shell::remove_procsub_temps();
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::System::JobObjects::TerminateJobObject;

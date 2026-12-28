@@ -9324,7 +9324,8 @@ fn cond_regex_match(sh: &mut Shell, io: &Io, l: &str, re_raw: &str, nocase: bool
     }
 }
 
-static TEMPS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+// None seals the registry once the process starts shutting down.
+static PROCSUB_TEMPS: Mutex<Option<Vec<PathBuf>>> = Mutex::new(Some(Vec::new()));
 
 /// A pending `>(cmd)`: cmd runs with the file as its stdin once the command that wrote the file
 /// is done. `seq` orders the entries, `thread` is the thread (pipeline stage, command
@@ -9344,8 +9345,28 @@ static OUTSUB_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::
 /// entries in OUTSUBS: lets every command skip the lock when there are none (the usual case)
 static OUTSUB_PENDING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-pub fn register_temp(p: PathBuf) {
-    TEMPS.lock().unwrap().push(p);
+pub fn create_procsub_temp(path: &std::path::Path) -> std::io::Result<File> {
+    // Once a temp file can exist, Unix signals also need the cleanup thread,
+    // even when the shell has not spawned an external command.
+    #[cfg(unix)]
+    crate::proc::start_sig_thread();
+    let mut registry = PROCSUB_TEMPS.lock().unwrap();
+    let paths = registry.as_mut().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::Interrupted, "shell is shutting down")
+    })?;
+    let file = open_private_temp_file(path)?;
+    paths.push(path.to_owned());
+    Ok(file)
+}
+
+pub fn remove_procsub_temps() {
+    // Serialize creation and removal with timeout and console/signal exits.
+    let mut registry = PROCSUB_TEMPS.lock().unwrap();
+    if let Some(paths) = registry.take() {
+        for path in paths {
+            let _ = std::fs::remove_file(path);
+        }
+    }
 }
 
 pub fn register_outsub(p: PathBuf, prog: Arc<Program>, sh: Shell, io: Io) {
@@ -9440,9 +9461,7 @@ pub fn flush_procsubs() {
             run_outsub(o);
         }
     }
-    for p in std::mem::take(&mut *TEMPS.lock().unwrap()) {
-        let _ = std::fs::remove_file(p);
-    }
+    remove_procsub_temps();
 }
 
 /// Monotonic flag set once `kill` sends a self-signal so `after_builtin` skips TLS checks in normal scripts.

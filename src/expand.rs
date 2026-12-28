@@ -457,7 +457,7 @@ impl Shell {
             for _ in 0..128 {
                 let tok = crate::shell::random_alnum(12);
                 let file = dir.join(format!("flash-sh-{}-{}-{}.ps", std::process::id(), n, tok));
-                match crate::shell::open_private_temp_file(&file) {
+                match crate::shell::create_procsub_temp(&file) {
                     Ok(f) => {
                         created = Some((file, f));
                         break 'outer;
@@ -476,7 +476,6 @@ impl Shell {
             }
             return Ok(String::new());
         };
-        crate::shell::register_temp(file.clone());
         if input {
             let mut sub = self.subshell_clone();
             sub.paren_sub = true;

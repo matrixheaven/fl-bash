@@ -58,11 +58,40 @@ jobs:
       - name: Process isolation & timeout tests
         run: bash tests/process/run.sh "$(pwd)/target/release/flash-sh"
 
-      - name: Conformance vs GNU Bash (informational)
-        continue-on-error: true
+      - name: Process substitution temp cleanup
+        run: python3 tests/compat-edge/procsub_cleanup.py target/release/flash-sh
+
+      - name: Build pinned GNU Bash 5.3 reference
         run: |
-          python3 tests/conformance/run.py target/release/flash-sh --ref /bin/bash --json conformance-linux.json
-          python3 -c 'import json; d = json.load(open("conformance-linux.json", encoding="utf-8")); p, t = d["passed"], d["total"]; print(f"### Linux Conformance vs GNU Bash: {p}/{t}")' >> "$GITHUB_STEP_SUMMARY"
+          archive="$RUNNER_TEMP/bash-5.3.tar.gz"
+          curl --fail --location --retry 3 --output "$archive" https://ftp.gnu.org/gnu/bash/bash-5.3.tar.gz
+          printf '%s  %s\n' '0d5cd86965f869a26cf64f4b71be7b96f90a3ba8b3d74e27e8e9d9d5550f31ba' "$archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/bash-5.3"
+          ./configure --without-bash-malloc > configure.log
+          make -j "$(nproc)" > make.log
+          printf 'REFERENCE_BASH=%s/bash\n' "$PWD" >> "$GITHUB_ENV"
+
+      - name: Verify Bash reference and conformance runner
+        run: |
+          python3 bench/verify_baseline.py target/release/flash-sh --ref "$REFERENCE_BASH" --target "$(rustc -vV | sed -n 's/^host: //p')" --environment-only --json target/environment-linux.json
+          python3 tests/conformance/verify_runner.py target/release/flash-sh "$REFERENCE_BASH"
+
+      - name: Conformance vs GNU Bash 5.3
+        run: |
+          python3 tests/conformance/run.py target/release/flash-sh --ref "$REFERENCE_BASH" --json target/conformance-linux.json
+          python3 -c 'import json; d = json.load(open("target/conformance-linux.json", encoding="utf-8")); print("### Linux Conformance vs GNU Bash 5.3"); print(d["counts"])' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flash-sh-linux-reports
+          path: |
+            target/environment-linux.json
+            target/conformance-linux.json
+          if-no-files-found: ignore
+          retention-days: 7
 
   windows:
     name: Build & Test (Windows)
@@ -134,12 +163,35 @@ jobs:
           }
           "- Windows job control tests: **35/35 passed**" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Conformance vs Git Bash (informational)
-        continue-on-error: true
+      - name: Terminal and process substitution smoke tests
+        timeout-minutes: 3
+        env:
+          PYTHONUTF8: "1"
         run: |
-          python tests\conformance\run.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --json conformance-msvc.json 2>&1 | Out-Host
+          python tests\windows\terminal_smoke.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\compat-edge\procsub_cleanup.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Windows environment and conformance runner
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python bench\verify_baseline.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --target x86_64-pc-windows-msvc --environment-only --json target\environment-windows.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\conformance\verify_runner.py target\release\flash-sh.exe "$env:GIT_BASH"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Conformance vs Git Bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python tests\conformance\run.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --strict --json conformance-msvc.json
+          $result = $LASTEXITCODE
           $j = Get-Content conformance-msvc.json -Raw | ConvertFrom-Json
-          "- Conformance vs Git Bash: **$($j.passed)/$($j.total)**" >> $env:GITHUB_STEP_SUMMARY
+          "- Conformance vs Git Bash: **$($j.passed)/$($j.total)** matched ($($j.raw_passed) raw)" >> $env:GITHUB_STEP_SUMMARY
+          "- Result categories $($j.counts | ConvertTo-Json -Compress)" >> $env:GITHUB_STEP_SUMMARY
+          exit $result
 
       - name: Upload test reports
         if: always()
@@ -149,5 +201,7 @@ jobs:
           path: |
             wintest-msvc.json
             conformance-msvc.json
+            target/environment-windows.json
+            target/conpty-failure.txt
           if-no-files-found: ignore
           retention-days: 7

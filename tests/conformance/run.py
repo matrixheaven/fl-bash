@@ -1,90 +1,180 @@
 #!/usr/bin/env python3
-"""Conformance runner: run every case in cases.txt under /bin/bash and under flash-sh,
-in fresh temp dirs, and compare stdout + exit code.
+"""Compare flash-sh with an explicit GNU Bash executable in isolated directories."""
 
-usage: run.py FLASH_SH_BINARY [--only NAME] [--json out.json] [--ref REFERENCE_BASH] [--mode file|c]
+import argparse
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
 
---mode file (default since r4): each case is written to a script file and run as `shell case.sh`.
---mode c: run as `shell -c SCRIPT`. On Windows, Git Bash (MSYS) rewrites backslashes and
-  /c/-style paths inside a -c argument before bash sees them, so -c mode reports differences
-  that are the reference's, not flash-sh's (e.g. the old read-raw failure).
-"""
-import json, os, shutil, subprocess, sys, tempfile
+HERE = Path(__file__).resolve().parent
+WINDOWS = os.name == "nt"
+PLATFORM_CASES = {
+    "p3-defer-crlf-lines": ("read strips CR on Windows", "2\n2\n", "1\n1\n"),
+}
+MISSING_STAT = {
+    "umask-subshell-applies": ("0022\n0077\n0022\n", ("chmod", "stat")),
+    "umask-cmdsubst-pipeline": ("0007\n0022\n", ("stat",)),
+    "umask-cp-new-and-existing": ("", ("chmod", "chmod", "stat")),
+}
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 
-
-def load_cases():
-    cases, name, buf = [], None, []
-    for line in open(os.path.join(HERE, "cases.txt"), encoding="utf-8"):
+def load_cases(path):
+    cases, name, body = [], None, []
+    for line in path.read_text(encoding="utf-8").splitlines(keepends=True):
         if line.startswith("### "):
             if name:
-                cases.append((name, "".join(buf).rstrip("\n")))
-            name, buf = line[4:].strip(), []
+                cases.append((name, "".join(body).rstrip("\n")))
+            name, body = line[4:].strip(), []
         else:
-            buf.append(line)
+            body.append(line)
     if name:
-        cases.append((name, "".join(buf).rstrip("\n")))
+        cases.append((name, "".join(body).rstrip("\n")))
     return cases
 
 
-def run(shell, script, cwd, home, mode="file"):
-    if os.name == "nt":
-        # Windows: keep the runner's environment (SystemRoot, PATH with System32 / Git), override the rest
+def environment(home):
+    if WINDOWS:
         env = dict(os.environ)
-        env.update({"HOME": home, "LC_ALL": "C", "LANG": "C", "TZ": "UTC"})
     else:
-        env = {
-            "PATH": "/usr/local/bin:/usr/bin:/bin",
-            "HOME": home,
-            "LC_ALL": "C",
-            "LANG": "C",
-            "TZ": "UTC",
-        }
-    try:
-        if mode == "c":
-            argv = [shell, "-c", script]
-        else:
-            sp = os.path.join(os.path.dirname(cwd), "case.sh")
-            with open(sp, "w", encoding="utf-8", newline="\n") as f:
-                f.write(script + "\n")
-            argv = [shell, sp]
-        p = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, timeout=20)
-        return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
-    except subprocess.TimeoutExpired:
-        return "TIMEOUT", "", ""
+        env = {"PATH": "/usr/local/bin:/usr/bin:/bin"}
+    for key in ("BASH_ENV", "ENV", "FLASH_SH_NO_INPROC", "FLASH_SH_SELF_SH",
+                "FLASH_SH_KEEP_DESCENDANTS", "FLASH_SH_APPLET", "FLASH_SH_ENCODED",
+                "FLASH_SH_EXTRA_FDS"):
+        env.pop(key, None)
+    env.update(HOME=str(home), LC_ALL="C", LANG="C", TZ="UTC")
+    return env
+
+
+def run(shell, script, directory, mode, timeout):
+    work = directory / "work"
+    home = directory / "home"
+    work.mkdir()
+    home.mkdir()
+    script_path = directory / "case.sh"
+    argv = [str(shell), "-c", script]
+    if mode == "file":
+        script_path.write_text(script + "\n", encoding="utf-8", newline="\n")
+        argv = [str(shell), str(script_path)]
+    # Disk captures let the runner return on time even if a descendant still
+    # holds one of the inherited streams open after termination.
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        with subprocess.Popen(argv, cwd=work, env=environment(home),
+                              stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                              start_new_session=not WINDOWS) as process:
+            try:
+                status = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                if WINDOWS:
+                    process.kill()
+                else:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                process.wait()
+                status = "TIMEOUT"
+        stdout.seek(0)
+        stderr.seek(0)
+        raw = (status, stdout.read().decode("utf-8", "replace"),
+               stderr.read().decode("utf-8", "replace"))
+    if mode == "file":
+        variants = {str(script_path), script_path.as_posix()}
+        if WINDOWS and script_path.drive:
+            variants.add("/" + script_path.drive[0].lower() + script_path.as_posix()[2:])
+        normalized = []
+        for stream in raw[1:]:
+            for path in variants:
+                stream = stream.replace(path, "<case.sh>")
+            normalized.append(stream)
+        return raw, (status, *normalized)
+    return raw, raw
+
+
+def classify(name, bash, flash, raw_match, windows):
+    if "TIMEOUT" in (bash[0], flash[0]):
+        return "timeout", "one or both shells reached the deadline"
+    if bash[:2] == flash[:2]:
+        return ("match", "") if raw_match else ("normalized-match", "runner script paths differ")
+    if windows and bash[0] == flash[0] == 0:
+        if name in PLATFORM_CASES:
+            reason, before, after = PLATFORM_CASES[name]
+            if (bash[1], flash[1]) == (before, after):
+                return "platform-difference", reason
+        if name in ("b2-md5", "sums-check"):
+            marker = r"^([a-f0-9]{32}(?:[a-f0-9]{32})?) \*"
+            if re.sub(marker, r"\1  ", bash[1], flags=re.M) == flash[1]:
+                return "platform-difference", "Git Bash checksum output uses the binary marker"
+    if name == "p4-defer-applets-consume-rest" and bash[0] == flash[0] == 0:
+        bash_tail = "[jq -c .] a=1 b=[2] rc=0\n"
+        flash_tail = "2\n3\n4\n[jq -c .] a=1 b=[] rc=1\n"
+        if ("jq: command not found" in bash[2] and bash[1].endswith(bash_tail)
+                and flash[1] == bash[1][:-len(bash_tail)] + flash_tail):
+            return "missing-reference", "reference has no jq"
+    if windows and name in MISSING_STAT and (bash[0], flash[0]) == (0, 127):
+        out, tools = MISSING_STAT[name]
+        missing = tuple(re.findall(r": (\w+): command not found$", flash[2], re.M))
+        if flash[1] == out and missing == tools and len(flash[2].splitlines()) == len(tools):
+            return "missing-candidate", "missing Windows tools: " + ", ".join(dict.fromkeys(tools))
+    return "behavior-difference", "exit status or standard output differs"
 
 
 def main():
-    fsh = os.path.abspath(sys.argv[1])
-    only = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
-    out_json = sys.argv[sys.argv.index("--json") + 1] if "--json" in sys.argv else None
-    ref = sys.argv[sys.argv.index("--ref") + 1] if "--ref" in sys.argv else "/bin/bash"
-    mode = sys.argv[sys.argv.index("--mode") + 1] if "--mode" in sys.argv else "file"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("flash", type=Path)
+    parser.add_argument("--ref", type=Path, default=Path(
+        r"C:\Program Files\Git\bin\bash.exe" if WINDOWS else "/bin/bash"))
+    parser.add_argument("--mode", choices=("file", "c"), default="file")
+    parser.add_argument("--only")
+    parser.add_argument("--json", type=Path)
+    parser.add_argument("--timeout", type=float, default=20)
+    parser.add_argument("--cases", type=Path, default=HERE / "cases.txt")
+    parser.add_argument("--strict", action="store_true", help="fail on unexpected differences")
+    args = parser.parse_args()
+    flash, ref = args.flash.resolve(), args.ref.resolve()
+    if not flash.is_file() or not ref.is_file() or flash.samefile(ref):
+        parser.error("candidate and reference must be different existing executables")
+    if not 0 < args.timeout <= 600:
+        parser.error("--timeout must be in (0,600]")
+    cases = [case for case in load_cases(args.cases) if not args.only or args.only == case[0]]
+    if not cases:
+        parser.error("no matching cases")
+
     results = []
-    for name, script in load_cases():
-        if only and name != only:
-            continue
-        res = {}
-        for label, sh in (("bash", ref), ("flash", fsh)):
-            d = tempfile.mkdtemp(prefix=f"fs-{label}-")
-            home = os.path.join(d, "home")
-            work = os.path.join(d, "work")
-            os.makedirs(home)
-            os.makedirs(work)
-            res[label] = run(sh, script, work, home, mode)
-            shutil.rmtree(d, ignore_errors=True)
-        ok = res["bash"][0] == res["flash"][0] and res["bash"][1] == res["flash"][1]
-        results.append({"name": name, "ok": ok, "bash": res["bash"], "flash": res["flash"]})
-        if not ok:
-            print(f"FAIL {name}")
-            print(f"  bash  rc={res['bash'][0]} out={res['bash'][1]!r}")
-            print(f"  flash rc={res['flash'][0]} out={res['flash'][1]!r} err={res['flash'][2][:300]!r}")
-    passed = sum(r["ok"] for r in results)
-    print(f"\nconformance ({mode} mode): {passed}/{len(results)} passed ({100.0*passed/max(1,len(results)):.1f}%)")
-    if out_json:
-        json.dump({"passed": passed, "total": len(results), "results": results}, open(out_json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    for name, script in cases:
+        raw, normalized = {}, {}
+        for label, shell in (("bash", ref), ("flash", flash)):
+            with tempfile.TemporaryDirectory(prefix=f"fs-{label}-") as directory:
+                raw[label], normalized[label] = run(shell, script, Path(directory), args.mode, args.timeout)
+        bash, candidate = normalized["bash"], normalized["flash"]
+        raw_match = raw["bash"][:2] == raw["flash"][:2] and raw["bash"][0] != "TIMEOUT"
+        category, reason = classify(name, bash, candidate, raw_match, WINDOWS)
+        ok = category in ("match", "normalized-match")
+        results.append(dict(name=name, ok=ok, raw_match=raw_match, category=category,
+                            reason=reason, stderr_match=bash[2] == candidate[2],
+                            normalized=normalized, **raw))
+        if category != "match":
+            print(f"{category} {name}: {reason}")
+        if category in ("timeout", "behavior-difference"):
+            for label in ("bash", "flash"):
+                rc, out, err = normalized[label]
+                print(f"  {label} rc={rc} out={out[:300]!r} err={err[:300]!r}")
+    counts = dict(sorted(Counter(result["category"] for result in results).items()))
+    passed = sum(result["ok"] for result in results)
+    raw_passed = sum(result["raw_match"] for result in results)
+    print(f"conformance ({args.mode}): {passed}/{len(results)} matched, {raw_passed} raw")
+    print(counts)
+    if args.json:
+        report = dict(passed=passed, raw_passed=raw_passed, total=len(results),
+                      counts=counts, results=results)
+        args.json.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return int(args.strict and bool(counts.get("behavior-difference") or counts.get("timeout")))
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
