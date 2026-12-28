@@ -1,6 +1,6 @@
 # fl-bash 开发路线图 · Windows 原生交互式 Shell
 
-> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　B01，固定可重复的对照环境。
+> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　I01，分流启动模式。
 >
 > **使用方法**　从最早的未勾选任务开始。做完一项，补上测试、提交号和验收记录，再勾选并更新「下一项」。版本号表示建议的交付顺序，尚未发布的行为均为设计目标。
 
@@ -119,13 +119,33 @@
 
 ## 3. 准备工作 · 先让每次修改都能验证
 
-- [ ] **B01 固定测试环境。** 从[验证命令](#verify)开始，记录提交号、构建目标、Rust 版本、产物哈希、Windows 版本和两个 Bash 参照版本。Windows 分别跑常规 PATH 与只含系统目录的 PATH，Linux CI 固定 GNU Bash 5.3 的具体版本。用相同脚本打印 `$BASH`、`$BASH_VERSION`，确认三个入口确实指向预期程序。
-- [ ] **B02 整理差分报告。** 在 [conformance 运行器](../tests/conformance/run.py)保留原始结果，另列规范化结果、缺失依赖、超时、平台差异和真实行为差异。超时即使两端相同也要报告。对照第 1 节逐项解释原有 11 项，新增一条故意改变退出码的测试，确认 CI 可以检测到。
-- [ ] **B03 建立交互测试驱动。** 在 `tests/windows/` 增加 ConPTY 驱动，使用独立的 HOME 和临时工作目录。支持按键、等待唯一提示符、调整窗口、发送中断和指定截止时间。先跑一个回显程序，再用当前版本复现缺少交互标志的问题。失败时保存去敏的终端记录，只清理本次启动的进程。
-- [ ] **B04 锁定资源基线。** 依照[性能预算](#performance)跑三轮，保存机器与构建信息、原始样本和输出校验。先对同一程序做两组测量，确认噪声足够小。把普通启动、预热协议、内置管道、外部进程分别列出。
-- [ ] **B05 修复异常退出时的临时文件残留。** 在独立目录中把 `TMPDIR`、`TEMP`、`TMP` 都指向测试目录。用 `--timeout 0.4` 运行第 1 节的进程替换，确认退出码 124、没有残留的 `flash-sh-*.ps`，事先放入的同名模式哨兵文件仍原样存在。再测正常退出、中断、嵌套替换及两个并发会话。
+- [x] **B01 固定测试环境。** 记录构建、系统、产物和参照程序，并在两种 PATH 环境下验证候选。Linux CI 使用固定 SHA-256 校验值的 GNU Bash 5.3 源码构建参照。
+- [x] **B02 整理差分报告。** 保留原始结果，单独报告规范化一致、参照或候选缺少工具、超时、平台差异和其余行为差异。严格模式会因意外差异和超时失败。
+- [x] **B03 建立交互测试驱动。** ConPTY 驱动支持按键、等待特定输出、调整窗口和发送 Ctrl+C。它使用临时工作目录和独立 HOME，失败时保留去掉终端控制序列和测试路径的记录。
+- [x] **B04 锁定资源基线。** 三轮测量覆盖普通启动、内置管道、外部进程和预热协议。报告包含原始样本、输出校验、体积及进程树峰值内存。
+- [x] **B05 修复超时和中断后的临时文件残留。** 在退出前清理本次进程替换创建的文件。测试覆盖正常退出、超时、Ctrl+C、嵌套和并发会话。
 
-B05 从 `register_temp`、`flush_procsubs` 和 `kill_all_and_exit` 入手。将「删除本次创建的临时文件」与「执行待处理的输出消费者」拆开，超时时不能为了清理而运行新的用户命令。优先验证由操作系统随句柄关闭回收的方案，特别测试旧式外部程序能否按路径重新打开文件。强制终止进程时不能依赖 Rust 析构执行。
+### 准备阶段验收记录
+
+实现提交 `d013331`。本地参照为 Git Bash 5.3.20，目标为 `x86_64-pc-windows-msvc`，Rust 1.100.1，PowerShell 7.7.1。候选与已安装的 `fsh.exe` 分别核对了 `$BASH` 和 `$BASH_VERSION`。仅保留 Windows 系统目录的 PATH 下，内置管道和嵌套 Shell 在开启及关闭进程内优化时均通过。[环境和性能记录工具](../bench/verify_baseline.py)
+
+- **差分。** Git Bash 对照原始一致 479/490，规范化后 483/490。剩余 7 项包含 3 项 Windows 行为差异、3 项候选缺少工具和 1 项参照缺少 jq。故意改变退出码与两端同时超时，均由严格模式判为失败。[运行器验证](../tests/conformance/verify_runner.py)
+- **终端。** 回显、100 → 72 列缩放、Ctrl+C 和两种启动形式均通过。当前 `fsh` 和 `fsh -i` 的 `$-` 都没有 `i`。I01 实现后在 CI 将冒烟测试切换为 `--expect-interactive`。[终端冒烟测试](../tests/windows/terminal_smoke.py)
+- **清理。** 用旧二进制复现超时及 Ctrl+C 均可留下 `.ps` 文件。新二进制在同样测试中只保留预先放入的哨兵文件。调用外部 Python 按路径打开临时文件仍能成功，超时时待执行的输出消费者不会被启动。[清理测试](../tests/compat-edge/procsub_cleanup.py)
+- **基础回归。** Windows Rust 164 项、内置 jq 181 项、Windows 进程树 35 项及预热 5 项通过。
+
+B05 将临时文件登记和退出清理放在同一把锁内，避免超时与文件创建同时发生时漏删。Windows 在结束 Job Object 前清理，Unix 在首次创建进程替换文件时启动信号处理线程。保留旧程序通过普通路径打开临时文件的能力。若进程被直接强制结束，或 Windows 外部程序打开文件时禁止共享删除，仍可能残留临时文件。每个用例应使用独立临时目录，后续流式进程替换会进一步减少这类文件。
+
+三轮同产物对照的延迟变动均在 3.3% 以内。以下为修改前基线各轮中位数和修改后的逐轮变化。候选体积为 3,854,848 字节，基线为 3,854,336 字节，基线启动峰值内存三轮均为 5.1 MiB。测量仅覆盖这台机器和下列负载。
+
+| 负载 | 基线中位数（ms） | 候选相较基线 |
+|---|---|---|
+| 普通启动 | 4.96 / 5.05 / 5.15 | +1.59% / −0.72% / −0.28% |
+| 内置管道 | 5.39 / 6.86 / 5.54 | +3.62% / −18.89% / +0.67% |
+| 外部进程 | 20.96 / 21.36 / 22.11 | +0.73% / −1.94% / −5.12% |
+| 预热往返 | 1.15 / 1.16 / 1.20 | −2.11% / −1.90% / −5.80% |
+
+本地原始报告为 `target/prep-same-binary.json`、`target/prep-before-after.json` 和 `target/conformance-prep-after.json`。到其他机器复现时，用相同构建目标生成一份新的基线报告。
 
 <a id="v13"></a>
 
@@ -289,7 +309,7 @@ exit 7
 3. 对每个工作负载计算 `(候选中位数 / 基线中位数 - 1) × 100%`。若三轮中至少两轮超标，复跑并定位。若同一版本自测的波动也超过阈值，先排除测量噪声。
 4. 分别测量关闭增强、默认配置和全部增强。冷启动时的配置读取、按键时的解析、按 Tab 时的文件枚举要能独立计时。新增依赖或可选 Cargo feature 要记录对体积、首屏和非交互调用的影响。
 
-[现有基准脚本](../bench/readme_bench.py)覆盖脚本执行、进程树内存和预热协议。交互首屏、按键延迟与长时资源采样需在 B03、B04 和 R03 中新增。
+[基线工具](../bench/verify_baseline.py)已覆盖三轮非交互测量。[ConPTY 驱动](../tests/windows/conpty.py)可用于增加交互首屏和按键延迟测量。交互长时资源采样留到 R03。
 
 <a id="verify"></a>
 
@@ -318,44 +338,42 @@ python tests/windows/job_control.py $exe
 if ($LASTEXITCODE -ne 0) { throw '进程树测试失败' }
 python tests/compat-edge/standby.py $exe
 if ($LASTEXITCODE -ne 0) { throw '预热协议测试失败' }
+python tests/windows/terminal_smoke.py $exe
+if ($LASTEXITCODE -ne 0) { throw '终端冒烟测试失败' }
+python tests/compat-edge/procsub_cleanup.py $exe
+if ($LASTEXITCODE -ne 0) { throw '进程替换清理测试失败' }
 ```
 
 [Windows 旧专项测试](../tests/windows/wintest.py)目前会按映像名结束 `ping.exe`，可能影响其他任务。只在隔离的 CI 或测试虚拟机运行 `python tests/windows/wintest.py $exe --json target/wintest.json`。后续改用本次创建的进程句柄，参考 `job_control.py`。
 
 ### 10.2 纯 Windows 冒烟测试
 
-沿用上面的 `$exe`。只临时调整当前 PowerShell 进程的环境，运行后恢复。预期输出 `6` 与 `nested-ok`。这一步检查常用工具和自转发，完整隔离还需要 W10。
-
-```powershell
-$oldPath = $env:Path
-$oldSelf = $env:FLASH_SH_SELF_SH
-try {
-    $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-    $env:FLASH_SH_SELF_SH = $null
-    $out = & $exe -c 'set -eo pipefail; seq 1 3 | awk ''{s+=$1} END{print s}''; bash -c "echo nested-ok"'
-    if ($LASTEXITCODE -ne 0 -or ($out -join ',') -ne '6,nested-ok') {
-        throw "独立运行失败 $out"
-    }
-    $out
-} finally {
-    $env:Path = $oldPath
-    $env:FLASH_SH_SELF_SH = $oldSelf
-}
-```
-
-### 10.3 Windows 差分与性能
-
-沿用 `$exe`，将 `$ref` 设为真实 Git Bash 的绝对路径。先看完整文件模式报告，再按任务选取边界用例。`conformance` 当前有差异也可能返回 0，必须读取 JSON。`compat-edge` 若发现行为差异会返回 1，先核对报告内容。
+沿用上面的 `$exe`，将 `$ref` 设为 Git Bash 的绝对路径。以下命令记录候选与参照的身份和 SHA-256，并在只含 Windows 系统目录的 PATH 下运行内置管道及嵌套 Shell。进程内优化开启和关闭时均应得到 `6` 和 `nested-ok`。PATH 的变动仅作用于测试子进程。
 
 ```powershell
 $ref = 'C:\Program Files\Git\bin\bash.exe'
 if (!(Test-Path -LiteralPath $ref)) { throw '请设置 Git Bash 的绝对路径' }
-& $ref --version
-python tests/conformance/run.py $exe --ref $ref --json target/conformance-win.json
-if ($LASTEXITCODE -ne 0) { throw '差分运行器异常' }
+$target = 'x86_64-pc-windows-msvc' # 若实际使用其他目标构建，填写实际目标
+python bench/verify_baseline.py $exe --ref $ref --target $target --environment-only --json target/environment-windows.json
+if ($LASTEXITCODE -ne 0) { throw '环境验证失败' }
+```
+
+如需同时核对本机已安装的版本，可在命令末尾加上 `--installed "$env:LOCALAPPDATA\Programs\fl-bash\fsh.exe"`。完整安装隔离仍由 W10 验收。
+
+### 10.3 Windows 差分与性能
+
+沿用 `$exe` 和 `$ref`。`conformance --strict` 遇到行为差异或超时会返回 1，已识别的平台差异和缺少工具的用例仍会写入报告。判定依据是退出码和 stdout，stderr 单独保留以便诊断。已知差异也需要在改变相关行为后复核。`compat-edge` 若发现行为差异会返回 1。
+
+```powershell
+python tests/conformance/verify_runner.py $exe $ref
+if ($LASTEXITCODE -ne 0) { throw '差分运行器自检失败' }
+python tests/conformance/run.py $exe --ref $ref --strict --json target/conformance-win.json
+$conformanceExit = $LASTEXITCODE
+if (!(Test-Path -LiteralPath target/conformance-win.json)) { throw '差分报告未生成' }
 $report = Get-Content -Raw target/conformance-win.json | ConvertFrom-Json
-$report | Select-Object passed,total
-$report.results | Where-Object { -not $_.ok } | Select-Object name
+$report | Select-Object raw_passed,passed,total,counts
+$report.results | Where-Object { -not $_.ok } | Select-Object name,category,reason
+if ($conformanceExit -ne 0) { throw '差分验证失败，参见上方分类和 JSON 报告' }
 python tests/compat-edge/run.py $exe --ref $ref --suite all --only io/read-raw-crlf --json target/crlf.json
 ```
 
@@ -369,20 +387,28 @@ python tests/compat-edge/diff_baseline.py target/edge-before.json target/edge-af
 
 涉及管道与命令分发时，两版都追加 `--no-inproc`，另存报告。其他专项套件如 `stream-io`、`incremental` 和 `applet-data` 要单独运行，详见[边界测试说明](../tests/compat-edge/README.md)。
 
-以下基准需要 Git、Git Bash、Python、CMD 和 PowerShell 7。每轮更换 JSON 文件名，避免覆盖对照数据。脚本内置的启动负载与第 1 节的 `echo hi` 抽样不同。
+以下命令复跑 B04。第一行用同一候选做对照，检查测量波动。第二行需要事先将同一构建目标、编译器和优化参数编出的修改前二进制保存到 `target/flash-sh-prep-before.exe`。两条命令都会自动测三轮。后续运行可更换报告文件名以保留历次测量。
 
 ```powershell
-python bench/readme_bench.py --flash-sh $exe --gitbash $ref --pwsh pwsh.exe --warmup 3 --startup-runs 21 --runs 7 --json target/bench-candidate-1.json
+python bench/verify_baseline.py $exe --ref $ref --target $target --warmup 3 --runs 21 --json target/prep-same-binary.json
+if ($LASTEXITCODE -ne 0) { throw '同产物性能对照失败' }
+python bench/verify_baseline.py $exe --ref $ref --target $target --against target/flash-sh-prep-before.exe --warmup 3 --runs 21 --json target/prep-before-after.json
+if ($LASTEXITCODE -ne 0) { throw '修改前后性能对照失败' }
 ```
 
 ### 10.4 Linux 参照
 
-在独立 Linux CI 中运行，无需在 Windows 安装 WSL。先核对 `/bin/bash` 的版本，若系统版本不同，将 `ref` 改为固定的 GNU Bash 5.3 路径。检查运行器调用的 GNU 工具版本，尤其是 gawk 和 coreutils。
+在独立 Linux CI 中运行，无需在 Windows 安装 WSL。[CI 工作流](../.github/workflows/ci.yml)校验 GNU Bash 5.3 源码归档后构建参照，并设置 `REFERENCE_BASH`。本地 Linux 可按工作流的同样步骤设置该变量。复测时也应核对参照 PATH 中的工具版本，尤其是 gawk 和 coreutils。
 
 ```bash
-ref=/bin/bash
+ref="${REFERENCE_BASH:?请先按 CI 工作流构建 GNU Bash 5.3}"
+set -e
 "$ref" --version
-cargo build --release --locked && cargo test --release --locked
+cargo build --release --locked
+cargo test --release --locked
+python3 bench/verify_baseline.py target/release/flash-sh --ref "$ref" --target "$(rustc -vV | sed -n 's/^host: //p')" --environment-only --json target/environment-linux.json
+python3 tests/conformance/verify_runner.py target/release/flash-sh "$ref"
+python3 tests/compat-edge/procsub_cleanup.py target/release/flash-sh
 python3 tests/conformance/run.py target/release/flash-sh --ref "$ref" --json target/conformance-linux.json
 python3 tests/compat-edge/run.py target/release/flash-sh --ref "$ref" --suite stream-io --json target/stream-linux.json
 ```
