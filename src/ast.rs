@@ -172,6 +172,8 @@ pub enum Compound {
     Subshell(Program),
     If(Vec<(Program, Program)>, Option<Program>),
     For(String, Option<Vec<Word>>, Program),
+    Select(String, Option<Vec<Word>>, Program),
+    Coproc(String, Arc<Command>),
     /// init, cond, step, body, line of `for` (for error messages and $LINENO)
     ArithFor(Word, Word, Word, Program, usize),
     While(Program, Program, bool /* until */),

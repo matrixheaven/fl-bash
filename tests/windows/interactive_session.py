@@ -361,6 +361,49 @@ def main():
             send(c, "exit")
             assert c.exit_code() == 0
         assert (work / "output.txt").read_bytes().splitlines() == [b"OUT=redirected"]
+
+        with session("job notification and foreground input") as c:
+            prompt(c)
+            send(c, "set -m; { exit 23; } & finished=$!")
+            for _ in range(20):
+                if c.expect(rb"(\[[0-9]+\] +Exit 23 )|v13>", plain=True).group(1):
+                    prompt(c)
+                    break
+                send(c, "sleep 0.05")
+            else:
+                raise AssertionError("background completion was not reported")
+            send(c, 'wait "$finished"')
+            prompt(c)
+            status(c, 23)
+            prompt(c)
+            send(c, r'''{ IFS= read -r value; printf 'FG-GOT=%s\n' "$value"; exit 17; } &''')
+            prompt(c)
+            send(c, "jobs -n")
+            result(c, "[1]+  Running                 { ... } &")
+            prompt(c)
+            send(c, "jobs -n")
+            prompt(c)
+            send(c, "printf '%s-%s\n' EDIT STILL-OWNS-INPUT")
+            result(c, "EDIT-STILL-OWNS-INPUT")
+            prompt(c)
+            send(c, "fg %+")
+            c.expect(rb"\{ \.\.\. \}\r?\n", plain=True)
+            send(c, "read by the foreground job")
+            result(c, "FG-GOT=read by the foreground job")
+            prompt(c)
+            status(c, 17)
+            prompt(c)
+            send(c, "{ sleep 30; } & fg %+")
+            c.expect(rb"\{ \.\.\. \}\r?\n", plain=True)
+            c.interrupt()
+            prompt(c)
+            status(c, 130)
+            prompt(c)
+            send(c, "exit 0")
+            assert c.exit_code() == 0
+            assert len(re.findall(r"\[\d+\] +Exit 23 ", c.transcript())) == 1
+            assert len(re.findall(r"\[\d+\]\+ +Running ", c.transcript())) == 1
+
         # Interleave two sessions, saving both append sets under the history lock.
         with session("concurrent history A") as a, session("concurrent history B") as b:
             for c, value in [(a, "session-a"), (b, "session-b")]:

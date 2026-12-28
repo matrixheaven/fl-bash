@@ -1051,10 +1051,15 @@ fn upstream_and_downstream_compat_regressions() {
     assert!(!gs_lines.contains(&"/"), "globstar **/ must not emit '/': {:?}", gs_lines);
     assert!(gs_lines.contains(&"gs/") && gs_lines.contains(&"gs/sub/"), "{:?}", gs_lines);
 
-    // P2: select parse error & exec <builtin>
-    let (_, e, rc) = run_with_err("select x in a b; do echo $x; done", &td);
+    // Select reads a fixed fixture and rejects malformed syntax.
+    std::fs::write(td.join("choices"), b"2\n").unwrap();
+    let (o, e, rc) = run_with_err(
+        r#"select x in a b; do printf '%s:%s\n' "$REPLY" "$x"; break; done < choices"#,
+        &td,
+    );
+    assert_eq!((o.as_slice(), e.as_str(), rc), (b"2:b\n".as_slice(), "1) a\n2) b\n#? ", 0));
+    let (_, _, rc) = run_with_err("select x in a b; echo $x; done", &td);
     assert_ne!(rc, 0);
-    assert!(e.contains("select"), "{:?}", e);
     assert_eq!(out("exec echo from_exec; echo never"), "from_exec\n");
 
     // FB-04: grep non-UTF-8 fallback + Unicode preservation

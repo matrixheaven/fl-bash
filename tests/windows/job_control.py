@@ -155,8 +155,20 @@ class WindowsJobs(unittest.TestCase):
         return path
 
     def actors(self, run):
+        path = self.marker(run, 'pids')
+        deadline = clock() + 1
+        while True:
+            try:
+                pids = json.loads(path.read_text())
+                break
+            except PermissionError:
+                # Windows can expose the new name before the renaming handle
+                # closes. Retry opening the published marker, not the job.
+                if clock() >= deadline or run.p.poll() is not None:
+                    raise
+                time.sleep(0.005)
         handles = []
-        for pid in json.loads(self.marker(run, 'pids').read_text()):
+        for pid in pids:
             if pid is None:
                 handles.append(None)
                 continue

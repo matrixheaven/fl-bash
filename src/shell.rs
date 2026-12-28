@@ -928,8 +928,25 @@ pub struct RareShell {
     pub test_v: Vec<(String, bool)>,
     pub hash_tbl: HashMap<String, String>,
     pub aliases: HashMap<String, String>,
+    coprocs: HashMap<String, CoprocFds>,
     pub arith_warns: Vec<String>,
     pub exit_trap_status: Option<i32>,
+}
+
+#[derive(Clone)]
+struct CoprocFds {
+    pid: u32,
+    ends: [(usize, std::sync::Weak<File>); 2],
+}
+
+impl CoprocFds {
+    fn close(&self, io: &mut Io) {
+        for (fd, end) in &self.ends {
+            if end.upgrade().zip(io.get_fd(*fd)).is_some_and(|(end, f)| Arc::ptr_eq(&end, f)) {
+                io.set_fd(*fd, None);
+            }
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -2337,7 +2354,11 @@ impl Shell {
         let id = sub.bashpid;
         let ao = Arc::clone(ao);
         let mut io2 = io.clone();
-        let ctl = Arc::new(crate::jobs::JobCtl::default());
+        let ctl = Arc::new(crate::jobs::JobCtl {
+            foreground: Some(Arc::new(std::sync::atomic::AtomicBool::new(false))),
+            wait_for_foreground_input: self.opts.interactive,
+            ..Default::default()
+        });
         let ctl2 = ctl.clone();
         // runs alongside this shell: never defer `read`'s hand-back on what it can reach; and
         // everything this shell printed so far must come out before the job's output
@@ -3096,6 +3117,136 @@ impl Shell {
         }
     }
 
+    fn run_coproc(&mut self, name: &str, cmd: &Arc<Command>, io: &mut Io) -> R<i32> {
+        let pid_var = format!("{name}_PID");
+        for var in [name, &pid_var] {
+            if self.lookup(var).is_some_and(|v| v.readonly) {
+                self.err_kv2(io, "coproc", &var, "readonly variable");
+                return Ok(1);
+            }
+        }
+        let ((read, child_out), (child_in, write)) = match make_pipe().and_then(|a| make_pipe().map(|b| (a, b))) {
+            Ok(pipes) => pipes,
+            Err(e) => return self.redir_errmsg(io, RedirErr::Msg(format!("coproc: {}", io_err_text(&e)))),
+        };
+        flush_out();
+        builtins::hand_off(io);
+        let mut sub = self.subshell_clone();
+        let pid = sub.bashpid;
+        let mut worker_io = io.clone();
+        if let Some(r) = self.rare.as_deref() {
+            for old in r.coprocs.values() { old.close(&mut worker_io); }
+        }
+        worker_io.set_fd(0, Some(Arc::new(child_in)));
+        worker_io.set_fd(1, Some(Arc::new(child_out)));
+        let job = Arc::new(crate::jobs::JobCtl::default());
+        let worker = Arc::clone(&job);
+        let cmd = Arc::clone(cmd);
+        let handle = match std::thread::Builder::new().spawn(move || {
+            crate::jobs::set_current(Some(worker));
+            if let Some(input) = worker_io.get_fd(0) { builtins::register_owned(input); }
+            let _um = crate::umask::scope(sub.umask);
+            let st = match sub.run_stage(&cmd, &mut worker_io) {
+                Ok((s, _)) | Err(Flow::Exit(s) | Flow::Return(s) | Flow::CmdAbort(s) | Flow::ArithAbort(s) | Flow::IntArith(s)) => s,
+                Err(_) => 0,
+            };
+            sub.status = st;
+            let st = sub.run_exit_trap(&mut worker_io).unwrap_or(st);
+            sub.finish_procsub_jobs(&mut worker_io);
+            run_outsubs_since(0, true);
+            flush_out();
+            st
+        }) {
+            Ok(handle) => handle,
+            Err(e) => return self.redir_errmsg(io, RedirErr::Msg(format!("coproc: {}", io_err_text(&e)))),
+        };
+        self.jobs.add(pid, crate::jobs::Kind::Thread(Some(handle)), job, format!("coproc {name}"));
+        self.last_bg = Some(pid);
+
+        if let Some(old) = self.rare.get_or_insert_with(Default::default).coprocs.remove(name) {
+            old.close(io);
+        }
+        let read = Arc::new(read);
+        let write = Arc::new(write);
+        builtins::register_owned(&read);
+        let rfd = io.alloc_fd();
+        io.set_fd(rfd, Some(Arc::clone(&read)));
+        let wfd = io.alloc_fd();
+        io.set_fd(wfd, Some(Arc::clone(&write)));
+        let ends = [(rfd, Arc::downgrade(&read)), (wfd, Arc::downgrade(&write))];
+        if let Err(err) = self.set_array(name, vec![rfd.to_string(), wfd.to_string()])
+            .and_then(|_| self.set_var_int(&pid_var, pid as i64))
+        {
+            CoprocFds { pid, ends }.close(io);
+            self.err_kv(io, "coproc", &err);
+            return Ok(1);
+        }
+        self.rare.get_or_insert_with(Default::default).coprocs.insert(name.into(), CoprocFds { pid, ends });
+        Ok(0)
+    }
+
+    pub(crate) fn close_coprocs_after_wait(&mut self, io: &mut Io, pid: Option<u32>) {
+        let Some(rare) = self.rare.as_deref_mut() else { return };
+        rare.coprocs.retain(|_, fds| {
+            if pid.is_none_or(|p| p == fds.pid) {
+                fds.close(io);
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    fn run_select(&mut self, var: &str, items: &Option<Vec<Word>>, body: &Program, io: &mut Io) -> R<i32> {
+        if !crate::parser::is_name(var) {
+            self.err_kv2(io, "select", &var, "not a valid identifier");
+            return Ok(1);
+        }
+        let values = match items {
+            Some(words) => self.expand_words(words, io)?,
+            None => self.pos.clone(),
+        };
+        if values.is_empty() { return Ok(0); }
+        let digits = values.len().to_string().len();
+        let mut menu = String::new();
+        use std::fmt::Write as _;
+        for (i, value) in values.iter().enumerate() {
+            let _ = writeln!(menu, "{:>digits$}) {value}", i + 1);
+        }
+        self.loop_depth += 1;
+        let result = (|| {
+            let mut menu_needed = true;
+            loop {
+                if menu_needed { io.err(&menu); }
+                io.err(&self.get_str("PS3").unwrap_or_else(|| "#? ".into()));
+                if builtins::read_fast(self, &["-r", "REPLY"], Some(""), io)? != 0 {
+                    io.out("\n");
+                    return Ok(1);
+                }
+                let reply = self.get_str("REPLY").unwrap_or_default();
+                menu_needed = reply.is_empty();
+                if menu_needed { continue; }
+                let value = reply.trim().parse::<usize>().ok().and_then(|n| n.checked_sub(1))
+                    .and_then(|i| values.get(i)).cloned().unwrap_or_default();
+                if let Err(e) = self.set_var_str(var, &value) {
+                    self.err_kv(io, "select", &e);
+                    return Ok(1);
+                }
+                match self.run_program(body, io) {
+                    Ok(_) | Err(Flow::Continue(1)) => {}
+                    Err(Flow::Break(1)) => return Ok(0),
+                    Err(Flow::BreakErr(1)) => return Ok(1),
+                    Err(Flow::Break(n)) => return Err(Flow::Break(n - 1)),
+                    Err(Flow::BreakErr(n)) => return Err(Flow::BreakErr(n - 1)),
+                    Err(Flow::Continue(n)) => return Err(Flow::Continue(n - 1)),
+                    Err(e) => return Err(e),
+                }
+            }
+        })();
+        self.loop_depth -= 1;
+        result
+    }
+
     fn start_pipe_procsub(&mut self, prog: &Arc<Program>, input: bool, io: &Io,
                           foreground: Option<Arc<std::sync::atomic::AtomicBool>>) -> Result<(Fd, u32), RedirErr> {
         let (rd, wr) = make_pipe().map_err(|e| RedirErr::Msg(format!("pipe: {}", io_err_text(&e))))?;
@@ -3250,6 +3401,8 @@ impl Shell {
                 Ok(st)
             }
             Compound::For(var, items, body) => self.run_for(var, items, body, io),
+            Compound::Select(var, items, body) => self.run_select(var, items, body, io),
+            Compound::Coproc(name, cmd) => self.run_coproc(name, cmd, io),
             Compound::ArithFor(init, cond, step, body, line) => self.run_arith_for(init, cond, step, body, *line, io),
             Compound::Case(word, arms) => self.run_case(word, arms, io),
             Compound::Cond(e, line) => {
@@ -7483,6 +7636,9 @@ impl Shell {
                 Ok(st)
             }
             Err(e) => {
+                if let Some(sig) = crate::jobs::cancelled() {
+                    return Ok(128 + sig);
+                }
                 self.errf(io, format_args!("{}: {}", argv[0], e));
                 Ok(if e.kind() == std::io::ErrorKind::NotFound { 127 } else { 126 })
             }
@@ -9683,6 +9839,14 @@ pub(crate) fn spawn_with_io_keep(
     builtins::hand_off(io);
     flush_out();
     proc::configure(cmd);
+    // Cancellation and process publication use the same lock. Without it a
+    // short-lived parent could exit between the OS spawn and PID registration,
+    // leaving an untracked child with copies of the shell's pipes.
+    let job = crate::jobs::current();
+    let mut children = job.as_ref().map(|ctl| ctl.children.lock().unwrap());
+    if crate::jobs::cancelled().is_some() {
+        return Err(std::io::ErrorKind::Interrupted.into());
+    }
     #[cfg(windows)]
     let c = proc::spawn(cmd, io, kind, keep_desc)?;
     #[cfg(not(windows))]
@@ -9778,7 +9942,7 @@ pub(crate) fn spawn_with_io_keep(
         child
     };
     proc::register(&c);
-    crate::jobs::note_child(c.id());
+    if let Some(children) = &mut children { children.push(c.id()); }
     Ok(c)
 }
 

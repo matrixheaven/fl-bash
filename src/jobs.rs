@@ -25,6 +25,7 @@ pub struct JobCtl {
     pub cancel: AtomicI32,
     pub children: Mutex<Vec<u32>>,
     pub foreground: Option<Arc<AtomicBool>>,
+    pub wait_for_foreground_input: bool,
 }
 
 thread_local! {
@@ -58,17 +59,6 @@ pub fn cancelled() -> Option<i32> {
     CUR.with(|c| c.borrow().as_ref().map(|j| j.cancel.load(Ordering::SeqCst)).filter(|&s| s != 0))
 }
 
-/// Called after every process start: remember it under the running job (if any).
-pub fn note_child(pid: u32) {
-    if let Some(j) = current() {
-        let sig = j.cancel.load(Ordering::SeqCst);
-        j.children.lock().unwrap().push(pid);
-        if sig != 0 {
-            signal_pgid(pid, sig);
-        }
-    }
-}
-
 /// Called when a child process is reaped so its PID is not later signalled after OS PID reuse.
 pub fn unnote_child(pid: u32) {
     if let Some(j) = current() {
@@ -93,6 +83,7 @@ pub struct Entry {
     pub ctl: Arc<JobCtl>,
     pub cmd: String,
     pub status: Option<i32>,
+    pub running_reported: bool,
     pub procsub: bool,
     pub procsub_input: bool,
 }
@@ -167,10 +158,32 @@ impl Clone for Table {
 }
 
 impl Table {
+    pub fn current_indices(&self) -> impl Iterator<Item = usize> + '_ {
+        self.list.iter().enumerate().rev().filter_map(|(i, e)| (!e.procsub).then_some(i))
+    }
+
+    pub fn notify_completed(&mut self, io: &crate::shell::Io) {
+        let mut i = 0;
+        while i < self.list.len() {
+            if !self.list[i].poll() || matches!(self.list[i].kind, Kind::Inherited) {
+                i += 1;
+                continue;
+            }
+            let e = &self.list[i];
+            if !e.procsub {
+                let state = if e.status == Some(0) { "Done".to_string() }
+                    else { format!("Exit {}", e.status.unwrap_or(1)) };
+                io.errf(format_args!("[{}]  {:<24}{}\n", e.num, state, e.cmd.trim_end_matches(" &")));
+            }
+            self.reap(i);
+        }
+    }
+
     pub fn inherit(&mut self, parent: &Self) {
         self.list.extend(parent.list.iter().map(|e| Entry {
             num: e.num, pid: e.pid, kind: Kind::Inherited,
-            ctl: e.ctl.clone(), cmd: e.cmd.clone(), status: e.status, procsub: e.procsub, procsub_input: e.procsub_input,
+            ctl: e.ctl.clone(), cmd: e.cmd.clone(), status: e.status, running_reported: e.running_reported,
+            procsub: e.procsub, procsub_input: e.procsub_input,
         }));
     }
 
@@ -217,27 +230,24 @@ impl Table {
         self.own_jobs();
         // Process IDs can be reused after the OS child has been reaped.
         if matches!(kind, Kind::Child(_)) { self.done.retain(|e| e.0 != pid); }
-        let num = self.list.iter().map(|e| e.num).max().unwrap_or(0) + 1;
-        self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, procsub: procsub.is_some(), procsub_input: procsub == Some(true) });
+        let num = if procsub.is_some() { 0 } else { self.list.iter().map(|e| e.num).max().unwrap_or(0) + 1 };
+        self.list.push(Entry { num, pid, kind, ctl, cmd, status: None, running_reported: false,
+            procsub: procsub.is_some(), procsub_input: procsub == Some(true) });
         num
     }
     /// Resolve a job spec (`%1`, `%%`, `%+`, `%-`, `%name`, `%?text`) or a pid to an index.
     pub fn find(&self, spec: &str) -> Option<usize> {
         if let Some(s) = spec.strip_prefix('%') {
-            let n = self.list.len();
-            if n == 0 {
-                return None;
-            }
             return match s {
-                "" | "%" | "+" => Some(n - 1),
-                "-" => Some(if n >= 2 { n - 2 } else { n - 1 }),
+                "" | "%" | "+" => self.current_indices().next(),
+                "-" => self.current_indices().nth(1).or_else(|| self.current_indices().next()),
                 _ => {
                     if let Ok(k) = s.parse::<usize>() {
-                        self.list.iter().position(|e| e.num == k)
+                        self.list.iter().position(|e| !e.procsub && e.num == k)
                     } else if let Some(t) = s.strip_prefix('?') {
-                        self.list.iter().position(|e| e.cmd.contains(t))
+                        self.list.iter().position(|e| !e.procsub && e.cmd.contains(t))
                     } else {
-                        self.list.iter().position(|e| e.cmd.starts_with(s))
+                        self.list.iter().position(|e| !e.procsub && e.cmd.starts_with(s))
                     }
                 }
             };
@@ -438,6 +448,7 @@ pub fn simple_cmd_src(sc: &SimpleCmd) -> String {
 pub fn command_src(c: &Command) -> String {
     match c {
         Command::Simple(sc) => simple_cmd_src(sc),
+        Command::Compound(Compound::Coproc(name, _), _) => format!("coproc {} {{ ... }}", name),
         Command::Compound(..) => "{ ... }".into(),
         Command::FuncDef(n, _, src) => format!("{} () {}", n, src),
     }

@@ -321,6 +321,14 @@ impl Checker {
                         self.add_feature("for");
                         self.deny("for loop is fail-closed in read-only mode");
                     }
+                    Compound::Select(..) => {
+                        self.add_feature("select");
+                        self.deny("select reads interactive input and runs a loop body");
+                    }
+                    Compound::Coproc(..) => {
+                        self.add_feature("coproc");
+                        self.deny("coproc starts a background command with writable pipes");
+                    }
                     Compound::While(_, _, until) => {
                         self.add_feature(if *until { "until" } else { "while" });
                         self.deny("while/until loop is fail-closed in read-only mode");

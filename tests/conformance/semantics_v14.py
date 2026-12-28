@@ -1,5 +1,6 @@
-"""Verify fd tests, shell options, byte handling, masks and checksum manifests."""
+"""Verify shell options, descriptors, byte handling, manifests and new syntax."""
 
+import json
 from pathlib import Path
 import shlex
 import stat
@@ -11,8 +12,8 @@ import tempfile
 WINDOWS = sys.platform == "win32"
 
 
-def run(exe, cwd, script, data=None):
-    return subprocess.run([exe, "--noprofile", "--norc", "-c", script], cwd=cwd,
+def run(exe, cwd, script, data=None, flags=()):
+    return subprocess.run([exe, "--noprofile", "--norc", *flags, "-c", script], cwd=cwd,
                           stdin=subprocess.DEVNULL if data is None else None,
                           input=data, capture_output=True, timeout=12)
 
@@ -31,6 +32,7 @@ def physical(fsh, cwd):
         (cwd / "link").symlink_to("actual/child", target_is_directory=True)
     expect(fsh, cwd, """
         set -e
+        cd -P .
         base=$PWD
         cd link
         [[ $PWD == "$base/link" ]]
@@ -116,17 +118,68 @@ def checksums(fsh, reference, cwd):
                        b"lf: OK\nwith space: OK\nbinary: OK\n")
 
 
+def new_syntax(fsh, reference, cwd):
+    cases = [
+        (r'''PS3='pick> '; select word in one two; do
+            printf '[%s,%s]\n' "$REPLY" "$word"; [[ $word == two ]] && break
+        done''', b"\n7\n2\n", (0, b"[7,]\n[2,two]\n", b"1) one\n2) two\npick> 1) one\n2) two\npick> pick> ")),
+        ("PS3='pick> '; select word in one two; do :; done", b"",
+         (1, b"\n", b"1) one\n2) two\npick> ")),
+        (r'''set -e; coproc cat
+            p=$COPROC_PID; r=${COPROC[0]}; w=${COPROC[1]}
+            printf 'one\n' >&"$w"; IFS= read -r line <&"$r"
+            exec {w}>&-; wait "$p"; printf '[%s]\n' "$line"
+        ''', None, (0, b"[one]\n", b"")),
+    ]
+    for script, data, expected in cases:
+        for exe in (reference, fsh):
+            result = run(exe, cwd, script, data)
+            assert (result.returncode, result.stdout, result.stderr) == expected, result
+
+    # Named coprocesses transfer more than the capacity of either pipe. Close
+    # the original input descriptor before draining output so cat sees EOF.
+    (cwd / "bulk").write_bytes(bytes(range(256)) * 1024)
+    expect(fsh, cwd, r'''
+        set -e
+        coproc WORK { cat; exit 19; }
+        p=$WORK_PID; r=${WORK[0]}; w=${WORK[1]}
+        cat bulk >&"$w"
+        exec {w}>&-
+        cat <&"$r" > roundtrip
+        if wait "$p"; then exit 90; else [[ $? == 19 ]]; fi
+        coproc AGAIN { echo ready; }
+        p=$AGAIN_PID; new=${AGAIN[0]}; input=${AGAIN[1]}
+        [[ $r == "$new" ]]
+        IFS= read -r line <&"$new"
+        wait "$p"
+        printf '%s\n' "$line"
+    ''', b"ready\n")
+    assert (cwd / "roundtrip").read_bytes() == (cwd / "bulk").read_bytes()
+    for feature, syntax in [
+        ("select", "select x in one; do : > touched; done"),
+        ("coproc", "coproc WORK { : > touched; }"),
+    ]:
+        result = run(fsh, cwd, syntax, flags=("-n",))
+        assert (result.returncode, result.stdout, result.stderr) == (0, b"", b""), result
+        result = run(fsh, cwd, syntax, flags=("--inspect",))
+        assert result.returncode == 0 and feature in json.loads(result.stdout)["features"], result
+        result = run(fsh, cwd, syntax, flags=("--check=read-only",))
+        assert result.returncode == 1, result
+        assert not (cwd / "touched").exists()
+
+
 def main():
     fsh, reference = (str(Path(value).resolve(strict=True)) for value in sys.argv[1:])
     with tempfile.TemporaryDirectory(prefix="fsh-v14-") as directory:
-        cwd = Path(directory)
+        cwd = Path(directory).resolve(strict=True)
         expect(fsh, cwd, "echo x | (test -p /dev/stdin && echo pipe); test ! -p /dev/stdin",
                b"pipe\n")
         physical(fsh, cwd)
         line_endings(fsh, cwd)
         masks(fsh, cwd)
         checksums(fsh, reference, cwd)
-    print("Virtual descriptors, physical paths, line endings, masks and checksum manifests passed.")
+        new_syntax(fsh, reference, cwd)
+    print("Virtual descriptors, options, line endings, masks, manifests, select and coproc passed.")
 
 
 if __name__ == "__main__":

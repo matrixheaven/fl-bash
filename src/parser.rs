@@ -882,10 +882,13 @@ impl Parser {
             return self.finish_compound(Compound::While(cond, body, true));
         }
         if self.eat_keyword("for") {
-            return self.parse_for();
+            return self.parse_for(false);
         }
-        if self.at_keyword("select") {
-            return self.err("select: interactive select loop is not supported");
+        if self.eat_keyword("select") {
+            return self.parse_for(true);
+        }
+        if self.eat_keyword("coproc") {
+            return self.parse_coproc();
         }
         if self.eat_keyword("case") {
             return self.parse_case();
@@ -1006,10 +1009,40 @@ impl Parser {
         self.finish_compound(Compound::If(arms, els))
     }
 
-    fn parse_for(&mut self) -> PResult<Command> {
+    fn parse_coproc(&mut self) -> PResult<Command> {
+        self.skip_blanks();
+        let start = self.pos;
+        let mut name = "COPROC".to_string();
+        if !self.coproc_compound_start() {
+            while self.peek().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
+                self.pos += 1;
+            }
+            let end = self.pos;
+            self.skip_blanks();
+            if end != self.pos && self.coproc_compound_start() {
+                let candidate: String = self.s[start..end].iter().collect();
+                if is_name(&candidate) {
+                    name = candidate;
+                } else {
+                    self.pos = start;
+                }
+            } else {
+                self.pos = start;
+            }
+        }
+        let cmd = Arc::new(self.parse_command()?);
+        Ok(Command::Compound(Compound::Coproc(name, cmd), Vec::new()))
+    }
+
+    fn coproc_compound_start(&self) -> bool {
+        self.peek() == Some('(') || ["{", "if", "for", "while", "until", "select", "case", "[["]
+            .into_iter().any(|kw| self.at_keyword(kw))
+    }
+
+    fn parse_for(&mut self, select: bool) -> PResult<Command> {
         let for_line = self.line();
         self.skip_blanks();
-        if self.starts_with("((") {
+        if !select && self.starts_with("((") {
             self.pos += 2;
             let mut exprs = vec![];
             for i in 0..3 {
@@ -1074,7 +1107,11 @@ impl Parser {
             }
         }
         let body = self.parse_do_group()?;
-        self.finish_compound(Compound::For(name, items, body))
+        self.finish_compound(if select {
+            Compound::Select(name, items, body)
+        } else {
+            Compound::For(name, items, body)
+        })
     }
 
     fn parse_case(&mut self) -> PResult<Command> {

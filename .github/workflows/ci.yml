@@ -90,7 +90,7 @@ jobs:
           python3 -c 'import json; d = json.load(open("target/conformance-linux.json", encoding="utf-8")); print("### Linux Conformance vs GNU Bash 5.3"); print(d["counts"])' >> "$GITHUB_STEP_SUMMARY"
           exit "$result"
 
-      - name: Descriptor, options, byte and manifest regressions
+      - name: Shell syntax, descriptor, option and byte regressions
         run: python3 tests/conformance/semantics_v14.py target/release/flash-sh "$REFERENCE_BASH"
 
       - name: Upload test reports
@@ -187,6 +187,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\classic_console.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\unicode_console.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\terminal_lifetime.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\compat-edge\standby.py target\release\flash-sh.exe
@@ -216,7 +218,7 @@ jobs:
           "- Result categories $($j.counts | ConvertTo-Json -Compress)" >> $env:GITHUB_STEP_SUMMARY
           exit $result
 
-      - name: Descriptor, options, byte and manifest regressions
+      - name: Shell syntax, descriptor, option and byte regressions
         run: python tests/conformance/semantics_v14.py target/release/flash-sh.exe "$env:GIT_BASH"
 
       - name: Upload test reports
