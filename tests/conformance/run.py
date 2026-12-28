@@ -17,6 +17,24 @@ WINDOWS = os.name == "nt"
 PLATFORM_CASES = {
     "p3-defer-crlf-lines": ("read strips CR on Windows", "2\n2\n", "1\n1\n"),
 }
+# Recorded compatibility gaps. Scope each entry to the host and both full
+# stdout strings, with zero status and empty stderr on both sides.
+UMASK_FILE_MODES = "a 644\nd 755\nd/e 755\nr 644\nc 644\nt 644\next 644\nb 644\n"
+KNOWN_CASES = {
+    ("win32", "umask-subshell-applies"): (
+        "an external sh does not inherit the subshell umask on Windows (C05)",
+        "0077\n0077\n0022\n" + UMASK_FILE_MODES,
+        "0022\n0077\n0022\n" + UMASK_FILE_MODES,
+    ),
+    ("win32", "umask-cp-new-and-existing"): (
+        "native cp and Git Bash cp report different Windows file modes (W04)",
+        "new 640\nold 640\n", "new 644\nold 644\n",
+    ),
+    ("linux", "p4-defer-test-t-and-p"): (
+        "test -p /dev/stdin checks the inherited descriptor instead of the pipeline (C01)",
+        "notty\npipe\n12\n", "notty\nnopipe\n12\n",
+    ),
+}
 MISSING_STAT = {
     "umask-subshell-applies": ("0022\n0077\n0022\n", ("chmod", "stat")),
     "umask-cmdsubst-pipeline": ("0007\n0022\n", ("stat",)),
@@ -96,11 +114,17 @@ def run(shell, script, directory, mode, timeout):
     return raw, raw
 
 
-def classify(name, bash, flash, raw_match, windows):
+def classify(name, bash, flash, raw_match, platform):
+    windows = platform == "win32"
     if "TIMEOUT" in (bash[0], flash[0]):
         return "timeout", "one or both shells reached the deadline"
     if bash[:2] == flash[:2]:
         return ("match", "") if raw_match else ("normalized-match", "runner script paths differ")
+    known = KNOWN_CASES.get((platform, name))
+    if known:
+        reason, before, after = known
+        if bash == (0, before, "") and flash == (0, after, ""):
+            return "known-difference", reason
     if windows and bash[0] == flash[0] == 0:
         if name in PLATFORM_CASES:
             reason, before, after = PLATFORM_CASES[name]
@@ -134,7 +158,7 @@ def main():
     parser.add_argument("--json", type=Path)
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--cases", type=Path, default=HERE / "cases.txt")
-    parser.add_argument("--strict", action="store_true", help="fail on unexpected differences")
+    parser.add_argument("--strict", action="store_true", help="fail on unexpected differences or timeouts")
     args = parser.parse_args()
     flash, ref = args.flash.resolve(), args.ref.resolve()
     if not flash.is_file() or not ref.is_file() or flash.samefile(ref):
@@ -153,7 +177,7 @@ def main():
                 raw[label], normalized[label] = run(shell, script, Path(directory), args.mode, args.timeout)
         bash, candidate = normalized["bash"], normalized["flash"]
         raw_match = raw["bash"][:2] == raw["flash"][:2] and raw["bash"][0] != "TIMEOUT"
-        category, reason = classify(name, bash, candidate, raw_match, WINDOWS)
+        category, reason = classify(name, bash, candidate, raw_match, sys.platform)
         ok = category in ("match", "normalized-match")
         results.append(dict(name=name, ok=ok, raw_match=raw_match, category=category,
                             reason=reason, stderr_match=bash[2] == candidate[2],

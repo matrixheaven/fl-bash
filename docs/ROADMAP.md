@@ -120,7 +120,7 @@
 ## 3. 准备工作 · 先让每次修改都能验证
 
 - [x] **B01 固定测试环境。** 记录构建、系统、产物和参照程序，并在两种 PATH 环境下验证候选。Linux CI 使用固定 SHA-256 校验值的 GNU Bash 5.3 源码构建参照。
-- [x] **B02 整理差分报告。** 保留原始结果，单独报告规范化一致、参照或候选缺少工具、超时、平台差异和其余行为差异。严格模式会因意外差异和超时失败。
+- [x] **B02 整理差分报告。** 保留原始结果，单独报告规范化一致、参照或候选缺少工具、超时、平台差异、已知兼容缺口和其余行为差异。Windows 和 Linux CI 的严格模式均会因意外差异和超时失败。
 - [x] **B03 建立交互测试驱动。** ConPTY 驱动支持按键、等待特定输出、调整窗口和发送 Ctrl+C。它使用临时工作目录和独立 HOME，失败时保留去掉终端控制序列和测试路径的记录。
 - [x] **B04 锁定资源基线。** 三轮测量覆盖普通启动、内置管道、外部进程和预热协议。报告包含原始样本、输出校验、体积及进程树峰值内存。
 - [x] **B05 修复超时和中断后的临时文件残留。** 在退出前清理本次进程替换创建的文件。测试覆盖正常退出、超时、Ctrl+C、嵌套和并发会话。
@@ -130,6 +130,7 @@
 实现提交 `d013331`。本地参照为 Git Bash 5.3.20，目标为 `x86_64-pc-windows-msvc`，Rust 1.100.1，PowerShell 7.7.1。候选与已安装的 `fsh.exe` 分别核对了 `$BASH` 和 `$BASH_VERSION`。仅保留 Windows 系统目录的 PATH 下，内置管道和嵌套 Shell 在开启及关闭进程内优化时均通过。[环境和性能记录工具](../bench/verify_baseline.py)
 
 - **差分。** Git Bash 对照原始一致 479/490，规范化后 483/490。剩余 7 项包含 3 项 Windows 行为差异、3 项候选缺少工具和 1 项参照缺少 jq。故意改变退出码与两端同时超时，均由严格模式判为失败。[运行器验证](../tests/conformance/verify_runner.py)
+- **CI 差分基线。** Windows CI 的 PATH 包含本机测试缺少的工具，规范化后为 485/490。两项 `umask` 差异与上次 CI 的退出码和输出相同，分别由 C05 和 W04 跟踪。Linux 固定参照 GNU Bash 5.3.0 后为 489/490，剩余 `p4-defer-test-t-and-p` 检查了错误的标准输入描述符，由 C01 跟踪。三项只有在平台、退出码及两个输出流都符合记录时才归类为 `known-difference`，仍保留在报告中。
 - **终端。** 回显、100 → 72 列缩放、Ctrl+C 和两种启动形式均通过。当前 `fsh` 和 `fsh -i` 的 `$-` 都没有 `i`。I01 实现后在 CI 将冒烟测试切换为 `--expect-interactive`。[终端冒烟测试](../tests/windows/terminal_smoke.py)
 - **清理。** 用旧二进制复现超时及 Ctrl+C 均可留下 `.ps` 文件。新二进制在同样测试中只保留预先放入的哨兵文件。调用外部 Python 按路径打开临时文件仍能成功，超时时待执行的输出消费者不会被启动。[清理测试](../tests/compat-edge/procsub_cleanup.py)
 - **基础回归。** Windows Rust 164 项、内置 jq 181 项、Windows 进程树 35 项及预热 5 项通过。
@@ -199,6 +200,7 @@ exit 7
 ### 5.1 先处理已复现的差异
 
 - [ ] **C01 输入进程替换。** 在 B05 后，对比 `head -n 1 <(producer)` 和 `head -n 1 < <(producer)`。前者当前经临时文件，后者已有实时管道。先让支持流式读取的内置工具直接消费管道，再验证外部程序能否打开命名管道。对必须随机访问或多次打开文件的工具保留文件回退，列出适用条件。
+  - 修复 Linux 的 `p4-defer-test-t-and-p`。当宿主标准输入指向 `/dev/null`，而当前命令的标准输入来自管道时，`test -p /dev/stdin` 应检查当前命令的标准输入并返回成功。
 - [ ] **C02 输出进程替换。** 同时检查 `tee >(consumer)`、`> >(consumer)`、持久 `exec` 重定向、多个消费者和嵌套管道。验证关闭最后一个写端后才交付 EOF，提前关闭读端不会永久阻塞。对照 GNU Bash 检查 `$!`、`wait`、退出码和信号传播。
 - [ ] **C03 补齐选项语义。** 盘点 `set_opt` 的忽略列表和 `SHOPT_MISC`。优先实现 `set -P/+P`，用符号链接或目录联接检查 `cd ..`、`pwd`、`$PWD`、`$-` 和 `shopt -qo physical`。再检查 `-t`、`-v`、`-k`、`history`、`ignoreeof`。逐项记录支持程度，对未实现项明确说明兼容处理。
 - [ ] **C04 统一行尾策略。** 固定字节样本 `61 0D 0A`，分别经过文件、管道、命令替换、`read -r`、`mapfile -t`、`sed`、`awk` 和 `wc -c`。建议严格模式保留数据中的 CR，交互回车由终端层处理。先为旧脚本提供可选兼容行为，再评估默认值。加入混合行尾、非法 UTF-8、NUL、末行无 LF 和 `sed -i` 字节回归。
@@ -362,7 +364,7 @@ if ($LASTEXITCODE -ne 0) { throw '环境验证失败' }
 
 ### 10.3 Windows 差分与性能
 
-沿用 `$exe` 和 `$ref`。`conformance --strict` 遇到行为差异或超时会返回 1，已识别的平台差异和缺少工具的用例仍会写入报告。判定依据是退出码和 stdout，stderr 单独保留以便诊断。已知差异也需要在改变相关行为后复核。`compat-edge` 若发现行为差异会返回 1。
+沿用 `$exe` 和 `$ref`。`conformance --strict` 遇到意外行为差异或超时会返回 1。已识别的平台差异、缺少工具和已知兼容缺口仍会写入报告。对照依据是退出码和 stdout，stderr 单独保留以便诊断，也用于核对已知差异。`compat-edge` 若发现行为差异会返回 1。
 
 ```powershell
 python tests/conformance/verify_runner.py $exe $ref
@@ -409,7 +411,7 @@ cargo test --release --locked
 python3 bench/verify_baseline.py target/release/flash-sh --ref "$ref" --target "$(rustc -vV | sed -n 's/^host: //p')" --environment-only --json target/environment-linux.json
 python3 tests/conformance/verify_runner.py target/release/flash-sh "$ref"
 python3 tests/compat-edge/procsub_cleanup.py target/release/flash-sh
-python3 tests/conformance/run.py target/release/flash-sh --ref "$ref" --json target/conformance-linux.json
+python3 tests/conformance/run.py target/release/flash-sh --ref "$ref" --strict --json target/conformance-linux.json
 python3 tests/compat-edge/run.py target/release/flash-sh --ref "$ref" --suite stream-io --json target/stream-linux.json
 ```
 

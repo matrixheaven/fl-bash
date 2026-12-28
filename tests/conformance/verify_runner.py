@@ -1,4 +1,4 @@
-"""Check that real exit-code divergence fails strict conformance."""
+"""Check strict conformance and the scope of known compatibility gaps."""
 
 import json
 from pathlib import Path
@@ -6,8 +6,21 @@ import subprocess
 import sys
 import tempfile
 
+from run import KNOWN_CASES, classify
+
+
+def verify_known_differences():
+    for (platform, name), (_, reference, candidate) in KNOWN_CASES.items():
+        bash = (0, reference, "")
+        flash = (0, candidate, "")
+        assert classify(name, bash, flash, False, platform)[0] == "known-difference", name
+        assert classify(name, bash, bash, True, platform)[0] == "match", name
+        for changed in ((1, candidate, ""), (0, candidate + "new\n", ""), (0, candidate, "error\n")):
+            assert classify(name, bash, changed, False, platform)[0] == "behavior-difference", name
+
 
 def main():
+    verify_known_differences()
     flash, reference = (Path(arg).resolve(strict=True) for arg in sys.argv[1:])
     runner = Path(__file__).with_name("run.py")
     with tempfile.TemporaryDirectory(prefix="fsh-runner-") as directory:
@@ -29,17 +42,20 @@ def main():
         ):
             raise SystemExit(f"unexpected strict result: {rows!r}")
         cases.write_text("### double-timeout\nwhile :; do :; done\n", encoding="utf-8")
+        report.unlink()
         result = subprocess.run(
             [sys.executable, str(runner), str(flash), "--ref", str(reference),
              "--cases", str(cases), "--timeout", "0.5", "--strict", "--json", str(report)],
             capture_output=True, text=True, timeout=30,
         )
+        if result.returncode != 1 or not report.is_file():
+            raise SystemExit(result.stdout + result.stderr)
         rows = json.loads(report.read_text(encoding="utf-8"))["results"]
-        if result.returncode != 1 or (rows[0]["category"], rows[0]["bash"][0], rows[0]["flash"][0]) != (
+        if len(rows) != 1 or (rows[0]["category"], rows[0]["bash"][0], rows[0]["flash"][0]) != (
             "timeout", "TIMEOUT", "TIMEOUT",
         ):
             raise SystemExit(f"unexpected timeout result: {result.stdout} {result.stderr} {rows!r}")
-    print("Strict conformance detects changed exit status and simultaneous timeouts.")
+    print("Strict conformance detects changed exit status, changed known results and simultaneous timeouts.")
 
 
 if __name__ == "__main__":

@@ -79,8 +79,10 @@ jobs:
 
       - name: Conformance vs GNU Bash 5.3
         run: |
-          python3 tests/conformance/run.py target/release/flash-sh --ref "$REFERENCE_BASH" --json target/conformance-linux.json
+          result=0
+          python3 tests/conformance/run.py target/release/flash-sh --ref "$REFERENCE_BASH" --strict --json target/conformance-linux.json || result=$?
           python3 -c 'import json; d = json.load(open("target/conformance-linux.json", encoding="utf-8")); print("### Linux Conformance vs GNU Bash 5.3"); print(d["counts"])' >> "$GITHUB_STEP_SUMMARY"
+          exit "$result"
 
       - name: Upload test reports
         if: always()
