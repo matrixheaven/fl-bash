@@ -301,7 +301,11 @@ exit 7
 ### 6.3 发布回归
 
 - [x] **W10 纯 Windows 验收。** [native_v15.py](../tests/windows/native_v15.py) 由父进程以绝对路径启动隔离目录里的候选 `fsh.exe`。候选在空 PATH 下完成建目录、文本生成与搜索、排序、JSON 过滤、元数据读取和清理。进程内优化开关各跑一轮，并记录 13 项工具来源。CMD 和 PowerShell 的隔离环境验证 `fsh` 和 `bash` 可分别查找。CI 上传 `native-v15.json`。
-- **本机未测。** Windows 实机符号链接需要创建权限，当前环境未授予。真实 UNC 读写没有可写共享，提供现成共享时可传 `--unc-root`。这两项由测试报告明确标记。I09 的真实微软拼音候选提交仍按第 4 节跟踪。
+- **验证环境。** 本机通过 171 项 Rust 测试、181 项 jq 测试、35 项 Windows 作业测试和双模式原生工作流。Windows CI 的两种模式均通过真实符号链接用例。真实 UNC 读写没有可写共享，提供现成共享时可传 `--unc-root`。I09 的真实微软拼音候选提交仍按第 4 节跟踪。
+
+**差分。** [v1.5 功能提交的 CI](https://github.com/matrixheaven/fl-bash/actions/runs/52291272120) 中，Linux 与 GNU Bash 5.3 匹配 490/490，Windows 与 Git Bash 匹配 486/490。Windows 的四项已知差异为 `read` 的 CRLF 行为和三项 Unix 文件权限差异。权限差异只有在平台、两个退出码和两个输出流均符合记录时才归类为已知。
+
+**性能。** MSVC x64 产物为 4,057,600 字节，比 v1.4 增加 24,064 字节（0.60%），没有新增 crate。ACL API 在覆盖安装时按需从系统目录加载，避免每次启动加载。相同文件名的三轮对照中，没有负载在两轮或以上超过 5% 回退阈值。普通命令中位数变化为 −5.21% 至 +0.39%。预热协议有一轮高于阈值，另两轮在阈值内。ConPTY 首屏中位数 29.13 ms，60 秒空闲工作集 4.82 MiB，CPU 时间增量为 0 ms。按键 P95 为 9.18 ms，高于 5 ms 目标，同轮 Win32 回显对照为 9.04 ms。原始报告为 `target/v15-final-before-after.json` 和 `target/v15-final-interactive.json`。
 
 <a id="v16"></a>
 
@@ -417,6 +421,8 @@ python tests/windows/terminal_lifetime.py $exe
 if ($LASTEXITCODE -ne 0) { throw '终端断开与启动器退出测试失败' }
 python tests/compat-edge/procsub_cleanup.py $exe
 if ($LASTEXITCODE -ne 0) { throw '进程替换清理测试失败' }
+python tests/windows/native_v15.py $exe --json target/native-v15.json
+if ($LASTEXITCODE -ne 0) { throw 'v1.5 原生工作流回归失败' }
 ```
 
 [Windows 旧专项测试](../tests/windows/wintest.py)目前会按映像名结束 `ping.exe`，可能影响其他任务。只在隔离的 CI 或测试虚拟机运行 `python tests/windows/wintest.py $exe --json target/wintest.json`。后续改用本次创建的进程句柄，参考 `job_control.py`。
