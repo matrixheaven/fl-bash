@@ -211,7 +211,8 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: |
-          python tests\conformance\run.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --strict --json conformance-msvc.json
+          # The 200,000-line pipe case occasionally exceeds 20 s in Git Bash on hosted runners.
+          python tests\conformance\run.py target\release\flash-sh.exe --ref "$env:GIT_BASH" --reference-timeout 45 --strict --json conformance-msvc.json
           $result = $LASTEXITCODE
           $j = Get-Content conformance-msvc.json -Raw | ConvertFrom-Json
           "- Conformance vs Git Bash: **$($j.passed)/$($j.total)** matched ($($j.raw_passed) raw)" >> $env:GITHUB_STEP_SUMMARY

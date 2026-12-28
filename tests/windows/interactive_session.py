@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 from conpty import Console
+from classic_console import until
 
 
 def main():
@@ -67,6 +68,7 @@ def main():
         (work / "full_screen.py").write_text(
             "import ctypes\n"
             "from ctypes import wintypes as w\n"
+            "from pathlib import Path\n"
             "k = ctypes.WinDLL('kernel32', use_last_error=True)\n"
             "k.GetStdHandle.restype = w.HANDLE\n"
             "k.GetConsoleMode.argtypes = (w.HANDLE, ctypes.POINTER(w.DWORD))\n"
@@ -80,7 +82,7 @@ def main():
             "    value = input()\n"
             "finally:\n"
             "    print('\\x1b[?1049l\\x1b[?25l', end='', flush=True)\n"
-            "print('FULL-EXIT=' + value, flush=True)\n",
+            "Path('fullscreen-answer').write_text(value, encoding='utf-8')\n",
             encoding="utf-8",
         )
         (work / "ctrl_break.py").write_text(
@@ -259,7 +261,11 @@ def main():
             send(c, python + " full_screen.py")
             result(c, "FULL-SCREEN-READY")
             send(c, "fullscreen-input")
-            result(c, "FULL-EXIT=fullscreen-input")
+            answer = work / "fullscreen-answer"
+            until(answer.exists, "full-screen child did not receive terminal input")
+            prompt(c)
+            assert answer.read_text(encoding="utf-8") == "fullscreen-input"
+            status(c, 0)
             prompt(c)
             send(c, python + " ctrl_break.py")
             result(c, "BREAK-READY")

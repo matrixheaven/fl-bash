@@ -143,6 +143,8 @@ def main():
     parser.add_argument("--only")
     parser.add_argument("--json", type=Path)
     parser.add_argument("--timeout", type=float, default=20)
+    parser.add_argument("--reference-timeout", type=float,
+                        help="override the reference Bash deadline without changing the candidate deadline")
     parser.add_argument("--cases", type=Path, default=HERE / "cases.txt")
     parser.add_argument("--strict", action="store_true", help="fail on unexpected differences or timeouts")
     args = parser.parse_args()
@@ -151,6 +153,8 @@ def main():
         parser.error("candidate and reference must be different existing executables")
     if not 0 < args.timeout <= 600:
         parser.error("--timeout must be in (0,600]")
+    if args.reference_timeout is not None and not 0 < args.reference_timeout <= 600:
+        parser.error("--reference-timeout must be in (0,600]")
     cases = [case for case in load_cases(args.cases) if not args.only or args.only == case[0]]
     if not cases:
         parser.error("no matching cases")
@@ -159,8 +163,9 @@ def main():
     for name, script in cases:
         raw, normalized = {}, {}
         for label, shell in (("bash", ref), ("flash", flash)):
+            timeout = (args.reference_timeout or args.timeout) if label == "bash" else args.timeout
             with tempfile.TemporaryDirectory(prefix=f"fs-{label}-") as directory:
-                raw[label], normalized[label] = run(shell, script, Path(directory), args.mode, args.timeout)
+                raw[label], normalized[label] = run(shell, script, Path(directory), args.mode, timeout)
         bash, candidate = normalized["bash"], normalized["flash"]
         raw_match = raw["bash"][:2] == raw["flash"][:2] and raw["bash"][0] != "TIMEOUT"
         category, reason = classify(name, bash, candidate, raw_match, sys.platform)
