@@ -93,7 +93,7 @@ class Console:
             inputs = stack.enter_context(pipe())
             outputs = stack.enter_context(pipe())
             check_hresult(create_console(Coord(100, 25), inputs[0], outputs[1], 0, c.byref(session.console)))
-            stack.callback(close_console, session.console)
+            stack.callback(session.close_host)
             for pair, index in ((inputs, 0), (outputs, 1)):
                 win.CloseHandle(pair[index])
                 pair[index] = None
@@ -170,6 +170,13 @@ class Console:
 
     def resize(self, columns, rows):
         check_hresult(resize_console(self.console, Coord(columns, rows)))
+
+    def close_host(self):
+        """Disconnect the pseudoconsole while its output reader is still running."""
+        if self.console:
+            current = self.console
+            self.console = handle()
+            close_console(current)
 
     def interrupt(self):
         self.keys(b"\x03")

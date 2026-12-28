@@ -1,6 +1,6 @@
 # fl-bash 开发路线图 · Windows 原生交互式 Shell
 
-> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　补齐 I09 的真实输入法和缩放显示验收，以及 I12 的 VS Code 终端验收。
+> **起点**　仓库 `25d0eda`，Cargo 包 `flash-sh 1.2.3`。**下一项**　推进 v1.4。I09 的真实输入法和缩放画面仍待验收。
 >
 > **使用方法**　从最早的未勾选任务开始。做完一项，补上测试、提交号和验收记录，再勾选并更新「下一项」。版本号表示建议的交付顺序，尚未发布的行为均为设计目标。
 
@@ -189,7 +189,7 @@ exit 7
 - [ ] **I09 中文与宽字符。** 分开记录 UTF-8 字节位置、可编辑的字符簇和终端显示列。覆盖中文输入法提交、组合音标、Emoji、制表符和窄窗口换行。缩放后再插入或删除字符，确保光标位置正确、没有残影或半个字符。
 - [x] **I10 历史记录。** 先做内存历史、上下键、草稿恢复、Ctrl+R 搜索和 `history`，再支持 `HISTFILE`、`HISTSIZE`、`HISTFILESIZE`、`HISTCONTROL` 和 `HISTIGNORE`。默认独立历史文件。验证关闭持久化、并发追加、多行命令和防止敏感输入落盘，`read -s` 的回答不得写入历史。
 - [x] **I11 基础 Tab 补全。** 识别命令位置和参数位置，覆盖函数、内建命令、Applet、PATH、文件和目录。验证引号、空格、中文、盘符、反斜杠和重复候选。按 Tab 不执行当前行中的命令替换。候选插入后用打印参数的程序核对实际参数。
-- [ ] **I12 终端交接与发布回归。** 轮流运行 `read -r`、读取标准输入的外部程序、嵌套 `fsh` 和全屏程序。每次退出后继续编辑命令。将首次验收脚本加入 CI，补齐 Windows Terminal、传统控制台和 VS Code 的人工测试记录。
+- [x] **I12 终端交接与发布回归。** Windows Terminal、Win32 控制台和 VS Code 集成终端均在真实宿主中运行同一验收脚本。它检查 `read -r`、读取标准输入的外部程序、嵌套 `fsh` 和全屏程序，以及每次交接后的编辑和退出状态。首次会话验收、Win32 控制台与 ConPTY 生命周期测试已纳入 CI。
 
 **v1.3 完成条件**　B01–B05 与 I01–I12 有验收记录。同一会话连续中断 100 次仍能输入，关闭会话后没有遗留的测试子进程或临时文件。脚本模式不读取交互配置，不新增常驻线程。
 
@@ -200,7 +200,7 @@ exit 7
 | 项目 | 已验证 | 待确认或边界 |
 |---|---|---|
 | I01、I06 启动 | 自动与强制交互、登录配置顺序、中文空格 HOME、缺失与读取失败、`-c`、`-lc`、`-s`、脚本及静态模式隔离 | `-lc` 保留项目原有快速启动 |
-| I02、I12 终端交接 | ConPTY 中的 `read`、外部标准输入、嵌套 Shell、全屏测试程序，以及子程序失败或更改输入模式后的恢复。独立 Win32 控制台与 Windows Terminal 1.25.3551.0 通过会话、Ctrl+C、退出码和模式恢复测试 | VS Code 集成终端未测。正常退出回收了测试子进程。宿主窗口关闭和父进程异常退出仍需单独验收 |
+| I02、I12 终端交接 | Windows 11 10.0.26300 上的 Win32 控制台、Windows Terminal 1.25.3551.0 和 VS Code 1.151.1 通过同一套真实宿主回放。另测启动器被结束后会话仍可用，断开 ConPTY 后 Shell、后台进程和临时文件均回收 | VS Code 使用隔离的 ZIP 和扩展，按键通过控制台回放。实际输入法和显示验收由 I09 跟踪 |
 | I03、I04 会话状态 | 多行结构、Heredoc、反斜杠续行、错误后继续输入、变量、别名、函数、目录和进程号保留。`exit 7` 与 EOF 均验证返回值和一次 `EXIT` trap | 显式启用 `set -e` 后，未受保护的失败会结束交互会话 |
 | I05 前台中断 | 编辑与 Heredoc 取消，`sleep`、内置循环、阻塞 `read`、原生进程和混合管道中断，Ctrl+Break，连续 100 次取消和后台哨兵存活。超时仍返回 124 | Windows 进程按测试覆盖的控制台场景取消。暂停、继续和完整作业控制由 C07–C08 跟踪 |
 | I07、I08 编辑 | `PS1`、`PS2`、常用转义、`PROMPT_COMMAND` 保留上一条状态，重绘不额外运行钩子。基础光标移动、删除、撤销、清屏、搜索和空行 Ctrl+D；`--nolineediting` 可回退 | Unix 使用系统行输入。提示符支持状态和简单变量插值，命令可放进 `PROMPT_COMMAND`。Readline 配置由 C11 跟踪 |
@@ -378,13 +378,15 @@ python tests/windows/interactive_session.py $exe
 if ($LASTEXITCODE -ne 0) { throw '交互会话测试失败' }
 python tests/windows/classic_console.py $exe
 if ($LASTEXITCODE -ne 0) { throw 'Win32 控制台测试失败' }
+python tests/windows/terminal_lifetime.py $exe
+if ($LASTEXITCODE -ne 0) { throw '终端断开与启动器退出测试失败' }
 python tests/compat-edge/procsub_cleanup.py $exe
 if ($LASTEXITCODE -ne 0) { throw '进程替换清理测试失败' }
 ```
 
 [Windows 旧专项测试](../tests/windows/wintest.py)目前会按映像名结束 `ping.exe`，可能影响其他任务。只在隔离的 CI 或测试虚拟机运行 `python tests/windows/wintest.py $exe --json target/wintest.json`。后续改用本次创建的进程句柄，参考 `job_control.py`。
 
-装有 Windows Terminal 的桌面可加跑 `python tests/windows/classic_console.py $exe --windows-terminal`。该命令会打开一个单独的测试窗口。
+桌面可加跑 `python tests/windows/classic_console.py $exe --windows-terminal` 或 `python tests/windows/classic_console.py $exe --vscode 'C:path	oCode.exe'`。命令会打开一个单独的测试窗口。VS Code 测试使用临时配置和本地测试扩展，不读取日常配置。
 
 ### 10.2 纯 Windows 冒烟测试
 

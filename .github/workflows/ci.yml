@@ -181,6 +181,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\classic_console.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\terminal_lifetime.py target\release\flash-sh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\compat-edge\standby.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\compat-edge\procsub_cleanup.py target\release\flash-sh.exe
