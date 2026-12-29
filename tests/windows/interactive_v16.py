@@ -111,6 +111,71 @@ def highlight(exe, root):
     print("preview, light/dark, NO_COLOR and unclosed quoting without execution")
 
 
+def multiline(exe, root):
+    for flags in ("", "all"):
+        cwd = root / (flags or "default")
+        cwd.mkdir()
+        multiline_session(exe, cwd, flags)
+
+
+def multiline_session(exe, root, flags):
+    env = environment(root, flags)
+    env.update(TERM="xterm-256color", PS1=r"\[\e[32m\]P$?> \[\e[0m\]",
+               PS2=r"\e[36mS$?> \e[0m", PROMPT_COMMAND="echo $? >> hooks")
+    (root / "inputrc").write_text(
+        '$if Bash\n$if mode=emacs\n$if term=xterm\n'
+        '"\\C-x\\C-b": backward-char\n"\\C-xab": beginning-of-line\n'
+        '$else\nset editing-mode invalid\n$endif\n$endif\n$endif\n')
+    with Console.open([exe, "--norc"], root, env, columns=24, rows=20) as c:
+        c.expect(rb"P0>", plain=True)
+        send(c, "echo AZ\x18\x02B")
+        line(c, "ABZ")
+        send(c, "cho prefix\x18abe")
+        line(c, "prefix")
+        c.keys(b"echo cancel\x18\x1b")
+        time.sleep(.12)
+        send(c, "led")
+        line(c, "cancelled")
+        send(c, "false")
+        c.expect(rb"P1>", plain=True)
+        file_text(root / "hooks", "0\n0\n0\n0\n1\n")
+
+        send(c, "cat > h <<END")
+        c.expect(rb"S1>", plain=True)
+        body = "abcdefghijklmnopqrstZ"
+        c.keys(body.encode())
+        c.expect(rb"Z", plain=True)
+        c.resize(14, 20)
+        time.sleep(.12)
+        c.keys(b"\x02\x02\x06X\x1f")
+        c.resize(32, 20)
+        time.sleep(.12)
+        c.keys(b"\x0c")
+        c.expect(rb"S1>", plain=True)
+        assert (root / "hooks").read_text().splitlines() == ["0", "0", "0", "0", "1"]
+        c.keys(b"\r")
+        c.expect(rb"S1>", plain=True)
+        send(c, "END")
+        file_text(root / "h", body + "\n")
+        file_text(root / "hooks", "0\n0\n0\n0\n1\n0\n")
+
+        # Recall an entire heredoc, then undo to a draft with a mid-line cursor.
+        send(c, "echo A中Z\x02\x10\x1fB")
+        line(c, "A中BZ")
+        (root / "h").unlink()
+        c.keys(b"\x10\x10\r")
+        file_text(root / "h", body + "\n")
+        send(c, "false")
+        c.expect(rb"P1>", plain=True)
+        send(c, 'printf "%s" "$?\\')
+        c.expect(rb"S1>", plain=True)
+        c.resize(17, 20)
+        send(c, '续行" > status')
+        file_text(root / "status", "1续行")
+        assert b"unknown editing mode" not in raw(c)
+    print("colored prompts, inputrc prefixes, Esc, heredoc, history undo and status passed")
+
+
 def expansion(exe, root):
     env = environment(root, "paste")
     env.update(PS2="cont> ", HISTCONTROL="ignorespace")
@@ -535,7 +600,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (semantics, words, history, expansion, highlight, paste_and_integration, suggestions, menu, git_status, output)}
+    tests = {test.__name__: test for test in (semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestions, menu, git_status, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))

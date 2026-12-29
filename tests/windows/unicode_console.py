@@ -70,7 +70,8 @@ def fixture(exe, work):
         until(go.exists, f"parent did not release {name} key")
         return done
 
-    env = dict(os.environ, HOME=str(work), USERPROFILE=str(work), HISTFILE="", PS1="U> ")
+    env = dict(os.environ, HOME=str(work), USERPROFILE=str(work), HISTFILE="",
+               PS1=r"\[\e[32m\]U> \[\e[0m\]", PS2=r"\e[36mC> \e[0m")
     n = w.DWORD()
     assert k.WriteConsoleW(out, "previous\r\n", 10, c.byref(n), None) and n.value == 10
     with subprocess.Popen([exe, "--noprofile", "--norc"], cwd=work, env=env) as sh:
@@ -135,8 +136,32 @@ def fixture(exe, work):
                           and not any(s.strip() for s in r[1:]))
             keys("\x03")
             assert_screen("prompt after clearing edit", lambda w, p, r: r[p[1]].startswith("U> "))
-            keys("exit\r")
+            # After the widen the prompt takes three cells, so 19 ASCII
+            # characters end exactly at the margin. Check both sides of it.
+            keys("cat <<EOF > h\r")
+            assert_screen("colored PS2", lambda w, p, r: p[0] == 3 and r[p[1]].startswith("C> "))
+            body = "abcdefghijklmnopqrs"
+            keys(body + "XYZ")
+            assert_screen("wrapped heredoc", lambda w, p, r: p[0] == 3
+                          and r[p[1]-1] == "C> " + body and r[p[1]].rstrip() == "XYZ")
+            done = wait_for_gate("wrapped")
+            keys("\x02" * 4)
+            assert_screen("left before margin", lambda w, p, r: p[0] == 21
+                          and r[p[1]] == "C> " + body and r[p[1]+1].rstrip() == "XYZ")
+            keys("\x06")
+            assert_screen("right after margin", lambda w, p, r: p[0] == 0 and r[p[1]].rstrip() == "XYZ")
+            done.touch()
+            keys("Q")
+            assert_screen("insert after margin", lambda w, p, r: p[0] == 1
+                          and r[p[1]-1] == "C> " + body and r[p[1]].rstrip() == "QXYZ")
+            keys("\x1f")
+            assert_screen("undo at margin", lambda w, p, r: p[0] == 0
+                          and r[p[1]-1] == "C> " + body and r[p[1]].rstrip() == "XYZ")
+            keys("\rEOF\r")
+            until((work / "h").exists, "heredoc not executed")
+            keys("\x03exit\r")
             assert sh.wait(timeout=3) == 130
+            assert (work / "h").read_text() == body + "XYZ\n"
         finally:
             if sh.poll() is None:
                 sh.kill()
@@ -175,7 +200,12 @@ def main():
                     "left arrow redrew the family emoji"
                 until((work / "widen-ready").exists, "fixture ready to widen")
                 term.resize(22, 12)
+                until((work / "wrapped-ready").exists, "wrapped ASCII input")
+                output_start = len(term.raw_output())
+                (work / "wrapped-go").touch()
+                until((work / "wrapped-done").exists, "crossing the margin")
                 assert term.exit_code() == 0
+                assert b"abcdefgh" not in term.raw_output()[output_start:], "rewrote unchanged prefix"
             except Exception:
                 print(term.transcript())
                 if (work / "fixture-error").exists():

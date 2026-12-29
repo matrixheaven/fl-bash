@@ -11113,6 +11113,45 @@ rm -rf srcd dstd; echo "rm_rf_dirs=$? exists=$([ -e srcd ] || [ -e dstd ] && ech
 }
 
 #[test]
+fn s08_inputrc_conditions_sequences_and_diagnostics() {
+    let w = Work::new();
+    w.write("keys", r#"$if Bash
+$if mode=emacs
+$if term=xterm
+"\C-x\C-b": backward-char
+$else
+set editing-mode invalid
+$endif
+$endif
+$else
+$if fsh
+set editing-mode invalid
+$endif
+$endif
+$if mode=vi
+set editing-mode invalid
+$else
+"\C-xab": forward-char
+$endif
+"#);
+    w.check_env(&["-ec", r#"
+bind -f keys
+bind -q backward-char
+bind -q forward-char
+bind -r '\C-x\C-b'
+bind -q backward-char
+"#], &[("TERM", "xterm-256color")], 0, concat!(
+        "\"\\C-b\": backward-char\n\"\\C-x\\C-b\": backward-char\n",
+        "\"\\C-f\": forward-char\n\"\\C-xab\": forward-char\n\"\\C-b\": backward-char\n"));
+    w.write("bad", "$else\n$if fsh\n$else\n$else\n");
+    let out = w.check(&["-c", "bind -f bad"], 1, "");
+    let diagnostic = String::from_utf8_lossy(&out.stderr);
+    for msg in ["bad:1: unexpected $else", "bad:4: unexpected $else", "bad:2: missing $endif"] {
+        assert!(diagnostic.contains(msg), "{diagnostic}");
+    }
+}
+
+#[test]
 fn s07_compgen_function_context_filters_and_isolation() {
     let w = Work::new();
     w.check(&["-ec", r#"

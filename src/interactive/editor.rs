@@ -260,6 +260,22 @@ impl Features<'_> {
     }
 }
 
+// One stop per grapheme, plus the end stop. A wide cluster may wrap
+// before it is printed, so repaint and cursor movement use different cells.
+#[derive(Clone, Copy)]
+struct Stop {
+    byte: usize,
+    before: Position,
+    cursor: Position,
+    style: &'static str,
+}
+
+impl Stop {
+    fn end(byte: usize, pos: Position) -> Self {
+        Self { byte, before: pos, cursor: pos, style: "" }
+    }
+}
+
 struct Screen<'a> {
     console: &'a Console,
     pos: Position,
@@ -271,7 +287,9 @@ struct Screen<'a> {
     decorated: bool,
     shown: Position,
     git_label: Option<String>,
-    layout: Vec<(usize, Position)>,
+    layout: Vec<Stop>,
+    painted: String,
+    prompt: String,
 }
 
 impl Screen<'_> {
@@ -350,10 +368,10 @@ impl Screen<'_> {
         if width != self.width || self.origin_row >= height {
             return false;
         }
-        let Some((_, target)) = self.layout.iter().find(|(offset, _)| *offset == line.cursor) else {
+        let Ok(index) = self.layout.binary_search_by_key(&line.cursor, |s| s.byte) else {
             return false;
         };
-        let target = *target;
+        let target = self.layout[index].cursor;
         if self.origin_row.saturating_add(target.row) >= height {
             return false;
         }
@@ -367,9 +385,36 @@ impl Screen<'_> {
     fn draw_inner(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool, decor: &Decor,
         width: usize, row: usize, height: usize)
     {
-        let resized = self.width != width;
+        let old_width = self.width;
+        let resized = old_width != width;
         self.width = width;
         let mut out = String::new();
+        let mut spans = decor.spans.iter().peekable();
+        let mut clusters = line.text.grapheme_indices(true).map(|(at, g)| {
+            while spans.peek().is_some_and(|(range, _, _)| range.end <= at) { spans.next(); }
+            let style = spans.peek().filter(|(range, _, _)| range.contains(&at))
+                .map_or("", |(_, token, invalid)| decor.color(*token, *invalid));
+            (at, g, style)
+        }).peekable();
+        let reuse = redraw && !resized && self.prompt == prompt.styled && self.git_label == decor.git
+            && self.origin_row + self.shown.row < height && !self.layout.is_empty();
+        let mut keep = 0;
+        if reuse {
+            // Compare whole graphemes, including their syntax color. A new
+            // combining mark can change the cluster just before the edit.
+            for pair in self.layout.windows(2) {
+                let Some(&(at, g, style)) = clusters.peek() else { break };
+                let old = pair[0];
+                if old.byte != at || old.style != style || &self.painted[at..pair[1].byte] != g
+                {
+                    break;
+                }
+                keep += 1;
+                clusters.next();
+            }
+        }
+        let mut end = if reuse { self.layout[keep].before } else { Position::default() };
+        self.layout.truncate(keep);
         if redraw {
             if resized {
                 let offset = Self::cursor_offset(prompt, line, width, decor.git.as_deref());
@@ -377,51 +422,44 @@ impl Screen<'_> {
             } else {
                 self.origin_row = self.origin_row.min(height - 1);
             }
-            // The host can reflow the old edit on resize. Its live cursor row
-            // supersedes the previous width's logical cursor offset.
-            Self::move_to(&mut out, Position { row, col: 0 }, Position { row: self.origin_row, col: 0 });
+            let first = Position { row: self.origin_row + end.row, col: end.col.min(width - 1) };
+            Self::move_to(&mut out, Position { row, col: 0 }, first);
+            // A full row's virtual end is one cell past the physical cursor.
+            // Erasing there would remove its last character.
+            if end.col < width { out.push_str("\x1b[K"); }
+            // Bound erasure to the edit, accounting for old rows reflowing
+            // when the host narrows. Do not erase to the end of the screen.
+            let mut last = self.shown.row;
             if resized {
-                out.push_str("\x1b[J");
-            } else {
-                out.push_str("\x1b[K");
-                let rows = self.shown.row.min(height - self.origin_row - 1);
+                let cells = last * old_width + self.shown.col;
+                last = last.max(cells.saturating_sub(1) / width).max(row.saturating_sub(self.origin_row));
+            }
+            let rows = last.min(height - 1 - self.origin_row).saturating_sub(end.row);
+            if rows > 0 {
+                out.push('\r');
                 for _ in 0..rows { out.push_str("\x1b[B\x1b[K"); }
-                if rows != 0 { let _ = write!(out, "\x1b[{}A", rows); }
+                let _ = write!(out, "\x1b[{}A\x1b[{}G", rows, first.col + 1);
             }
         } else {
             self.origin_row = row;
         }
-        // Explicit CR keeps the prompt position stable even if the last command
-        // did not end with a newline. The caller starts a fresh row in that case.
-        out.push_str(&prompt.styled.replace("\r\n", "\n").replace('\n', "\r\n"));
-        let mut end = Position::from_prompt(&prompt.plain, self.width);
-        if let Some(git) = &decor.git {
-            for g in git.graphemes(true) { end.advance(g, width, &mut out); }
+        if !reuse {
+            out.push_str(&prompt.styled.replace("\r\n", "\n").replace('\n', "\r\n"));
+            end = Position::from_prompt(&prompt.plain, width);
+            if let Some(git) = &decor.git {
+                for g in git.graphemes(true) { end.advance(g, width, &mut out); }
+            }
+            out.push_str(&std::mem::take(&mut self.marker));
+            self.prompt.clone_from(&prompt.styled);
         }
-        out.push_str(&std::mem::take(&mut self.marker));
-        let mut target = end;
-        let mut layout = Vec::with_capacity(line.text.graphemes(true).count() + 1);
-        layout.push((0, Position { row: self.origin_row + end.row, col: end.col }));
-        let mut spans = decor.spans.iter().peekable();
         let mut color = "";
-        for (at, g) in line.text.grapheme_indices(true) {
-            let start = if end.wraps(g, self.width) {
+        for (at, g, next) in clusters {
+            let start = if end.wraps(g, width) {
                 Position { row: end.row + 1, col: 0 }
             } else {
                 end
             };
-            let absolute_start = Position { row: self.origin_row + start.row, col: start.col };
-            if let Some(last) = layout.last_mut().filter(|(offset, _)| *offset == at) {
-                last.1 = absolute_start;
-            } else {
-                layout.push((at, absolute_start));
-            }
-            if line.cursor == at {
-                target = absolute_start;
-            }
-            while spans.peek().is_some_and(|(range, _, _)| range.end <= at) { spans.next(); }
-            let next = spans.peek().filter(|(range, _, _)| range.contains(&at))
-                .map_or("", |(_, token, invalid)| decor.color(*token, *invalid));
+            self.layout.push(Stop { byte: at, before: end, cursor: start, style: next });
             if color != next {
                 out.push_str(if next.is_empty() { "\x1b[0m" } else { next });
                 color = next;
@@ -437,15 +475,9 @@ impl Screen<'_> {
                 end.row = live_row.saturating_sub(self.origin_row);
                 end.col = column;
             }
-            layout.push((at + g.len(), Position {
-                row: self.origin_row + end.row,
-                col: end.col,
-            }));
         }
-        if line.cursor == line.text.len() {
-            target = Position { row: self.origin_row + end.row, col: end.col };
-        }
-        let mut absolute_end = Position { row: self.origin_row + end.row, col: end.col };
+        self.layout.push(Stop::end(line.text.len(), end));
+        self.painted.clone_from(&line.text);
         if !color.is_empty() { out.push_str("\x1b[0m"); }
         let mut shown = end;
         self.git_label.clone_from(&decor.git);
@@ -482,29 +514,19 @@ impl Screen<'_> {
             && decor.ghost.is_none()
             && decor.menu.is_empty();
         if at_end_without_preview {
-            target = Position { row: live_end_row, col: live_column };
-            absolute_end = target;
-            if let Some(last) = layout.last_mut() {
-                last.1 = target;
-            }
+            // Hosts may scroll the entire edit up when the last row fills.
+            self.origin_row = self.origin_row.min(live_end_row.saturating_sub(end.row));
+            end = Position { row: live_end_row.saturating_sub(self.origin_row), col: live_column };
+            self.layout.last_mut().unwrap().cursor = end;
         }
-        self.pos = Position {
-            row: target.row.saturating_sub(self.origin_row),
-            col: target.col,
-        };
-        self.end = Position {
-            row: absolute_end.row.saturating_sub(self.origin_row),
-            col: absolute_end.col,
-        };
-        for (_, position) in &mut layout {
-            position.row = position.row.saturating_sub(self.origin_row);
-        }
-        self.layout = layout;
+        self.end = end;
         self.shown = shown;
+        self.pos = self.layout.binary_search_by_key(&line.cursor, |s| s.byte)
+            .map_or(end, |i| self.layout[i].cursor);
         if !at_end_without_preview {
             out.clear();
             Self::move_to(&mut out, Position { row: live_end_row, col: live_column }, Position {
-                row: target.row.min(height - 1),
+                row: (self.origin_row + self.pos.row).min(height - 1),
                 col: self.pos.col.min(width - 1),
             });
             self.console.write(&out);
@@ -526,6 +548,8 @@ impl Screen<'_> {
         self.pos.col += 1;
         self.end = self.pos;
         self.shown = self.pos;
+        self.painted.push(c);
+        self.layout.push(Stop::end(self.painted.len(), self.pos));
         true
     }
 
@@ -607,6 +631,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
     let mut index = None;
     let mut draft = Buffer::default();
     let mut search: Option<(String, usize, Buffer)> = None;
+    let mut key_prefix = Vec::new();
     let mut literal = false;
     let mut high = None;
     let vi = sh.opts.edit_mode == super::EditMode::Vi;
@@ -623,6 +648,8 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
         shown: Position::default(),
         git_label: None,
         layout: Vec::new(),
+        painted: String::new(),
+        prompt: String::new(),
     };
     if console.column() != 0 {
         console.write("\r\n");
@@ -704,6 +731,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                     continue;
                 }
                 Action::Insert(text) => {
+                    key_prefix.clear();
                     last_edit = None;
                     if let Some((_, _, original)) = search.take() { line = original; }
                     if let Some(session) = &mut features.session { session.invalidate_completion(); }
@@ -810,7 +838,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             }
             continue;
         }
-        let (key, c) = if let Some(binding) = sh.rare.as_ref().and_then(|r| r.keymaps.mapped(vi, vi_command, super::keymap::Key(key, c))) {
+        let (key, c) = if let Some(binding) = sh.rare.as_ref().and_then(|r| r.keymaps.mapped(vi, vi_command, &mut key_prefix, super::keymap::Key(key, c))) {
             let Some(super::keymap::Key(key, c)) = binding else { continue };
             (key, c)
         } else if vi && c == '\x1b' {
@@ -849,7 +877,6 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             }
         } else { (key, c) };
         features.skip_suggestion = false;
-        let cursor_before = line.cursor;
         match (key, c) {
             (_, '\r' | '\n') | (0x0d, _) => {
                 screen.end_line(prompt, &line, "");
@@ -946,6 +973,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             (_, '\x1f') => {
                 if let Some(previous) = undo.pop() {
                     line = previous;
+                    index = None;
                 }
             }
             (_, '\x16') => {
@@ -960,6 +988,8 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 }
                 let from = index.unwrap_or(entries.len());
                 if index.is_none() {
+                    if !up { continue; }
+                    remember(&mut undo, &line);
                     draft = line.clone();
                 }
                 let to = if up {
@@ -1027,7 +1057,6 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
         if vi_command && line.cursor == line.text.len() { line.cursor = line.previous(); }
         let horizontal_move = matches!((key, c), (0x25 | 0x27, _) | (META, 'b' | 'f')) || matches!(c, '\x02' | '\x06');
         if horizontal_move
-            && line.cursor != cursor_before
             && !screen.decorated
             && features.ghost.is_none()
             && features.menu.is_none()

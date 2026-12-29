@@ -21,6 +21,34 @@ FSH_THEME=dark
 | `integration` | Windows Terminal 接收 OSC 9;9 和 OSC 133，VS Code 接收 OSC 633。标记报告当前目录和命令生命周期。路径中的控制字符经过转义。 |
 | `async-output` | Shell 内部以 UTF-8 写入原控制台的后台输出会暂时让出编辑行，之后恢复提示符和光标。重定向、管道和原生子进程仍使用原来的 I/O 路径。 |
 
+### 多行编辑和按键
+
+Windows 原生行编辑器使用 UTF-8 字节位置切分文本，用字符簇决定左右移动和删除的边界，用终端显示列处理中文、组合音标、Emoji、制表符和换行。输入续行或 Heredoc 时，每个新输入行使用 `PS2`。从历史记录调回整段命令后可以跨行移动。第一次按 ↑ 前的草稿和光标可用 Ctrl+_ 撤销恢复。屏幕缩放和 Ctrl+L 清屏不会重新运行 `PROMPT_COMMAND`。
+
+在 `~/.fshrc` 中可以给两个提示符设置不同的颜色。用 `\[` 和 `\]` 包住不占显示列的控制序列。普通 ANSI 颜色序列也会从显示列计算中排除。
+
+```bash
+PS1='\[\e[32m\]fsh \W ($?)> \[\e[0m\]'
+PS2='\[\e[36m\]...> \[\e[0m\]'
+```
+
+按键配置读取 `INPUTRC` 指向的文件，未指定时使用 `~/.inputrc`。例子中先按 Ctrl+X，再按 Ctrl+B 或 Ctrl+F 移动一个词。等待后续按键时，Esc 或 Ctrl+G 可取消前缀。
+
+```text
+$if fsh
+  $if mode=emacs
+    "\C-x\C-b": backward-word
+    "\C-x\C-f": forward-word
+  $else
+    set keymap vi-insert
+  $endif
+$endif
+```
+
+- 条件可嵌套。应用名支持 `fsh`、`fl-bash`、`flash-sh`、`Bash`。模式条件支持 `mode=emacs` 和 `mode=vi`，按读取时的模式判断。`term=xterm` 可匹配 `TERM=xterm-256color`。未知条件按假处理。
+- 用 `bind -f ~/.inputrc` 重新读取，`bind -q backward-word` 查询，`bind -r '\C-x\C-b'` 解绑。多键序列和单键使用相同的编辑动作，允许的动作见 `bind -l`。没有实现完整的 GNU Readline 宏和条件表达式。
+- Vi 插入模式下没有待完成的按键前缀时，Esc 切换到命令模式。`--nolineediting` 仍使用系统行输入，不应用编辑器快捷键。
+
 ### Tab 和可编程补全
 
 普通 Tab 和 `menu` 使用同一套分词与引用规则。`cd` 默认只查目录，`>`、`>>`、`<` 的文件目标跳过命令自己的补全函数。输入 `--file="报.txt"` 后把光标移到「报」后按 Tab，若唯一候选为 `报告 O'Brien.txt`，最终参数为 `--file=报告 O'Brien.txt`。已有的 `.txt`、闭引号和后面的参数都保留。路径中使用反斜杠时，回填会按引号环境转义，屏幕上的双反斜杠可以对应参数中的一个反斜杠。

@@ -42,7 +42,7 @@ pub(super) fn render(sh: &Shell, _io: &Io, continued: bool) -> Prompt {
         if visible {
             result.plain.extend(
                 s.chars()
-                    .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t')),
+                    .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t' | '\x1b')),
             );
         }
     };
@@ -162,5 +162,33 @@ pub(super) fn render(sh: &Shell, _io: &Io, continued: bool) -> Prompt {
             }
         }
     }
+    if result.plain.contains('\x1b') {
+        result.plain = visible_text(&result.plain);
+    }
     result
+}
+
+// Some prompts embed raw SGR colors (including through variables) without
+// Readline's nonprinting markers. Keep escape bytes out of the cell count.
+fn visible_text(text: &str) -> String {
+    let mut visible = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\x1b' {
+            visible.push(c);
+        } else if chars.next_if_eq(&'[').is_some() {
+            for part in chars.by_ref() {
+                if ('@'..='~').contains(&part) { break; }
+            }
+        }
+    }
+    visible
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn colors_are_not_columns() {
+        assert_eq!(super::visible_text("\x1b[38;5;33m中\x1b[0m\n> "), "中\n> ");
+    }
 }
