@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S09**　参数展开不丢失参数边界，按实际参数向量验收。
+> **下一项 S13**　重定向顺序、文件描述符寿命与失败恢复。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -105,12 +105,12 @@
 
 ## 第三批 · Bash 脚本按预期执行
 
-- [ ] **S09　参数展开不丢失参数边界。** 给 [expand.rs](../src/expand.rs) 建一组参数向量对照。覆盖未设置、空字符串、空数组、稀疏数组、`"$@"`、`"$*"`、`"${a[@]}"`、前后缀拼接、默认值嵌套、自定义 IFS、通配符无匹配与隐藏文件。用参数个数和逐项字节比较，避免把一个带空格的参数误认成两个。分别经过函数、子 Shell 和外部程序。
-- [ ] **S10　变量作用域和错误传播。** 在 [shell.rs](../src/shell.rs) 与 [builtins.rs](../src/builtins.rs) 交叉验证 `local`、`declare -g/-n`、`unset`、临时赋值、`source` 参数、`return` 与 `exit`。把 `set -eEuo pipefail` 放进条件、短路列表、函数、子 Shell、命令替换和管道。核对 `ERR`、`RETURN`、`EXIT` 的触发顺序、次数、捕获的状态、`LINENO` 和调用栈。特别检查错误后父会话变量与位置参数。
-- [ ] **S11　补齐 Bash 5.3 当前 Shell 命令替换。** [parser.rs](../src/parser.rs) 目前明确拒绝下方两种语法。[现有测试](../tests/conformance/semantics_v14.py)也要求拒绝，实施时同时更新解析、执行、`-n`、`--inspect` 和静态检查。分别验证变量副作用、`REPLY` 恢复、尾部换行、嵌套、重定向、局部变量与失败状态。只解析时不得执行内部命令，静态只读检查仍拒绝动态执行。
-- [ ] **S12　语法错误可定位、可恢复。** 覆盖未闭合引号、缺少 `fi/done/esac`、嵌套替换和多份 Heredoc。交互输入区分「需要下一行」与「当前行非法」，Ctrl+C 丢弃未完成输入而保留之前的变量。脚本保留来源文件和原始行号，已完成的顶层命令只执行一次。对同一输入分别跑 `-c`、脚本、`-s` 和交互模式，明确哪些差异由入口决定。
+- [x] **S09　参数展开不丢失参数边界。** 在 [参数向量回归](../tests/conformance/semantics_v14.py) 中用外部 Python 将每次调用的 argv 逐项编码成 JSON，再解析成字符串数组逐项对照。覆盖未设置与空值、空数组、稀疏数组、`"$@"`、`"$*"`、前后缀、嵌套默认值、自定义 IFS、无匹配 glob、隐藏文件，并通过函数、子 Shell 与外部程序验证。JSON 只作为无歧义的测试传输格式，空参数和含空格参数分别断言。
+- [x] **S10　变量作用域和错误传播。** 在 [shell.rs](../src/shell.rs)、[builtins.rs](../src/builtins.rs) 与差分回归中核对 `local`、`declare -g/-n`、临时赋值、`source` 参数、函数位置参数、`return`、`exit`、条件和短路列表。增加 `set -eEuo pipefail` 场景，以及 `ERR`、`RETURN`、`EXIT` 对照，记录状态、次数、`LINENO`、`FUNCNAME`、`BASH_LINENO`、管道和命令替换结果。修复子 Shell 复合命令未携带起始行号导致 ERR trap 读到上一行的问题。
+- [x] **S11　补齐 Bash 5.3 当前 Shell 命令替换。** [parser.rs](../src/parser.rs) 解析 `${ list; }` 与 `${| list; }`，后者临时提供 `REPLY` 并在返回时恢复调用方值。执行直接运行在当前 Shell，保留变量副作用和失败状态，并捕获普通形式 stdout 后去掉尾随换行。同步 AST、执行、`-n`、`--inspect`、静态只读检查和 [语义测试](../tests/conformance/semantics_v14.py)。验证嵌套、重定向、函数局部 `REPLY`、状态传播和只解析不执行。
+- [x] **S12　语法错误可定位、可恢复。** [语义对照](../tests/conformance/semantics_v14.py) 覆盖未闭合引号、缺少 `fi/done/esac`、嵌套替换、多份 Heredoc，以及 `-c`、文件和 `-s` 入口。文件模式确认已完成的前一条顶层命令只执行一次，EOF 报错行号保留。交互续行、非法命令恢复和未完成 Heredoc 后 Ctrl+C 清理由 [同一会话回归](../tests/windows/interactive_session.py) 验证。
 
-**S11 的两个最小对照。** 本机 Git Bash 5.3.20 依次输出 `new/ok` 和 `old/new`。当前 fsh 分别返回 2。第一例要保留对 `x` 的赋值，第二例需要还原调用方的 `REPLY`。
+**S11 的两个最小对照。** 本机 Git Bash 5.3.20 与 fsh 均输出 `new/ok` 和 `old/new`。第一例保留对 `x` 的赋值，第二例还原调用方的 `REPLY`。
 
 ```bash
 x=old; y=${ x=new; printf ok; }; echo "$x/$y"
@@ -209,7 +209,7 @@ python tests/windows/unicode_console.py $exe
 python tests/compat-edge/procsub_streaming.py $exe
 ```
 
-**本次复跑。** 2026 年 12 月 29 日，使用页首差异表对应的两个本地程序，上述三个测试入口均通过。语义套件仍按旧行为验证 S11 的两种语法被拒绝。Unicode 自动化覆盖屏幕与光标，实际输入法选词另行验收。
+**本次复跑。** 2026 年 12 月 29 日，Git Bash 5.3.20 与发布构建 fsh 的 [语义差分](../tests/conformance/semantics_v14.py)通过。新增用例逐项核验参数向量、作用域、陷阱与行号、两种当前 Shell 替换、只解析和静态检查，以及语法错误在 `-c`、文件和 `-s` 入口的行为。[Rust 单元与黑盒回归](../tests/compat_regressions.rs)通过 81 项和 119 项。[交互会话](../tests/windows/interactive_session.py)通过，含续行、非法语法恢复、未完成 Heredoc 的 Ctrl+C 清理和重复中断。`interactive_v16.py` 的按键、历史、补全、重绘和交互工具测试也通过。
 
 **勾选规则。** 一项任务至少附上修改前复现、实现提交、自动化用例、实测结果和仍不支持的边界。已有行为通过对照即可记录，不为勾选任务改写正常代码。未测宿主、缺少依赖、平台无法提供的能力分开记录。子项只完成一部分时保留未勾选状态并写下下一步。
 

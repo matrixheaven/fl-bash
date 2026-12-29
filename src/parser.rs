@@ -1024,6 +1024,7 @@ impl Parser {
             Some(c) => c,
         };
         if c == '(' {
+            let subshell_line = self.line();
             if self.peek_at(1) == Some('(') {
                 if let Some(cmd) = self.try_arith_command()? {
                     return self.finish_compound(cmd);
@@ -1039,7 +1040,7 @@ impl Parser {
                 return Err(self.unexpected());
             }
             self.pos += 1;
-            return self.finish_compound(Compound::Subshell(body));
+            return self.finish_compound(Compound::Subshell(body, subshell_line));
         }
         if self.eat_keyword("{") {
             let body = self.parse_list(&|p| p.at_keyword("}"))?;
@@ -2108,7 +2109,20 @@ impl Parser {
             Some('{') => {
                 self.pos += 2;
                 if matches!(self.peek(), Some(' ' | '\t' | '\n' | '\r' | '|')) {
-                    return self.err("Bash 5.3 current-shell command substitution is not supported");
+                    let reply_form = self.peek() == Some('|');
+                    if reply_form { self.pos += 1; }
+                    self.skip_ws_nl()?;
+                    let saved_pending = std::mem::take(&mut self.pending);
+                    let prog = self.parse_list(&|p| p.peek() == Some('}'))?;
+                    self.skip_ws_nl()?;
+                    if self.peek() != Some('}') {
+                        return Err(self.unexpected());
+                    }
+                    self.pos += 1;
+                    let mut inner = std::mem::replace(&mut self.pending, saved_pending);
+                    self.pending.append(&mut inner);
+                    parts.push(WordPart::CurrentCmdSub(Arc::new(prog), reply_form));
+                    return Ok(());
                 }
                 let pe = self.parse_brace_param(mode)?;
                 parts.push(WordPart::Param(Box::new(pe)));

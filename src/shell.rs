@@ -2679,7 +2679,7 @@ impl Shell {
                         && matches!(pe.op, ParamOp::Plain | ParamOp::Length)
                         && matches!(pe.sub, Subscript::None | Subscript::At | Subscript::Star)
                 }
-                WordPart::CmdSub(_) | WordPart::ProcSub(_, _) | WordPart::Arith(_) => false,
+                WordPart::CmdSub(_) | WordPart::ProcSub(_, _) | WordPart::Arith(_) | WordPart::CurrentCmdSub(..) => false,
             }
         }
         w.parts.iter().all(|p| pure_part(p, self.opts.nounset))
@@ -3009,8 +3009,9 @@ impl Shell {
                 crate::jobs::set_current(ctl);
                 let _um = crate::umask::scope(sub.umask);
                 // A `( ... )` stage is already inside the pipeline subshell; do not double-increment BASH_SUBSHELL.
-                let r = if let Command::Compound(Compound::Subshell(p), redirs) = &*cmd {
+                let r = if let Command::Compound(Compound::Subshell(p, line), redirs) = &*cmd {
                     sub.paren_sub = true;
+                    sub.line = *line;
                     match sub.apply_redirs_in_place(redirs, &mut io2, None) {
                         Ok(()) => sub.run_program(p, &mut io2),
                         Err(e) => sub.redir_errmsg(&io2, e),
@@ -3114,9 +3115,11 @@ impl Shell {
                 );
                 Ok(0)
             }
-            Command::Compound(Compound::Subshell(p), redirs) => {
+            Command::Compound(Compound::Subshell(p, line), redirs) => {
                 let mut sub = self.subshell_clone();
                 sub.paren_sub = true;
+                self.line = *line;
+                sub.line = *line;
                 let mut sub_io = io.clone();
                 let res = match sub.apply_redirs_in_place(redirs, &mut sub_io, None) {
                     Ok(()) => {
@@ -3402,9 +3405,11 @@ impl Shell {
     fn run_compound(&mut self, c: &Compound, io: &mut Io) -> R<i32> {
         match c {
             Compound::Brace(p) => self.run_program(p, io),
-            Compound::Subshell(p) => {
+            Compound::Subshell(p, line) => {
+                self.line = *line;
                 let mut sub = self.subshell_clone();
                 sub.paren_sub = true;
+                sub.line = *line;
                 let mut sub_io = io.clone();
                 let _um = crate::umask::scope(sub.umask);
                 let r = sub.run_program(p, &mut sub_io);

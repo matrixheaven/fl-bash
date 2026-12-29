@@ -39,6 +39,9 @@ pub enum WordPart {
     ExtQuote(String, String),
     Param(Box<ParamExp>),
     CmdSub(Arc<Program>),
+    /// Bash 5.3 `${ list; }` / `${| list; }` current-environment substitutions.
+    /// The bool selects the REPLY-value form (`true`) from captured stdout.
+    CurrentCmdSub(Arc<Program>, bool),
     /// `<(cmd)` (true) / `>(cmd)` (false)
     ProcSub(Arc<Program>, bool),
     Arith(Word),
@@ -169,7 +172,7 @@ pub enum CaseTerm {
 #[cfg_attr(test, derive(PartialEq))]
 pub enum Compound {
     Brace(Program),
-    Subshell(Program),
+    Subshell(Program, usize),
     If(Vec<(Program, Program)>, Option<Program>),
     For(String, Option<Vec<Word>>, Program),
     Select(String, Option<Vec<Word>>, Program),

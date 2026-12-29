@@ -87,7 +87,7 @@ pub fn can_pause_script(ao: &AndOr, sh: &crate::shell::Shell) -> bool {
                     }
                 })
                 && simple.words.iter().all(|word| word.as_plain().is_some()),
-            Command::Compound(Compound::Brace(body) | Compound::Subshell(body), redirs) =>
+            Command::Compound(Compound::Brace(body) | Compound::Subshell(body, _), redirs) =>
                 redirs.is_empty() && body.items.iter().all(|item| !item.background && can_pause_script(&item.cmd, sh)),
             _ => false,
         }
@@ -526,6 +526,7 @@ fn part_src(p: &WordPart, out: &mut String) {
             }
         }
         WordPart::CmdSub(_) => out.push_str("$(...)"),
+        WordPart::CurrentCmdSub(_, reply) => out.push_str(if *reply { "${| ...; }" } else { "${ ...; }" }),
         WordPart::ProcSub(_, r) => out.push_str(if *r { "<(...)" } else { ">(...)" }),
         WordPart::Arith(w) => {
             out.push_str("$((");

@@ -136,16 +136,168 @@ def options_and_language(fsh, reference, cwd):
                                 capture_output=True, timeout=8)
         assert (result.returncode, result.stdout, result.stderr) == (0, b"env-one\nenv-two\nfirst\nsame-line\n", b""), result
 
-    # Current-environment substitutions introduced in Bash 5.3 are classified
-    # explicitly. All entry points must reject them before running the payload.
-    for syntax, stdout in [
-        ('x=${ printf left; }; printf "%s" "$x"', b"left"),
-        ('x=${| REPLY=right; }; printf "%s" "$x"', b"right"),
-    ]:
+    # Bash 5.3 current-environment substitutions retain side effects. The | form
+    # takes its value from a temporary REPLY and restores the caller's value.
+    current_substitutions = [
+        ('x=old; y=${ x=new; printf ok; }; printf "%s/%s" "$x" "$y"', b"new/ok"),
+        ('REPLY=old; y=${| REPLY=new; }; printf "%s/%s" "$REPLY" "$y"', b"old/new"),
+        ('target=old; declare -n REPLY=target; y=${| REPLY=new; }; printf "%s/%s" "$target" "$y"', b"old/new"),
+        ('unset REPLY; y=${| REPLY="a\nb\n"; }; printf "%s/%s" "${REPLY-unset}" "$y"', b"unset/a\nb\n"),
+        ('x=0; y=${ x=1; z=${ printf inner; }; printf "outer"; }; printf "%s/%s/%s" "$x" "$z" "$y"', b"1/inner/outer"),
+        ('x=${ printf "trim\n\n"; }; printf "<%s>" "$x"', b"<trim>"),
+        ('REPLY=outer; f() { local REPLY=local; x=${| REPLY=inner; }; printf "%s/%s" "$REPLY" "$x"; }; f; printf "/%s" "$REPLY"', b"local/inner/outer"),
+        ('x=old; y=${ x=new; printf data > current-sub-out; }; printf "%s/%s" "$x" "$y"', b"new/"),
+    ]
+    for syntax, stdout in current_substitutions:
         expect(reference, cwd, syntax, stdout)
-        for flags in [(), ("-n",), ("--inspect",), ("--check=read-only",)]:
-            rejected = run(fsh, cwd, syntax, flags=flags)
-            assert rejected.returncode == 2 and b"current-shell command substitution" in rejected.stdout + rejected.stderr, rejected
+        expect(fsh, cwd, syntax, stdout)
+    # Parse-only mode accepts syntax but cannot run it. Read-only inspection and
+    # checking remain fail-closed because the construct executes a command.
+    marker = cwd / "current-substitution-ran"
+    syntax = f': > {shlex.quote(str(marker))}; x=${{ echo value; }}'
+    parsed = run(fsh, cwd, syntax, flags=("-n",))
+    assert parsed.returncode == 0 and not marker.exists(), parsed
+    inspected = run(fsh, cwd, syntax, flags=("--inspect",))
+    assert inspected.returncode == 0 and b'"verdict":"denied"' in inspected.stdout and not marker.exists(), inspected
+    denied = run(fsh, cwd, syntax, flags=("--check=read-only",))
+    assert denied.returncode == 1 and not marker.exists(), denied
+    status_script = 'x=${ false; }; printf "status:%s" "$?"'
+    for exe in (reference, fsh):
+        result = run(exe, cwd, status_script)
+        assert (result.returncode, result.stdout, result.stderr) == (0, b"status:1", b""), result
+
+
+def argument_vectors(fsh, reference, cwd):
+    probe = cwd / "argv_probe.py"
+    probe.write_text("import json,sys; print(json.dumps(sys.argv[1:],ensure_ascii=False))\n", encoding="utf-8")
+    vector_cwd = cwd / "argv-case"
+    vector_cwd.mkdir()
+    (vector_cwd / "visible").write_text("", encoding="utf-8")
+    (vector_cwd / ".hidden").write_text("", encoding="utf-8")
+    py = shlex.quote(sys.executable)
+    script_path = shlex.quote(str(probe))
+    script = f'''
+        probe() {{ {py} {script_path} "$@"; }}
+        unset u; empty=''; empty_array=(); sparse=(); sparse[2]=two; sparse[7]='seven words'
+        probe "${{u-}}"
+        probe ${{u-}}
+        probe "$empty"
+        probe "${{empty_array[@]}}"
+        probe "${{sparse[@]}}"
+        set -- 'one two' '' three; probe "$@"; probe "$*"
+        set -- first second; probe "pre$@post"
+        probe "${{u:-${{empty:-nested}}}}"
+        IFS=:; probe "$*"
+        unset IFS; probe no-match-*
+        shopt -s dotglob; probe *
+        f() {{ probe "$@"; }}; f 'function arg' 'second value'
+        (probe 'subshell arg' '')
+    '''
+    expected = [
+        [""], [], [""], [], ["two", "seven words"],
+        ["one two", "", "three"], ["one two  three"], ["prefirst", "secondpost"],
+        ["nested"], ["first:second"], ["no-match-*"], [".hidden", "visible"],
+        ["function arg", "second value"], ["subshell arg", ""],
+    ]
+    import json
+    for exe in (reference, fsh):
+        result = run(exe, vector_cwd, script)
+        try:
+            actual = [json.loads(line.decode("utf-8")) for line in result.stdout.splitlines()]
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise AssertionError(result) from error
+        assert result.returncode == 0 and result.stderr == b"" and actual == expected, result
+
+
+def scopes_and_errors(fsh, reference, cwd):
+    sourced = cwd / "source-args.sh"
+    sourced.write_text('printf "source:%s:%s:%s\\n" "$#" "$1" "$2"; return 7\n', encoding="utf-8")
+    cases = [
+        ("x=global; target=before; f() { local x=local; declare -g made=global; local -n ref=target; ref=changed; }; f; printf '%s/%s/%s\\n' \"$x\" \"$made\" \"$target\"",
+         b"global/global/changed\n"),
+        (f"set -- parent arg; source {shlex.quote(str(sourced))} first 'two words'; st=$?; printf 'after:%s:%s:%s:%s\\n' \"$#\" \"$1\" \"$2\" \"$st\"",
+         b"source:2:first:two words\nafter:2:parent:arg:7\n"),
+        ("x=old; x=temp true; printf '%s\\n' \"$x\"; unset x; x=temp false; printf '%s:%s\\n' \"${x-unset}\" \"$?\"",
+         b"old\nunset:1\n"),
+        ("set -- parent arg; v=before; f() { v=changed; set -- child; false; }; if f; then :; fi; printf '%s:%s:%s:%s\\n' \"$v\" \"$#\" \"$1\" \"$2\"",
+         b"changed:2:parent:arg\n"),
+        ("set -E; trap 'printf \"ERR:%s:%s\\\\n\" \"$?\" \"$LINENO\"' ERR; f() { false; }; if f; then :; fi; false || :; (false); printf 'done\\n'",
+         None),
+        ("set -euo pipefail; false || :; if false; then :; fi; f() { false; echo suppressed; }; f || echo caught; (false || :); printf 'parent:%s\\n' \"$?\"",
+         None),
+    ]
+    for script, expected in cases:
+        left = run(reference, cwd, script)
+        right = run(fsh, cwd, script)
+        if expected is None:
+            assert (right.returncode, right.stdout, right.stderr) == (left.returncode, left.stdout, left.stderr), (script, left, right)
+        else:
+            assert (left.returncode, left.stdout, left.stderr) == (0, expected, b""), left
+            assert (right.returncode, right.stdout, right.stderr) == (0, expected, b""), right
+    trap_script = '''set -E
+        trap 'printf "ERR:%s:%s:%s\\n" "$?" "$LINENO" "${FUNCNAME[0]}"' ERR
+        trap 'printf "EXIT:%s:%s\\n" "$?" "$LINENO"' EXIT
+        f() { false; }
+        if f; then :; fi
+        false || :
+        (false)
+        false | true
+        x=$(false)
+        exit 0
+    '''
+    left = run(reference, cwd, trap_script)
+    right = run(fsh, cwd, trap_script)
+    assert (right.returncode, right.stdout, right.stderr) == (left.returncode, left.stdout, left.stderr), (left, right)
+    return_script = '''set -T
+        trap 'printf "RETURN:%s:%s\\n" "$?" "${FUNCNAME[0]}"' RETURN
+        inner() { :; }
+        outer() { inner; }
+        outer
+    '''
+    left = run(reference, cwd, return_script)
+    right = run(fsh, cwd, return_script)
+    assert (right.returncode, right.stdout, right.stderr) == (left.returncode, left.stdout, left.stderr), (left, right)
+    stack_script = '''inner() { printf "STACK:%s:%s:%s\\n" "${FUNCNAME[0]}" "${FUNCNAME[1]}" "${BASH_LINENO[0]}"; }
+        outer() { inner; }
+        outer
+    '''
+    left = run(reference, cwd, stack_script)
+    right = run(fsh, cwd, stack_script)
+    assert (right.returncode, right.stdout, right.stderr) == (left.returncode, left.stdout, left.stderr), (left, right)
+
+
+def syntax_entry_points(fsh, reference, cwd):
+    malformed = [
+        "printf before; echo 'unterminated",
+        "printf before; if true; then\necho inside\n",
+        "printf before; while true; do\necho inside\n",
+        "printf before; case x in x)\necho inside\n",
+        "printf before; echo $(echo $(echo nested)",
+    ]
+    for index, source in enumerate(malformed):
+        path = cwd / f"syntax-{index}.sh"
+        path.write_text(source, encoding="utf-8")
+        for exe in (reference, fsh):
+            for mode in ("command", "stdin", "file"):
+                if mode == "command":
+                    args, data = ["-c", source], None
+                elif mode == "stdin":
+                    args, data = ["-s"], source.encode()
+                else:
+                    args, data = [str(path)], None
+                result = subprocess.run([exe, "--noprofile", "--norc", *args], cwd=cwd,
+                                        input=data, capture_output=True, timeout=8)
+                assert result.returncode == 2 and result.stdout == b"" and result.stderr, (exe, mode, source, result)
+    valid = "cat <<A <<B\nfirst\nA\nsecond\nB\n"
+    for exe in (reference, fsh):
+        result = run(exe, cwd, valid)
+        assert (result.returncode, result.stdout, result.stderr) == (0, b"second\n", b""), result
+    located = cwd / "located-syntax-error.sh"
+    located.write_text("echo before\nif true; then\necho inside\n", encoding="utf-8")
+    results = [subprocess.run([exe, "--noprofile", "--norc", str(located)], cwd=cwd,
+                              capture_output=True, timeout=8) for exe in (reference, fsh)]
+    for result in results:
+        assert result.returncode == 2 and result.stdout == b"before\n" and b"line 4:" in result.stderr, result
 
 
 def masks(fsh, cwd):
@@ -263,6 +415,9 @@ def main():
                b"pipe\n")
         physical(fsh, cwd)
         options_and_language(fsh, reference, cwd)
+        argument_vectors(fsh, reference, cwd)
+        scopes_and_errors(fsh, reference, cwd)
+        syntax_entry_points(fsh, reference, cwd)
         line_endings(fsh, cwd)
         masks(fsh, cwd)
         checksums(fsh, reference, cwd)

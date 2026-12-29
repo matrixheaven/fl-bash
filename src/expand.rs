@@ -105,7 +105,7 @@ fn fast_ok(sh: &Shell, parts: &[WordPart], dq: bool) -> bool {
                     _ => true,
                 }
         }
-        WordPart::Tilde(_) | WordPart::ProcSub(..) => false,
+        WordPart::Tilde(_) | WordPart::ProcSub(..) | WordPart::CurrentCmdSub(..) => false,
     })
 }
 
@@ -411,6 +411,28 @@ impl Shell {
                     let s = self.command_subst(prog, io)?;
                     acc.push_str(&s, dq, !dq);
                 }
+                WordPart::CurrentCmdSub(prog, reply_form) => {
+                    if *reply_form {
+                        let mut frame = crate::shell::HashMap::default();
+                        frame.insert("REPLY".to_string(), crate::shell::Var::new(String::new()));
+                        self.locals.push(Some(frame));
+                    }
+                    let result = self.current_command_subst(prog, io);
+                    let reply_value = if *reply_form {
+                        Some(self.get_str("REPLY").unwrap_or_default())
+                    } else {
+                        None
+                    };
+                    if *reply_form {
+                        self.locals.pop();
+                    }
+                    let (bytes, st) = result?;
+                    let value = match reply_value {
+                        Some(value) => value,
+                        None => self.finish_subst(bytes, st, io),
+                    };
+                    acc.push_str(&value, dq, !dq);
+                }
                 WordPart::ProcSub(prog, input) => {
                     let p = self.process_subst(prog, *input, io)?;
                     acc.push_str(&p, true, false);
@@ -564,6 +586,37 @@ impl Shell {
         drop(io2);
         drop(sub);
         Ok(self.finish_subst(reader.join().unwrap_or_default(), st, io))
+    }
+
+    /// Run Bash 5.3's `${ list; }` in this shell while capturing only its stdout.
+    fn current_command_subst(&mut self, prog: &Program, io: &Io) -> R<(Vec<u8>, i32)> {
+        let (r, w) = crate::shell::make_pipe().map_err(|_| Flow::CmdAbort(1))?;
+        let reader = std::thread::spawn(move || {
+            use std::io::Read;
+            let mut r = r;
+            let mut buf = Vec::new();
+            let _ = r.read_to_end(&mut buf);
+            buf
+        });
+        crate::shell::flush_out();
+        let mut io2 = io.clone();
+        io2.fds[1] = Some(std::sync::Arc::new(w));
+        let result = self.run_program(prog, &mut io2);
+        crate::shell::flush_out();
+        drop(io2);
+        let bytes = reader.join().unwrap_or_default();
+        let status = match result {
+            Ok(st) => st,
+            Err(
+                Flow::Exit(st)
+                | Flow::Return(st)
+                | Flow::CmdAbort(st)
+                | Flow::ArithAbort(st)
+                | Flow::IntArith(st),
+            ) => st,
+            Err(flow) => return Err(flow),
+        };
+        Ok((bytes, status))
     }
 
     fn finish_subst(&mut self, mut buf: Vec<u8>, st: i32, io: &Io) -> String {
@@ -3603,7 +3656,7 @@ pub(crate) fn inert_parts(parts: &[WordPart]) -> bool {
                     _ => true,
                 }
         }
-        WordPart::CmdSub(_) | WordPart::ProcSub(..) => false,
+        WordPart::CmdSub(_) | WordPart::ProcSub(..) | WordPart::CurrentCmdSub(..) => false,
     })
 }
 
@@ -3813,7 +3866,10 @@ fn word_part_is_pure_for_cmdsub(p: &WordPart) -> bool {
                 _ => false,
             }
         }
-        WordPart::CmdSub(_) | WordPart::ProcSub(_, _) | WordPart::Arith(_) => false,
+        WordPart::CmdSub(_)
+        | WordPart::ProcSub(_, _)
+        | WordPart::Arith(_)
+        | WordPart::CurrentCmdSub(..) => false,
     }
 }
 

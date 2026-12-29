@@ -238,6 +238,12 @@ impl Checker {
                 self.add_feature("$()");
                 self.deny("command substitution is fail-closed in read-only mode");
             }
+            WordPart::CurrentCmdSub(_, _) => {
+                info.dynamic = true;
+                self.dynamic = true;
+                self.add_feature("${ ...; }");
+                self.deny("current-shell command substitution is fail-closed in read-only mode");
+            }
             WordPart::ProcSub(_, _) => {
                 info.dynamic = true;
                 self.dynamic = true;
@@ -313,7 +319,7 @@ impl Checker {
                         self.add_command("[[");
                         self.visit_cond(expr);
                     }
-                    Compound::Subshell(_) => {
+                    Compound::Subshell(..) => {
                         self.add_feature("()");
                         self.deny("subshell '( ... )' is fail-closed in read-only mode");
                     }
