@@ -5,7 +5,7 @@
 
 **简体中文** | [English](./README.en.md)
 
-[fsh 路线图 v2.0 · Shell 核心与日常交互](./docs/ROADMAP-v2.0.md) · [路线图 v1.0 归档](./docs/ROADMAP-v1.0.md)
+[fsh 路线图 v2.1 · 脚本回退与日常会话](./docs/ROADMAP-v2.1.md) · [历版路线图](./docs/ROADMAP.md)
 
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell**（`flash-sh`）。支持原生交互终端，也可运行脚本、CLI 和 AI Agent 工具调用。无需安装 Git Bash、WSL 或 MSYS2。
 
