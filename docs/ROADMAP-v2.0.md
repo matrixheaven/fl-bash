@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S13**　重定向顺序、文件描述符寿命与失败恢复。
+> **下一项 S16**　区分取消编辑、打断命令和退出程序。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -121,11 +121,17 @@ REPLY=old; y=${| REPLY=new; }; echo "$REPLY/$y"
 
 ## 第四批 · 管道及时出结果，重定向不损坏数据
 
-- [ ] **S13　验证重定向顺序和描述符寿命。** 对照 `>out 2>&1` 与 `2>&1 >out`，覆盖 `exec {fd}>file`、复制、移动、关闭、重复使用和失败恢复。验证函数返回、嵌套调用、内建命令报错后原输出仍可用。`set -C` 下用两个竞争写入者验证已有文件不被截断，另查 `>|`、只读文件、链接和打开失败。所有写入只在临时目录执行。
-- [ ] **S14　让早退、背压和 EOF 可重复验证。** 沿用[流式测试](../tests/compat-edge/procsub_streaming.py)的握手方式。生产者写首行后等消费者确认，收到确认才继续。覆盖内置到原生、原生到内置、三段混合管道、`head -n 1` 早退和消费者异常退出。正常模式与 `FLASH_SH_NO_INPROC=1` 各跑一次，比较两路输出、`PIPESTATUS` 和资源释放。测试超时只清理这次启动的进程树。
-- [ ] **S15　读写边界与进程替换。** 混合 `read -r/-t/-N/-d`、`mapfile`、`cat` 和外部读取器，验证前一个命令未吞掉后一个命令的数据。覆盖 CRLF、NUL、非法 UTF-8、末行无换行以及 `strict_line_endings`。对 `<(…)`、`>(…)` 和 `coproc` 分别记录首字节到达、最后写端关闭、`wait` 状态、取消与临时文件清理。需要 seek 的原生程序保留文件回退，实时标准输入不能退成整段落盘。
+- [x] **S13　验证重定向顺序和描述符寿命。** 对照 `>out 2>&1` 与 `2>&1 >out`，覆盖 `exec {fd}>file`、复制、移动、关闭、重复使用和失败恢复。验证函数返回、嵌套调用、内建命令报错后原输出仍可用。`set -C` 下用两个竞争写入者验证已有文件不被截断，另查 `>|`、只读文件、链接和打开失败。所有写入只在临时目录执行。
+- [x] **S14　让早退、背压和 EOF 可重复验证。** 沿用[流式测试](../tests/compat-edge/procsub_streaming.py)的握手方式。生产者写首行后等消费者确认，收到确认才继续。覆盖内置到原生、原生到内置、三段混合管道、`head -n 1` 早退和消费者异常退出。正常模式与 `FLASH_SH_NO_INPROC=1` 各跑一次，比较两路输出、`PIPESTATUS` 和资源释放。测试超时只清理这次启动的进程树。
+- [x] **S15　读写边界与进程替换。** 混合 `read -r/-t/-N/-d`、`mapfile`、`cat` 和外部读取器，验证前一个命令未吞掉后一个命令的数据。覆盖 CRLF、NUL、非法 UTF-8、末行无换行以及 `strict_line_endings`。对 `<(…)`、`>(…)` 和 `coproc` 分别记录首字节到达、最后写端关闭、`wait` 状态、取消与临时文件清理。需要 seek 的原生程序保留文件回退，实时标准输入不能退成整段落盘。
 
 **最小判定。** `true | false | true` 在 `pipefail` 开启时状态为 1，关闭时为 0，两种情况下三个阶段均应得到 `0 1 0`。必须在下一条命令的同一次展开中采集 `$?` 和 `PIPESTATUS`。长流测试把输入扩大十倍，记录固定缓冲路径的峰值内存，单列确实需要整份结果的命令替换和排序。
+
+**Windows 验收记录（2026-12-29，提交 `cba7533`）。** [I/O 回归](../tests/compat-edge/io_contracts.py)在本机发布构建上连续通过三轮，已接入 Windows 和 Linux CI。另通过 9 项相关 Rust 黑盒测试、语义对照、实时进程替换和临时文件清理测试。
+
+- S13 原先在检查路径后以截断方式打开，两个进程都看到路径不存在时可能覆盖先写入的内容。现在用 `create_new` 排他创建。两进程竞争新文件时只有一个成功，对已有文件的硬链接写入时两个都失败，原字节不变。`>|`、只读文件、打开失败和 `/dev/null` 已测。当前 Windows 账户无创建符号链接权限，普通符号链接和悬空链接留给具备权限的 CI 环境验证。
+- S14 两种模式下 `yes x | head -n 1` 的阶段状态均为 `141 0`，原生消费者退出 23 时为 `141 23`。三段管道握手后逐块验证 10 MiB。Windows 用独立 Job Object 检查退出后无存活后代，超时仅回收该作业。另用[进程树测量](../bench/readme_bench.py)跑 `cat blob | cat | wc -c`，输入从 1 增至 10 MiB，每档三次取中位数。默认模式主进程峰值工作集 5.8 → 5.8 MiB，作业峰值提交量 3.0 → 3.0 MiB。禁用进程内执行时分别为 5.7 → 5.8 MiB、5.6 → 5.7 MiB。该结果仅适用于流式路径，命令替换和排序需另计整份数据。
+- S15 管道和文件均逐字节核对，Windows 默认 `read -r` 去掉 CRLF 的 CR，严格模式保留。`mapfile -t` 只去掉指定分隔符。超时后的下一次读取仍取得完整数据。三类作业均在对端结束前读到首字节，最后写端关闭后收到 EOF。输入替换、输出替换、协进程的测试退出码分别为 15、16、17，逐个取消后均为 143。原生程序通过标准输入实时读取，需要 seek 的路径参数使用文件回退。
 
 <a id="jobs"></a>
 
@@ -197,16 +203,18 @@ foreach ($case in $cases) {
 |---|---|---|
 | S01–S03、S09–S12 | [语义对照](../tests/conformance/semantics_v14.py)、[黑盒回归](../tests/compat_regressions.rs) | Git Bash 与 Linux GNU Bash 5.3 分开记录，已知差异不能掩盖新差异 |
 | S04–S08 | [交互回归](../tests/windows/interactive_v14.py)、[Unicode 控制台](../tests/windows/unicode_console.py)、[可选增强](../tests/windows/interactive_v16.py) | 用户按键、最终参数和屏幕位置分别核对 |
-| S13–S15 | [实时管道](../tests/compat-edge/procsub_streaming.py)、[临时文件清理](../tests/compat-edge/procsub_cleanup.py) | 提前退出、超时、读写失败和两种执行路径 |
+| S13–S15 | [I/O 回归](../tests/compat-edge/io_contracts.py)、[实时管道](../tests/compat-edge/procsub_streaming.py)、[临时文件清理](../tests/compat-edge/procsub_cleanup.py) | 提前退出、超时、读写失败和两种执行路径 |
 | S16–S19 | [同一会话](../tests/windows/interactive_session.py)、[作业](../tests/windows/job_control.py)、[真实程序](../tests/windows/programs_v20.py) | Ctrl+C 后再次输入，同一 PID 以及无关进程存活 |
 | S20–S22 | [原生工作流](../tests/windows/native_v15.py)、[启动配置](../tests/interactive/startup.py)、[Windows 参数](../tests/windows/argv_v15.rs) | 普通 PATH 和精简 PATH 分开跑，系统默认 Bash 保持原样 |
 
-本地一次只跑相关小集。Rust 构建用 `-j 2`，测试串行。跨平台全量差分由 [CI](../.github/workflows/ci.yml) 执行，长时测试单独安排。任何新增进程测试都要设超时，并回收本次创建的子孙进程。示例为三个独立入口，按需选择。
+本地一次只跑相关小集。Rust 构建用 `-j 2`，测试串行。跨平台全量差分由 [CI](../.github/workflows/ci.yml) 执行，长时测试单独安排。任何新增进程测试都要设超时，并回收本次创建的子孙进程。以下为独立入口，按需选择。
 
 ```powershell
 python tests/conformance/semantics_v14.py $exe $ref
 python tests/windows/unicode_console.py $exe
+python tests/compat-edge/io_contracts.py $exe
 python tests/compat-edge/procsub_streaming.py $exe
+python tests/compat-edge/procsub_cleanup.py $exe
 ```
 
 **本次复跑。** 2026 年 12 月 29 日，Git Bash 5.3.20 与发布构建 fsh 的 [语义差分](../tests/conformance/semantics_v14.py)通过。新增用例逐项核验参数向量、作用域、陷阱与行号、两种当前 Shell 替换、只解析和静态检查，以及语法错误在 `-c`、文件和 `-s` 入口的行为。[Rust 单元与黑盒回归](../tests/compat_regressions.rs)通过 81 项和 119 项。[交互会话](../tests/windows/interactive_session.py)通过，含续行、非法语法恢复、未完成 Heredoc 的 Ctrl+C 清理和重复中断。`interactive_v16.py` 的按键、历史、补全、重绘和交互工具测试也通过。
