@@ -1,4 +1,6 @@
 //! Shell builtins (commands that run inside the shell process).
+mod help;
+
 use crate::ast::Assign;
 use crate::path;
 use crate::shell::{Flow, Io, Shell, Value, Var, R};
@@ -306,14 +308,7 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
         "times" => times_builtin(io),
         "ulimit" => ulimit_builtin(sh, args, io),
         "umask" => umask_builtin(sh, args, io),
-        "help" => {
-            io.out(concat!("flash-sh ", env!("CARGO_PKG_VERSION"), ": builtins: "));
-            io.out(BUILTINS);
-            io.out("\napplets: ");
-            io.out(crate::applets::names());
-            io.out("\n");
-            0
-        }
+        "help" => help::run(sh, args, io),
         "wait" => return wait_builtin(sh, args, io),
         "trap" => trap(sh, args, io),
         "getopts" => getopts(sh, args, io),

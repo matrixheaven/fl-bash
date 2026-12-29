@@ -1812,6 +1812,180 @@ shopt -s nocasematch; [[ abc =~ ^ABC$ ]]; echo "re1=$?"
 }
 
 #[test]
+fn s03_named_help_and_diagnostics() {
+    let w = Work::new();
+    let list = Command::new(env!("CARGO_BIN_EXE_flash-sh")).args(["-c", "help"])
+        .env_remove("FLASH_SH_APPLET").current_dir(&w.0).output().unwrap();
+    assert!(list.status.success() && list.stderr.is_empty());
+    let text = String::from_utf8(list.stdout).unwrap();
+    assert!(text.starts_with(concat!("flash-sh ", env!("CARGO_PKG_VERSION"), ": builtins: ")));
+    assert!(text.contains(" cd pwd ") && text.contains("\napplets: "));
+    let syntax = "cd: cd [-L|-P] [--] [dir]\n";
+    w.check(&["-c", "help -s cd"], 0, syntax);
+    let missing = w.check(&["-c", "help -s nosuchname"], 1, "");
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("help: no help topics match 'nosuchname'"));
+    w.check(&["-c", "help -- missing"], 1, "");
+    w.check(&["-c", "help -s missing cd"], 1, syntax);
+    w.check(&["-c", "help -z cd"], 2, "");
+    let topics = "help cd pwd pushd popd dirs set shopt shift hash history jobs fg bg wait disown kill read type bind complete";
+    let out = w.check(&["-ec", &format!(r#"
+for name in {topics}; do
+    syntax=$(help -s "$name")
+    detail=$(help "$name")
+    [[ $syntax == "$name: $name "* && $syntax != *$'\n'* ]]
+    [[ $detail == "$syntax"$'\n'?* ]]
+done
+"#)], 0, "");
+    assert!(out.stderr.is_empty(), "{out:?}");
+}
+
+#[cfg(windows)]
+#[test]
+fn s03_windows_clear_help_and_output() {
+    let w = Work::new();
+    for name in ["clear", "cls"] {
+        w.check(&["-c", &format!("help -s {name}")], 0, &format!("{name}: {name} [-x]\n"));
+        w.check(&["-c", &format!("h=$(help {name}); [[ $h == *-x* && $h == *Ctrl+L* ]]")], 0, "");
+        w.check(&["-c", name], 0, "\x1b[H\x1b[2J\x1b[3J");
+        w.check(&["-c", &format!("{name} -x")], 0, "\x1b[H\x1b[2J");
+    }
+}
+
+#[test]
+fn s03_directories_options_and_history() {
+    let w = Work::new();
+    fs::create_dir(w.0.join("sub")).unwrap();
+    w.check(&["-ec", r#"
+root=$PWD
+cd -L -- sub
+[[ $(pwd -L) == "$root/sub" ]]
+cd -P ..
+[[ $(pwd -P) == "$PWD" ]]
+cd - >/dev/null
+cd ..
+pushd -n sub >/dev/null
+[[ $PWD == "$root" ]]
+dirs -l +1
+dirs -p >/dev/null
+dirs -v >/dev/null
+popd -n -0 >/dev/null
+pushd sub >/dev/null
+pushd +1 >/dev/null
+pushd -0 >/dev/null
+dirs -c
+set -o pipefail
+shopt -qo pipefail
+set +o pipefail
+set -- a b
+shift
+echo "$1"
+shopt -s shift_verbose
+shopt -q shift_verbose
+shopt -p shift_verbose
+shopt -u shift_verbose
+hash -p /demo probe
+hash -t probe
+hash -l
+hash -d probe
+hash -r
+history 1
+history -c
+"#], 0, "sub\nb\nshopt -s shift_verbose\n/demo\nbuiltin hash -p /demo probe\n");
+}
+
+#[test]
+fn s03_jobs_and_read_flags() {
+    let w = Work::new();
+    w.check(&["-ec", r#"
+sleep 1 & pid=$!
+[[ $(jobs -p) == "$pid" ]]
+jobs -n >/dev/null
+jobs -l >/dev/null
+jobs -r >/dev/null
+jobs -s
+kill -s TERM "$pid"
+wait -f "$pid" || :
+sleep 1 & pid=$!
+kill -n 15 "$pid"
+wait "$pid" || :
+sleep 1 & pid=$!
+kill -TERM "$pid"
+wait "$pid" || :
+kill -l TERM
+sleep 0.05 & pid=$!
+wait -n -p got "$pid"
+[[ $got == "$pid" ]]
+disown -a
+disown -r
+read -r raw <<< 'a\b'
+read -s silent <<< quiet
+read -e -i seed edited <<< input
+read -E -p prompt other <<< value
+read -a arr <<< 'one two'
+read -d : delim <<< 'before:after'
+read -n 2 short <<< abc
+read -N 3 exact <<< $'a\nb'
+read -u 3 -t 2 via 3<<< fd
+printf '%s\n' "$raw" "$silent" "$edited" "$other" "${arr[1]}" "$delim" "$short" "$exact" "$via"
+"#], 0, "15\na\\b\nquiet\ninput\nvalue\ntwo\nbefore\nab\na\nb\nfd\n");
+}
+
+#[test]
+fn s03_bind_and_completion_flags() {
+    let w = Work::new();
+    w.write("keys", "\"\\C-g\": beginning-of-line\n");
+    w.check(&["-ec", r#"
+bind -m emacs -f keys
+bind -l >/dev/null
+bind -p >/dev/null
+bind -P >/dev/null
+bind -q beginning-of-line
+bind -r '\C-g'
+bind '"\C-g": end-of-line'
+bind -q end-of-line
+complete -abcdfjkv -A function -W words -G pattern -F fn -X skip -P pre -S suf -o nospace cmd
+complete -p cmd
+complete -r cmd
+complete -W d -D
+complete -W e -E
+complete -W i -I
+complete -p
+complete -r
+complete -p
+"#], 0, concat!(
+        "\"\\C-a\": beginning-of-line\n\"\\C-g\": beginning-of-line\n",
+        "\"\\C-e\": end-of-line\n\"\\C-g\": end-of-line\n",
+        "complete -o nospace -A alias -A builtin -A command -A directory -A file -A function -A job ",
+        "-A keyword -A variable -W words -G pattern -F fn -X skip -P pre -S suf cmd\n",
+        "complete -W d -D\ncomplete -W e -E\ncomplete -W i -I\n"));
+}
+
+#[test]
+fn s03_type_preserves_resolution_order() {
+    let w = Work::new();
+    w.write("echo", "#!/bin/sh\nexit 0\n");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(w.0.join("echo"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    w.check(&["-ec", r#"
+PATH=$PWD
+shopt -s expand_aliases
+echo(){ :; }
+alias echo=demo
+all=$(type -a echo cat)
+[[ $all == "echo is aliased to "*'echo is a function'*'echo is a shell builtin'*"echo is $PWD/echo"*'cat is a flash-sh applet'* ]]
+type -t echo
+unalias echo
+type -t echo
+type -ft echo
+[[ $(type -P echo) == "$PWD/echo" ]]
+[[ $(type -p "$PWD/echo") == "$PWD/echo" ]]
+"#], 0, "alias\nfunction\nbuiltin\n");
+}
+
+#[test]
 fn s02_option_inventory_matches_both_startup_modes() {
     let w = Work::new();
     let doc = include_str!("../docs/SHELL-OPTIONS.md");
