@@ -5,7 +5,7 @@
 
 **简体中文** | [English](./README.en.md)
 
-[Windows 原生交互式 Shell 开发路线图](./docs/ROADMAP.md) · v1.3 至 v2.0 的任务清单、验收方法和性能预算
+[Windows 原生 Shell 开发路线图](./docs/ROADMAP.md) · [v2.1–v2.4 规划、实测 token 与常用命令](./docs/ROADMAP.md#agent)
 
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell**（`flash-sh`）。支持原生交互终端，也可运行脚本、CLI 和 AI Agent 工具调用。无需安装 Git Bash、WSL 或 MSYS2。
 

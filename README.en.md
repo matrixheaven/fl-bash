@@ -5,7 +5,7 @@
 
 [简体中文](./README.md) | **English**
 
-[Native Windows interactive shell roadmap (Chinese)](./docs/ROADMAP.md) · Tasks, acceptance tests, and performance targets for v1.3 through v2.0
+[Native Windows shell roadmap (Chinese)](./docs/ROADMAP.md) · [Plans for v2.1–v2.4, token measurements and command examples](./docs/ROADMAP.md#agent)
 
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust. It supports native interactive terminals, scripts, and CLI and AI agent workloads. It requires no Git Bash, WSL, or MSYS2.
 
