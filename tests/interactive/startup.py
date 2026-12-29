@@ -2,8 +2,58 @@
 import argparse
 import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 import tempfile
+import time
+
+
+def native_hangup(exe, work):
+    """Observe real HUP delivery on Linux, including a stopped process group."""
+    worker = work / "worker.py"
+    worker.write_text("""import os, signal, sys, time
+from pathlib import Path
+def hup(*_):
+    Path("hup").write_text("received")
+    sys.exit(0)
+signal.signal(signal.SIGHUP, hup)
+Path("pid").write_text(str(os.getpid()))
+if sys.argv[1] == "stop":
+    os.kill(os.getpid(), signal.SIGSTOP)
+time.sleep(5)
+""")
+    for state in ("run", "stop"):
+        for name in ("pid", "go", "hup"):
+            (work / name).unlink(missing_ok=True)
+        code = f"""shopt -s huponexit
+python3 worker.py {state} </dev/null >/dev/null 2>&1 &
+while [[ ! -f go ]]; do sleep .01; done
+exit 17"""
+        proc = subprocess.Popen([exe, "--noprofile", "--norc", "-lic", code], cwd=work,
+                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        pid = None
+        try:
+            end = time.monotonic() + 5
+            while time.monotonic() < end:
+                marker = work / "pid"
+                if marker.exists() and marker.stat().st_size:
+                    pid = int(marker.read_text())
+                    if state == "run" or "\nState:\tT" in Path(f"/proc/{pid}/status").read_text():
+                        break
+                time.sleep(.01)
+            else:
+                raise AssertionError(f"job did not reach {state}")
+            (work / "go").touch()
+            out, err = proc.communicate(timeout=5)
+            assert proc.returncode == 17 and (work / "hup").read_text() == "received", (out, err)
+        finally:
+            if pid and Path(f"/proc/{pid}/cwd").resolve() == work and Path(f"/proc/{pid}/cmdline").exists():
+                if b"worker.py\0" in Path(f"/proc/{pid}/cmdline").read_bytes():
+                    os.kill(pid, signal.SIGCONT)
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
 
 
 def main():
@@ -75,6 +125,8 @@ def main():
         script.write_text('case $- in *i*) exit 88;; esac\necho file\n', encoding="utf-8", newline="\n")
         exact([str(script)], "loaded=batch\nfile\n")
         assert not (home / ".fsh_history").exists()
+        if sys.platform == "linux":
+            native_hangup(exe, work)
     print("Interactive invocation, startup files, and script isolation passed")
 
 

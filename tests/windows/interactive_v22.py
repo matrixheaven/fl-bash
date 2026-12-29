@@ -11,10 +11,13 @@ from interactive_v16 import environment, prompt, send, file_text
 from interactive_v21 import run
 
 
-def session(exe, root, flags):
+def session(exe, root, flags, login=False):
     env = environment(root, flags)
     env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
-    return Console.open([exe, "--norc"], root, env, columns=150, rows=28)
+    args = [exe, "--noprofile", "--norc"]
+    if login:
+        args.append("--login")
+    return Console.open(args, root, env, columns=150, rows=28)
 
 
 def navigation(exe, root, flags):
@@ -52,6 +55,9 @@ def completion(exe, root, flags):
         run(c, """probe(){ python.exe argv.py "$@"; }; shopt -s cdspell; shopt -u dirspell""")
 
         def check(prefix, expected, *, extra="", wait=None):
+            # Prevent an old inline suggestion from satisfying the Tab wait.
+            if flags:
+                run(c, " history -c")
             out = root / "args"
             out.unlink(missing_ok=True)
             c.keys(("probe " + prefix + "\t").encode())
@@ -107,10 +113,86 @@ def completion(exe, root, flags):
         c.keys(b"probe $(touch side-effect)/x\t\x03")
         prompt(c)
         assert not (root / "side-effect").exists()
+        run(c, "complete -r probe; shopt -u direxpand; VAR=expanded")
+        for name in ["cash$VAR one.txt", "safe$(touch marker).txt", "mixed.o",
+                     "mixed.tmp", "mixed.txt", "alone.o", "single'file"]:
+            (root / name).touch()
+        (root / "folder.tmp").mkdir()
+        for full in (True, False, True):
+            run(c, "shopt " + ("-s" if full else "-u") + " complete_fullquote")
+            expected = "cash$VAR one.txt" if full else "cashexpanded one.txt"
+            check("cas", expected, wait="one")
+            run(c, " history -w snapshot")
+            last = (root / "snapshot").read_text(encoding="utf8").splitlines()[-1]
+            assert (r"\$VAR" in last) == full, last
+            check('"cas.txt"' + "\x02" * 5, expected, wait="one")
+            check("'cas", "cash$VAR one.txt", wait="one")
+            check(r"cash\$V", "cash$VAR one.txt", wait="one")
+            check("single", "single'file", wait="file")
+            check("safe", "safe$(touch marker).txt", wait="marker")
+            assert not (root / "marker").exists()
+            for switch in ("-u", "-s"):
+                run(c, f"shopt {switch} direxpand")
+                check("$HOME/cas", str(root / expected), wait="one")
+                run(c, " history -w snapshot")
+                last = (root / "snapshot").read_text(encoding="utf8").splitlines()[-1]
+                assert ("$HOME" in last) == (switch == "-u"), last
+        run(c, "FIGNORE=.o:.tmp::.o")
+        for mode in ("", "complete -f probe"):
+            if mode:
+                run(c, mode)
+            for force in (True, False, True):
+                run(c, "shopt " + ("-s" if force else "-u") + " force_fignore")
+                check("mix", "mixed.txt", wait="txt")
+                check("alo", "alo" if force else "alone.o", wait=None if force else "ne.o")
+                check("nomatch", "nomatch")
+                check("fold", "folder.tmp/", wait="tmp")
+        run(c, """_custom(){ echo "$COMP_LINE" > context; COMPREPLY=(answer.o); }; complete -F _custom probe""")
+        check("ans", "answer.o", wait="wer.o")
+        file_text(root / "context", "probe ans\n")
+        run(c, "shopt -u complete_fullquote; complete -o fullquote -f probe")
+        check("cas", "cash$VAR one.txt", wait="one")
+        run(c, "shopt -s complete_fullquote; complete -F _custom probe")
+        run(c, """_custom(){ echo "$COMP_LINE" > context; compopt -o noquote; COMPREPLY=('cash$VAR'); }""")
+        check("cas", "cashexpanded", wait="VAR")
+        file_text(root / "context", "probe cas\n")
         run(c, "echo ok > here")
         file_text(root / "here", "ok\n")
         send(c, "exit 0")
         assert c.exit_code() == 0
+
+
+def hangup(exe, root, flags):
+    import _winapi as win
+    from job_control import sentinel, signalled
+    with sentinel() as peer, session(exe, root, flags, login=True) as c:
+        prompt(c)
+        run(c, "shopt -s huponexit checkjobs")
+        run(c, "{ trap 'echo running >> hup' HUP; echo ready > ready; sleep 30; } &")
+        file_text(root / "ready", "ready\n")
+        run(c, "{ trap 'echo stopped >> paused' HUP; echo armed; sleep 30; } &")
+        # A prompt can precede the asynchronous echo. Wait for a separate
+        # command to verify the job installed its handler before stopping it.
+        run(c, "p=$!; sleep .2; kill -STOP $p; wait $p; echo $? > state")
+        file_text(root / "state", "147\n")
+        run(c, """python.exe -c 'import pathlib,time,os; pathlib.Path("native").write_text(str(os.getpid())); time.sleep(30)' &""")
+        marker = root / "native"
+        until(lambda: marker.exists() and marker.stat().st_size > 0, "native did not start")
+        handle = win.OpenProcess(0x100000, False, int(marker.read_text()))
+        try:
+            send(c, "exit 17")
+            c.expect(rb"There are active jobs", plain=True)
+            prompt(c)
+            assert not signalled(handle)
+            assert not any((root / name).exists() for name in ("hup", "paused"))
+            send(c, "exit 17")
+            assert c.exit_code() == 17, c.transcript()
+            file_text(root / "hup", "running\n")
+            file_text(root / "paused", "stopped\n")
+            assert signalled(handle, 3000)  # Job cleanup only, no POSIX trap claim.
+            assert peer.poll() is None
+        finally:
+            win.CloseHandle(handle)
 
 
 def size(exe, root, flags):
@@ -143,7 +225,7 @@ def size(exe, root, flags):
 
 if __name__ == "__main__":
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    for test in (navigation, completion, size):
+    for test in (navigation, completion, size, hangup):
         if len(sys.argv) > 2 and test.__name__ not in sys.argv[2:]:
             continue
         for flags in ("", "all"):

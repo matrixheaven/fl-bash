@@ -357,6 +357,10 @@ fn finish_execute(sh: &mut Shell, io: &mut Io, code: i32) -> ! {
     sh.status = code;
     let code = sh.run_exit_trap(io).unwrap_or(code);
     shell::flush_out();
+    if sh.opts.interactive && sh.opts.login_shell && sh.opts.shopt_enabled("huponexit")
+        && !sh.rare.as_ref().is_some_and(|r| r.signal_exit) {
+        sh.jobs.hangup();
+    }
     sh.finish_procsub_jobs(io);
     shell::flush_procsubs();
     #[cfg(unix)]

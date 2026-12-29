@@ -341,11 +341,15 @@ impl Shell {
     }
 
     pub fn expand_pattern(&mut self, w: &Word, io: &Io) -> R<Pattern> {
-        Ok(pattern::compile(&self.expand_tagged(w, true, io)?))
+        let mut pat = pattern::compile(&self.expand_tagged(w, true, io)?);
+        pat.configure_ranges(self);
+        Ok(pat)
     }
 
     pub fn expand_pattern_ext(&mut self, w: &Word, extglob: bool, io: &Io) -> R<Pattern> {
-        Ok(pattern::compile_ext(&self.expand_tagged(w, true, io)?, extglob))
+        let mut pat = pattern::compile_ext(&self.expand_tagged(w, true, io)?, extglob);
+        pat.configure_ranges(self);
+        Ok(pat)
     }
 
     /// RHS of =~ : quoted parts are matched literally.
@@ -1896,7 +1900,7 @@ impl Shell {
         acc.push_str_list(&joined);
     }
 
-    fn shell_is_c_locale(&self) -> bool {
+    pub(crate) fn shell_is_c_locale(&self) -> bool {
         for k in ["LC_ALL", "LC_CTYPE", "LANG"] {
             if let Some(v) = self.get_str(k) {
                 if !v.is_empty() {
@@ -2341,6 +2345,7 @@ impl Shell {
             let mut p = pattern::compile_ext(&comp, extglob);
             p.nocase = self.opts.nocaseglob;
             p.c_locale = c_locale;
+            p.configure_ranges(self);
             let globstar = self.opts.globstar && comp.len() == 2 && comp.iter().all(|x| x.0 == '*' && !x.1);
             // Fused `**/PAT` fast path: when `**` is immediately followed by the final non-empty
             // non-globstar component, match `PAT` during the single `read_dir` walk instead of
@@ -2352,6 +2357,7 @@ impl Shell {
                     let mut np = pattern::compile_ext(&nc, extglob);
                     np.nocase = self.opts.nocaseglob;
                     np.c_locale = c_locale;
+                    np.configure_ranges(self);
                     let dot_ok_next = nc.first().map_or(false, |x| x.0 == '.') || self.opts.dotglob || globignore_set;
                     Some((np, dot_ok_next))
                 } else {
@@ -2573,6 +2579,7 @@ impl Shell {
                     let mut p = pattern::compile_str_ext(raw, extglob);
                     p.nocase = nocase;
                     p.c_locale = c_locale;
+                    p.configure_ranges(self);
                     p.pathname = true;
                     p
                 })

@@ -23,6 +23,7 @@ pub fn synthetic_id() -> u32 {
 pub struct JobCtl {
     /// 0 = running normally; otherwise the signal number the job was killed with.
     pub cancel: AtomicI32,
+    pub exit_hup: AtomicBool,
     pub children: Mutex<Vec<u32>>,
     pub foreground: Option<Arc<AtomicBool>>,
     pub wait_for_foreground_input: bool,
@@ -80,6 +81,12 @@ pub fn pause_checkpoint() {
 pub fn can_pause_script(ao: &AndOr, sh: &crate::shell::Shell) -> bool {
     fn pipeline(p: &Pipeline, sh: &crate::shell::Shell) -> bool {
         p.cmds.len() == 1 && match p.cmds[0].as_ref() {
+            // Installing a literal HUP handler does not spawn or block.
+            Command::Simple(simple) if simple.words.first().and_then(Word::as_plain).as_deref() == Some("trap") =>
+                simple.assigns.is_empty() && simple.redirs.is_empty() && !sh.funcs.contains_key("trap")
+                && sh.is_builtin_enabled("trap") && simple.words.len() == 3
+                && matches!(simple.words[1].parts.as_slice(), [WordPart::SQ(_)])
+                && simple.words[2].as_plain().as_deref() == Some("HUP"),
             Command::Simple(simple) => simple.assigns.is_empty() && simple.redirs.is_empty() &&
                 simple.words.first().and_then(Word::as_plain).is_some_and(|name| {
                     !sh.funcs.contains_key(&name) && match name.as_str() {
@@ -249,6 +256,51 @@ impl Table {
     // Prompt hooks do not count. Do not infer exit from unexpanded input.
     pub fn begin_input(&mut self) {
         self.confirm_exit = std::mem::take(&mut self.exit_warned);
+    }
+
+    // Notify only live jobs owned by this shell. Never emulate a Windows
+    // hangup with TerminateProcess. Native programs have no POSIX HUP.
+    pub fn hangup(&mut self) {
+        fn notify(pid: u32) -> bool {
+            #[cfg(windows)]
+            { crate::proc::try_soft_signal(pid, 1) }
+            #[cfg(unix)]
+            {
+                // Inspect a stop without consuming the child's wait status.
+                let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+                let stopped = unsafe {
+                    libc::waitid(libc::P_PID, pid, &mut info,
+                        libc::WSTOPPED | libc::WNOHANG | libc::WNOWAIT) == 0
+                        && info.si_code == libc::CLD_STOPPED
+                };
+                let sent = signal_pgid(pid, libc::SIGHUP);
+                if sent && stopped { signal_pgid(pid, libc::SIGCONT); }
+                sent
+            }
+        }
+        let mut pending = Vec::new();
+        for entry in &mut self.list {
+            if entry.procsub || entry.poll() { continue; }
+            match &entry.kind {
+                Kind::Child(child) => {
+                    if !notify(child.id()) { continue; }
+                }
+                Kind::Thread(Some(_)) => {
+                    entry.ctl.exit_hup.store(true, Ordering::Release);
+                    entry.ctl.cancel.store(1, Ordering::SeqCst);
+                    entry.resume();
+                    for &pid in entry.ctl.children.lock().unwrap().iter() { notify(pid); }
+                }
+                _ => continue,
+            }
+            pending.push(entry);
+        }
+        // Give trap handlers time to flush, with one deadline for all jobs.
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(500);
+        while !pending.is_empty() && std::time::Instant::now() < until {
+            pending.retain_mut(|job| !job.poll());
+            if !pending.is_empty() { std::thread::sleep(std::time::Duration::from_millis(5)); }
+        }
     }
 
     // Poll without consuming a completion. wait must still see its status.

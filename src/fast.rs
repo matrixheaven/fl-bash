@@ -313,7 +313,7 @@ pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<
 pub fn try_run(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
     let args = &argv[1..];
     match argv[0].as_str() {
-        "sleep" if crate::jobs::current().is_some_and(|job| job.cooperative) => {
+        "sleep" if crate::jobs::current().is_some_and(|job| job.cooperative || job.wait_for_foreground_input) => {
             Some(sys_ops::sleep_cmd(args, io))
         }
         "printenv" => {

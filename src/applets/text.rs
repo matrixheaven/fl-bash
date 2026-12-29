@@ -8560,18 +8560,18 @@ extern "C" {
 }
 
 #[cfg(unix)]
-struct CollateLocale(libc::locale_t);
+pub(crate) struct CollateLocale(libc::locale_t);
 
 #[cfg(unix)]
 impl CollateLocale {
-    fn new(name: Option<&str>) -> Option<Self> {
+    pub(crate) fn new(name: Option<&str>) -> Option<Self> {
         let s = name?;
         let c = std::ffi::CString::new(s).ok()?;
         let loc = unsafe { libc::newlocale(libc::LC_COLLATE_MASK, c.as_ptr(), std::ptr::null_mut()) };
         if loc.is_null() { None } else { Some(Self(loc)) }
     }
 
-    fn cmp_bytes(&self, a: &[u8], b: &[u8]) -> Ordering {
+    pub(crate) fn cmp_bytes(&self, a: &[u8], b: &[u8]) -> Ordering {
         if a == b {
             return Ordering::Equal;
         }

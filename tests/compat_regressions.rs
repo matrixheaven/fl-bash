@@ -11457,3 +11457,93 @@ fn s34_checkwinsize_without_terminal_keeps_manual_values() {
     let code = format!("LINES=8 COLUMNS=9; shopt -s checkwinsize; '{exe}' -c 'exit 7'; echo $?:$LINES:$COLUMNS");
     w.check(&["-c", &code], 0, "7:8:9\n");
 }
+
+#[test]
+fn s37_ranges_switch_without_cache_leaks() {
+    let w = Work::new();
+    for name in ["B.txt", "é.txt", "m.txt", "-.txt"] { w.write(name, ""); }
+    let script = r#"check(){
+  for x in B é m -; do
+    case "$x" in [a-z]) printf y;; *) printf n;; esac
+    if [[ $x == [a-z] ]]; then printf y; else printf n; fi
+  done
+  echo
+  set -- [a-z].txt
+  echo $#
+  [[ - == [-a] && B == [A-Z] ]] || exit 11
+}
+LC_ALL=C; LC_COLLATE=en_US.UTF-8
+# A single bracket expression consumes only one of the two bytes of é.
+[[ é != [!a-z] && B == [!a-z] ]] || exit 13
+check
+shopt -u globasciiranges
+check
+shopt -s nocaseglob nocasematch
+[[ B == [a-z] && m == [A-Z] ]] || exit 12
+set -- [a-z].txt
+echo $#
+shopt -u nocaseglob nocasematch
+LC_ALL=; LC_CTYPE=C.UTF-8
+check
+shopt -s globasciiranges
+check"#;
+    let normal = "nnnnyynn\n1\n";
+    let localized = if cfg!(windows) { "yyyyyynn\n3\n" } else {
+        // Minimal Unix images may have only C and POSIX locales.
+        let loc = std::process::Command::new("locale").arg("-a").output().ok();
+        if loc.is_some_and(|v| String::from_utf8_lossy(&v.stdout).lines()
+            .any(|s| s.to_lowercase().replace('-', "") == "en_us.utf8")) {
+            "yyyyyynn\n3\n"
+        } else { normal }
+    };
+    w.check(&["-c", script], 0, &format!("{normal}{normal}2\n{localized}{normal}"));
+}
+
+#[test]
+fn s38_gnu_source_lines_and_status() {
+    let w = Work::new();
+    w.write("子 文件.sh", ":\nf(){\n fsh_missing_22\n}\nf\n");
+    w.write("错.sh", ":\nif ; then :; fi\n");
+    w.write("入口 文件.sh", "shopt -s gnu_errfmt\nsource './子 文件.sh'\nf\n: <missing\ncd -Z\nsource ./错.sh\n");
+    let path = w.0.join("入口 文件.sh");
+    let file = path.to_str().unwrap();
+    let out = w.check(&["--noprofile", "--norc", file], 2, "");
+    let err = String::from_utf8(out.stderr).unwrap();
+    let lines: Vec<_> = err.lines().collect();
+    assert_eq!(lines.len(), 5, "{err}");
+    for (line, start) in lines.iter().zip(["./子 文件.sh:3: fsh_missing_22", "./子 文件.sh:3: fsh_missing_22",
+        &format!("{file}:4: missing"), &format!("{file}:5: cd:"), "./错.sh:2: syntax error"]) {
+        assert!(line.starts_with(start), "{err}");
+    }
+    let out = w.check(&["-c", "shopt -s gnu_errfmt; fsh_missing_22", "test"], 127, "");
+    assert_eq!(out.stderr, b"test:1: fsh_missing_22: command not found\n");
+    let exe = env!("CARGO_BIN_EXE_flash-sh").replace('\\', "/");
+    let code = format!("shopt -s gnu_errfmt\n(shopt -u gnu_errfmt; fsh_missing_22)\n'{exe}' -c 'echo raw >&2'\nfsh_missing_22");
+    let out = w.check(&["-c", &code, "test"], 127, "");
+    assert_eq!(out.stderr, b"test: line 2: fsh_missing_22: command not found\nraw\ntest:4: fsh_missing_22: command not found\n");
+}
+
+#[test]
+fn s39_hangup_login_only() {
+    for (flags, option, detach, expected) in [
+        ("-lic", "", "", false), ("-ic", "shopt -s huponexit", "", false),
+        ("-lc", "shopt -s huponexit", "", false),
+        ("-lic", "shopt -s huponexit; shopt -u huponexit", "", false),
+        ("-lic", "shopt -s huponexit", "disown", false),
+        ("-lic", "shopt -s huponexit", "", true),
+    ] {
+        let w = Work::new();
+        let script = format!(r#"{option}
+{{ trap 'echo hup >> received' HUP; echo ready > ready; while :; do :; done; }} &
+for ((i=0; i<500; i++)); do
+    [[ -f ready ]] && break
+    sleep .01
+done
+[[ -f ready ]] || exit 99
+{detach}
+exit 19"#);
+        w.check(&["--noprofile", "--norc", flags, &script], 19, "");
+        assert_eq!(fs::read_to_string(w.0.join("received")).ok().as_deref(),
+            expected.then_some("hup\n"), "{script} {flags}");
+    }
+}

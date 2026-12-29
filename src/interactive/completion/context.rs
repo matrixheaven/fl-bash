@@ -6,6 +6,7 @@ pub(super) struct Context {
     pub command_range: std::ops::Range<usize>,
     pub prefix: String,
     pub quote: Option<char>,
+    pub allow_variables: bool,
     pub words: Vec<String>,
     pub index: usize,
     pub redirect: bool,
@@ -143,7 +144,7 @@ impl Context {
         let mut result = if noquote {
             candidate.to_owned()
         } else {
-            super::quoted(candidate, self.quote, complete && !self.has_tail)
+            super::quoted(candidate, self.quote, complete && !self.has_tail, self.allow_variables)
         };
         if complete && self.at_end && !directory && !nospace {
             result.push(' ');

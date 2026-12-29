@@ -37,13 +37,13 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     if command_line && text.trim().is_empty() && sh.opts.shopt_enabled("no_empty_cmd_completion") {
         return None;
     }
-    let context = Context::parse(text, cursor);
+    let mut context = Context::parse(text, cursor);
+    context.allow_variables = !sh.opts.shopt_enabled("complete_fullquote")
+        && !text[context.start..cursor].contains(r"\$");
     let start = context.start;
     let value = &context.prefix;
     let files = files::Search::new(sh, &context, &text[start..cursor], cancel);
-    let render_path = |name: &str, dir, complete, noquote, nospace| {
-        files.render(&context, name, dir, complete, noquote, nospace)
-    };
+
     let cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
     // Resolve literal aliases for callbacks only. Rendering always targets
     // the original editor buffer, including quotes and words after the cursor.
@@ -82,10 +82,12 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             len = first[..len].char_indices().zip(item.chars()).take_while(|((_, a), b)| a == b)
                 .last().map_or(0, |((i, c), _)| i + c.len_utf8());
         }
+        context.allow_variables &= candidates.options.contains("filenames")
+            && !candidates.options.contains("fullquote");
         let render = |name: &str, final_match: bool| {
             let directory = final_match && candidates.options.contains("filenames")
                 && crate::path::resolve(&sh.cwd, name).is_dir();
-            render_path(name, directory, final_match, candidates.options.contains("noquote"),
+            files.render(&context, name, directory, final_match, candidates.options.contains("noquote"),
                 candidates.options.contains("nospace"))
         };
         let insert = if !unique && (len < value.len() || files.prefixes.len() > 1) { text[start..cursor].to_owned() }
@@ -156,15 +158,18 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     }
     let bare = !value.contains('/') && value.as_bytes().get(1) != Some(&b':');
     if cancelled() { return None; }
-    for (mut name, directory) in files.prefixes.iter().flat_map(|p| super::programmable::paths(sh, p, cancel)) {
-        if (cd || command && bare) && !directory { continue; }
+    let mut paths: Vec<_> = files.prefixes.iter()
+        .flat_map(|p| super::programmable::paths(sh, p, cancel))
+        .filter(|(_, dir)| *dir || !(cd || command && bare)).collect();
+    super::programmable::filter_files(sh, &mut paths);
+    for (mut name, directory) in paths {
         if directory { name.push('/'); }
         if !name.chars().any(char::is_control) {
             hits.entry(name.to_lowercase()).or_insert((name, directory));
         }
     }
     if cancelled() { return None; }
-    let replacement = |name: &str, directory: bool| render_path(name, directory, true, false, false);
+    let replacement = |name: &str, directory: bool| files.render(&context, name, directory, true, false, false);
     if hits.is_empty() {
         if corrections.is_empty() { return None; }
         return Some(Matches {
@@ -197,7 +202,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     } else if files.prefixes.len() != 1 || !matched.to_lowercase().starts_with(&files.prefixes[0].to_lowercase()) {
         text[start..cursor].into()
     } else {
-        render_path(matched, false, false, false, true)
+        files.render(&context, matched, false, false, false, true)
     };
     let make = |(name, directory): &(String, bool)| Candidate {
         insert: replacement(name, *directory), label: name.clone(),
@@ -224,13 +229,20 @@ fn typo(a: &[u8], b: &[u8]) -> bool {
     }
 }
 
-fn quoted(value: &str, quote: Option<char>, close: bool) -> String {
+fn quoted(value: &str, quote: Option<char>, close: bool, allow_variables: bool) -> String {
     let mut result = String::new();
     let tilde = value.starts_with("~/");
     if let Some(q) = quote {
         result.push(q);
     }
     for (i, c) in value.char_indices() {
+        // Relax only simple $NAME references. Never introduce syntax for
+        // command substitution, arithmetic or parameter operators.
+        if allow_variables && c == '$' && value.as_bytes().get(i + 1)
+            .is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_') {
+            result.push(c);
+            continue;
+        }
         match (quote, c) {
             (Some('\''), '\'') => result.push_str("'\\''"),
             (Some('"'), '"' | '\\' | '$' | '\x60') => {
@@ -290,8 +302,8 @@ mod tests {
             (&*found.prefix, found.quote, found.index),
             (r"C:\Program Fi", Some('"'), 1)
         );
-        assert_eq!(quoted("名字 $x", None, true), r"名字\ \$x");
-        assert_eq!(quoted("a'b", Some('\''), true), "'a'\\''b'");
+        assert_eq!(quoted("名字 $x", None, true, false), r"名字\ \$x");
+        assert_eq!(quoted("a'b", Some('\''), true, false), "'a'\\''b'");
         assert_eq!(Context::parse("X=1; gre", 8).index, 0);
     }
 

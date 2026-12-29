@@ -4,6 +4,10 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Honor `complete_fullquote`, `FIGNORE` and `force_fignore` in Windows filename completion. Disabling full quoting permits simple dollar variables to expand when the line runs.
+- Use local collation for shell ranges when `globasciiranges` is disabled. Enable `gnu_errfmt` for source-aware diagnostic locations.
+- Honor `huponexit` for managed jobs on normal interactive login shell exit. Windows native job cleanup remains separate from cooperative hangup delivery.
+
 - Enable interactive directory shortcuts with `autocd` and unique spelling corrections with `cdspell`. The Windows editor can correct directory components with `dirspell` and expand simple directory variables or `~/` with `direxpand`. All four default to off.
 - The default `checkwinsize` setting now refreshes `LINES` and `COLUMNS` from terminal stderr after a direct foreground external command. Use `shopt -u checkwinsize` to keep manual settings.
 

@@ -1,6 +1,6 @@
-# fsh 选项清单 · S02、S23–S28、S30–S34
+# fsh 选项清单 · S02、S23–S28、S30–S39
 
-当前行为见 [v2.1](ROADMAP-v2.1.md) 和 [v2.2 第一批](ROADMAP-v2.2.md#first)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
+当前行为见 [v2.1](ROADMAP-v2.1.md) 和 [v2.2 第二批](ROADMAP-v2.2.md#second)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
 
 - **完整** 表示已有执行路径，覆盖表内描述的开关语义。此清单不保证所有 GNU Bash 边界都兼容。
 - **部分** 表示有行为，但只覆盖部分场景，或有平台、交互、嵌套等限制。
@@ -59,7 +59,7 @@
 | shopt | `checkjobs` | off | `-s/-u` | 部分 | `jobs.rs/check_exit` | 有活动作业时首次交互退出列出作业，连续再次退出放行 |
 | shopt | `checkwinsize` | on | `-s/-u` | 部分 | `shell.rs/refresh_window_size` | 前台外部程序返回时从终端 stderr 更新 LINES、COLUMNS |
 | shopt | `cmdhist` | on | `-s/-u` | 部分 | `interactive/history.rs/record` | 关闭时按物理行记录，开启时保留完整命令 |
-| shopt | `complete_fullquote` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 补全含空格的路径时引用策略不变 |
+| shopt | `complete_fullquote` | on | `-s/-u` | 部分 | `interactive/completion.rs` | 开时转义文件名中的美元符，关时允许简单 $NAME 展开 |
 | shopt | `direxpand` | off | `-s/-u` | 部分 | `interactive/completion/files.rs` | Windows Tab 补全时将开头的目录变量或波浪号写成展开路径 |
 | shopt | `dirspell` | off | `-s/-u` | 部分 | `interactive/completion/files.rs` | Windows Tab 在不存在的目录分量上尝试纠错，保留文件名前缀 |
 | shopt | `dotglob` | off | `-s/-u` | 完整 | `expand.rs/dotglob` | 有 .hidden 时 `echo *` 包含它 |
@@ -69,15 +69,15 @@
 | shopt | `extglob` | off | `-s/-u` | 部分 | `parser.rs/EXTGLOB、expand.rs/extglob` | 在下一行 `echo @(a\|b)` 匹配文件 a 和 b。解析开关仍有进程级状态 |
 | shopt | `extquote` | on | `-s/-u` | 完整 | `expand.rs/expand_parts` | x 未设置时，`echo "${x:-$'a\tb'}"` 开时解码制表符 |
 | shopt | `failglob` | off | `-s/-u` | 完整 | `expand.rs/failglob` | 无匹配时 `echo absent_s02*` 报错并阻止命令执行 |
-| shopt | `force_fignore` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 设置 FIGNORE 后，补全只剩被忽略项时策略不变 |
-| shopt | `globasciiranges` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | `echo [a-z]*` 的范围规则不随开关变化 |
+| shopt | `force_fignore` | on | `-s/-u` | 部分 | `interactive/programmable.rs/filter_files` | FIGNORE 过滤后没有候选时，关可恢复被忽略的文件 |
+| shopt | `globasciiranges` | on | `-s/-u` | 部分 | `pattern.rs/configure_ranges` | 关时按 LC_ALL、LC_COLLATE、LANG 选择可用的本地区域排序 |
 | shopt | `globskipdots` | on | `-s/-u` | 完整 | `expand.rs/globskipdots` | 关闭后 `echo .*` 可包含 . 和 ..，需未设置 GLOBIGNORE |
 | shopt | `globstar` | off | `-s/-u` | 部分 | `expand.rs/globstar` | `echo **/a.txt` 可跨多层目录匹配，链接与深度边界另测 |
-| shopt | `gnu_errfmt` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 执行不存在的命令时错误格式不变 |
+| shopt | `gnu_errfmt` | off | `-s/-u` | 部分 | `shell.rs/errmsg` | 开时可定位错误使用 文件名:行号: 格式 |
 | shopt | `histappend` | off | `-s/-u` | 部分 | `interactive/history.rs/save` | 开启时追加，关闭时在快照不变时同步显式删除 |
 | shopt | `histverify` | off | `-s/-u` | 部分 | `interactive/mod.rs/loop_commands` | 开启历史展开后输入 `!!`，Windows 编辑器回填并等待确认，系统行输入仅预览 |
 | shopt | `hostcomplete` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 输入 `@host` 按 Tab 不增加主机名来源 |
-| shopt | `huponexit` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 退出登录 Shell 时不增加挂断信号 |
+| shopt | `huponexit` | off | `-s/-u` | 部分 | `jobs.rs/hangup` | 交互登录 Shell 退出时向仍受管理的活动作业发送挂断通知 |
 | shopt | `inherit_errexit` | off | `-s/-u` | 完整 | `expand.rs/inherit_errexit` | `set -e; x=$(false; echo ok)` 的子 Shell 在 false 处退出 |
 | shopt | `interactive_comments` | on | `-s/-u` | 完整 | `parser.rs/skip_blanks、interactive/editor.rs/draw` | 交互关闭后 `echo a # b` 保留 # b，编辑器也不标为注释 |
 | shopt | `lastpipe` | off | `-s/-u` | 完整 | `shell.rs/run_multi_pipeline` | 关闭 monitor 时 `echo ok \| read x` 让当前 Shell 的 x 为 ok |
@@ -103,6 +103,14 @@
 | shopt | `xpg_echo` | off | `-s/-u` | 完整 | `builtins.rs/echo_impl` | `echo 'a\tb'` 不加 -e 也输出制表符 |
 
 ## 升级与迁移
+
+### v2.2 第二批
+
+- Windows 编辑器默认开启 `complete_fullquote`。例如文件名 `cash$VAR one.txt` 中的美元符会被转义。关闭后简单的 `$NAME` 可能在执行时展开，处理字面文件名建议保留默认值。单引号、显式转义和回调的 `compopt -o noquote` 仍按各自的引用规则处理。S33 的目录变量前缀继续由 `direxpand` 控制。
+- `FIGNORE=.o:.tmp` 过滤默认和 `complete -f` 文件候选，保留目录和回调主动返回的结果。若只剩被忽略文件，默认不补全，`shopt -u force_fignore` 允许恢复候选。清空 FIGNORE 可完全取消过滤。
+- `globasciiranges` 保持默认开启可获得稳定的字符范围。关闭后，文件展开、case 和 `[[ == ]]` 的范围按 LC_ALL、LC_COLLATE、LANG 依次选取首个非空值。Windows 使用系统排序，Unix 使用已安装区域的排序。C、POSIX 或无法识别的区域回到字符顺序。操作系统和区域数据库可能影响结果。
+- `shopt -s gnu_errfmt` 使有位置的 Shell 诊断使用 `文件名:行号: 消息`。依赖旧格式的工具可保持默认关闭。外部程序自行写出的 stderr 原样传递。
+- `shopt -s huponexit` 在交互式登录 Shell 正常退出时通知活动作业，跳过已完成、已 disown 和进程替换任务。首次 checkjobs 提醒期间不发送。运行中和暂停的线程作业有机会运行 HUP trap，所有作业共用 500 毫秒收尾时间。Windows 仅给支持 fsh 软信号的进程发送通知，原生程序仍按 Job Object 策略收尾，disown 也不解除操作系统限制。Unix 给受管理的进程组发送 SIGHUP，并对已停止的作业发送 SIGCONT。
 
 ### v2.2 第一批
 

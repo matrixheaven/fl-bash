@@ -5,6 +5,7 @@
 enum ClassItem {
     Ch(char),
     Range(char, char),
+    LocalRange(char, char, std::sync::Arc<str>),
     Named(String),
 }
 
@@ -179,10 +180,47 @@ fn parse_class(chars: &[(char, bool)], start: usize) -> Option<(P, usize)> {
     None
 }
 
+// Never change the process-wide locale: other shell sessions may be running.
+#[cfg(windows)]
+fn collate(locale: &str, a: char, b: char) -> std::cmp::Ordering {
+    use windows_sys::Win32::Globalization::CompareStringEx;
+    let name: Vec<_> = locale.split('.').next().unwrap_or_default().replace('_', "-")
+        .encode_utf16().chain(Some(0)).collect();
+    let (mut x, mut y) = ([0; 2], [0; 2]);
+    let (left, right) = (a.encode_utf16(&mut x), b.encode_utf16(&mut y));
+    // Both strings have explicit UTF-16 lengths and the locale is NUL terminated.
+    match unsafe { CompareStringEx(name.as_ptr(), 0, left.as_ptr(), left.len() as i32,
+        right.as_ptr(), right.len() as i32, std::ptr::null(), std::ptr::null(), 0) } {
+        0 => a.cmp(&b),
+        n => n.cmp(&2),
+    }
+}
+
+#[cfg(unix)]
+fn collate(locale: &str, a: char, b: char) -> std::cmp::Ordering {
+    use crate::applets::text::CollateLocale;
+    thread_local! {
+        static LAST: std::cell::RefCell<(String, Option<CollateLocale>)> = Default::default();
+    }
+    LAST.with(|cache| {
+        let mut entry = cache.borrow_mut();
+        if entry.0 != locale {
+            *entry = (locale.to_owned(), CollateLocale::new(Some(locale)));
+        }
+        entry.1.as_ref().map_or_else(|| a.cmp(&b), |loc| {
+            loc.cmp_bytes(a.encode_utf8(&mut [0; 4]).as_bytes(), b.encode_utf8(&mut [0; 4]).as_bytes())
+        })
+    })
+}
+
 fn class_match(neg: bool, items: &[ClassItem], c: char, nocase: bool, c_locale: bool) -> bool {
     let cl = if nocase { c.to_ascii_lowercase() } else { c };
     let cu = if nocase { c.to_ascii_uppercase() } else { c };
     let m = items.iter().any(|it| match it {
+        ClassItem::LocalRange(a, b, locale) => {
+            let within = |ch| !collate(locale, *a, ch).is_gt() && !collate(locale, ch, *b).is_gt();
+            within(c) || (nocase && (within(cl) || within(cu)))
+        }
         ClassItem::Ch(x) => *x == c || (nocase && (*x == cl || *x == cu)),
         ClassItem::Range(a, b) => (*a <= c && c <= *b) || (nocase && ((*a <= cl && cl <= *b) || (*a <= cu && cu <= *b))),
         ClassItem::Named(n) => {
@@ -214,6 +252,29 @@ fn class_match(neg: bool, items: &[ClassItem], c: char, nocase: bool, c_locale: 
 }
 
 impl Pattern {
+    pub fn configure_ranges(&mut self, sh: &crate::shell::Shell) {
+        if !self.toks.iter().any(|t| matches!(t, P::Class(..) | P::Ext(..))) { return; }
+        self.c_locale = sh.shell_is_c_locale();
+        if sh.opts.shopt_enabled("globasciiranges") { return; }
+        let Some(name) = ["LC_ALL", "LC_COLLATE", "LANG"].into_iter()
+            .find_map(|key| sh.get_str(key).filter(|s| !s.is_empty())) else { return };
+        if matches!(name.split('.').next(), Some("C" | "POSIX")) { return; }
+        fn visit(tokens: &mut [P], locale: &std::sync::Arc<str>) {
+            for token in tokens {
+                match token {
+                    P::Class(_, items) => for item in items {
+                        if let ClassItem::Range(a, b) = *item {
+                            *item = ClassItem::LocalRange(a, b, locale.clone());
+                        }
+                    },
+                    P::Ext(_, arms) => for arm in arms { visit(arm, locale); },
+                    _ => {}
+                }
+            }
+        }
+        visit(&mut self.toks, &name.into());
+    }
+
     pub fn has_magic(&self) -> bool {
         self.toks.iter().any(|t| !matches!(t, P::Lit(_)))
     }
@@ -243,7 +304,20 @@ impl Pattern {
     }
 
     pub fn matches(&self, s: &str) -> bool {
-        if !self.has_ext() && s.is_ascii() {
+        // In C, [!a-z] consumes one byte, not a whole UTF-8 character.
+        // Keep Unicode literals and localized ranges on the character path.
+        let byte_class = self.c_locale && self.toks.iter().any(|t| matches!(t, P::Class(..)))
+            && self.toks.iter().all(|t| match t {
+                P::Lit(ch) => ch.is_ascii(),
+                P::Class(_, items) => items.iter().all(|item| match item {
+                    ClassItem::Ch(ch) => ch.is_ascii(),
+                    ClassItem::Range(a, b) => a.is_ascii() && b.is_ascii(),
+                    ClassItem::LocalRange(..) => false,
+                    ClassItem::Named(_) => true,
+                }),
+                _ => true,
+            });
+        if !self.has_ext() && (s.is_ascii() || byte_class) {
             return self.match_ascii_bytes(s.as_bytes());
         }
         let v: Vec<char> = s.chars().collect();

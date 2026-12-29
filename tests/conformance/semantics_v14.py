@@ -437,6 +437,44 @@ def fallback_options(fsh, reference, cwd):
     print(f"execfail and cdable_vars: {len(cases)} comparisons passed")
 
 
+def ranges_and_errors(fsh, reference, cwd):
+    with tempfile.TemporaryDirectory(dir=cwd) as folder:
+        for stem in ("B", "m", "é", "-"):
+            (Path(folder) / (stem + ".txt")).touch()
+        for locale in ("C", "en_US.UTF-8"):
+            if locale != "C" and not WINDOWS:
+                locales = subprocess.run(["locale", "-a"], capture_output=True).stdout.lower()
+                if b"en_us.utf8" not in locales.replace(b"-", b""):
+                    print("en_US.UTF-8 unavailable, skipping non-C comparison")
+                    continue
+            script = "LC_ALL=" + locale + "\n" + r"""
+for opt in -s -u -s; do
+    shopt "$opt" globasciiranges
+    for mode in -u -s; do
+        shopt "$mode" nocaseglob nocasematch
+        for pat in '[a-z]' '[A-Z]' '[!a-z]' '[-a]'; do
+            for x in B é m -; do
+                case $x in $pat) printf y;; *) printf n;; esac
+                if [[ $x == $pat ]]; then printf y; else printf n; fi
+            done
+            set -- $pat.txt
+            echo "$#"
+        done
+    done
+done"""
+            results = [run(exe, folder, script) for exe in (reference, fsh)]
+            assert all(r.returncode == 0 and not r.stderr for r in results), results
+            assert results[0].stdout == results[1].stdout, (locale, [r.stdout for r in results])
+        for flag in ("-s", "-u"):
+            script = f"shopt {flag} gnu_errfmt\nfsh_missing_22"
+            for exe in (reference, fsh):
+                r = run(exe, folder, script)
+                loc = b":2: " if flag == "-s" else b": line 2: "
+                assert r.returncode == 127 and not r.stdout and len(r.stderr.splitlines()) == 1, r
+                assert loc + b"fsh_missing_22: command not found" in r.stderr, r
+    print("range collation and diagnostic locations passed")
+
+
 def main():
     fsh, reference = (str(Path(value).resolve(strict=True)) for value in sys.argv[1:])
     with tempfile.TemporaryDirectory(prefix="fsh-v14-") as directory:
@@ -445,6 +483,7 @@ def main():
                b"pipe\n")
         physical(fsh, cwd)
         fallback_options(fsh, reference, cwd)
+        ranges_and_errors(fsh, reference, cwd)
         options_and_language(fsh, reference, cwd)
         argument_vectors(fsh, reference, cwd)
         scopes_and_errors(fsh, reference, cwd)

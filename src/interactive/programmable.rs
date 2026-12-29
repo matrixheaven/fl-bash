@@ -97,7 +97,7 @@ pub(crate) fn builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i
     if name == "compgen" {
         if names.len() > 1 { return error(sh, io, name, "expected one prefix"); }
         let prefix = names.first().copied().unwrap_or("");
-        let mut hits = spec.generate(sh, prefix, None, &[prefix.to_owned()]);
+        let mut hits = spec.generate(sh, prefix, None, &[prefix.to_owned()], false);
         if spec.function.is_some() {
             let Some(reply) = spec.callback(sh, io, prefix, None) else { return 1 };
             hits.extend(reply);
@@ -200,6 +200,17 @@ fn word_list(text: &str) -> Vec<String> {
     words
 }
 
+// Only filter filename candidates, before merging callback replies and words.
+// Directories remain navigable even when their names have ignored suffixes.
+pub(super) fn filter_files(sh: &Shell, files: &mut Vec<(String, bool)>) {
+    let Some(ignore) = sh.get_str("FIGNORE").filter(|s| !s.is_empty()) else { return };
+    let keep = |(name, dir): &(String, bool)| *dir || !ignore.split(':')
+        .any(|s| !s.is_empty() && name.len() > s.len() && name.ends_with(s));
+    if sh.opts.shopt_enabled("force_fignore") || files.iter().any(keep) {
+        files.retain(keep);
+    }
+}
+
 type Cancel<'a> = Option<&'a std::sync::atomic::AtomicBool>;
 
 pub(super) fn paths<'a>(sh: &Shell, value: &str, cancel: Cancel<'a>) -> impl Iterator<Item=(String, bool)> + 'a {
@@ -277,7 +288,7 @@ impl Spec {
         })
     }
 
-    fn generate(&self, sh: &Shell, prefix: &str, cancel: Cancel<'_>, prefixes: &[String]) -> Vec<String> {
+    fn generate(&self, sh: &Shell, prefix: &str, cancel: Cancel<'_>, prefixes: &[String], interactive: bool) -> Vec<String> {
         let filenames = || prefixes.iter().flat_map(|p| paths(sh, p, cancel));
         let mut hits = self.words.as_deref().map_or_else(Vec::new, word_list);
         if let Some(glob) = &self.glob {
@@ -286,7 +297,7 @@ impl Spec {
         let mut files = Vec::new();
         for action in &self.actions {
             match action.as_str() {
-                "file" | "directory" => files.extend(filenames().filter_map(|(path, dir)| (dir || action == "file").then_some(path))),
+                "file" | "directory" => files.extend(filenames().filter(|(_, dir)| *dir || action == "file")),
                 "alias" => hits.extend(sh.aliases_for_parser().into_iter().flat_map(|a| a.into_keys())),
                 "function" => hits.extend(sh.funcs.keys().cloned()),
                 "job" => hits.extend(sh.jobs.list.iter().filter(|j| !j.procsub).map(|j| j.cmd.clone())),
@@ -302,7 +313,7 @@ impl Spec {
                         hits.extend(sh.funcs.keys().cloned());
                         hits.extend(sh.aliases_for_parser().into_iter().flat_map(|a| a.into_keys()));
                         if prefix.contains('/') || crate::path::IS_WIN && prefix.contains('\\') {
-                            files.extend(filenames().map(|(path, _)| path));
+                            files.extend(filenames());
                         }
                         else {
                             for dir in sh.get_str("PATH").into_iter().flat_map(|s| crate::shell::split_path_list(&s)) {
@@ -322,7 +333,8 @@ impl Spec {
             }
         }
         hits.retain(|s| s.starts_with(prefix));
-        hits.extend(files);
+        if interactive { filter_files(sh, &mut files); }
+        hits.extend(files.into_iter().map(|(path, _)| path));
         hits
     }
 
@@ -381,7 +393,7 @@ pub(super) fn run(sh: &Shell, io: &Io, request: Request<'_>) -> Option<Candidate
     let mut spec = (if request.index == 0 { specs.get(if prefix.is_empty() { "-E" } else { "-I" }) }
         else { state.command_spec(command) })
         .or_else(|| specs.get("-D"))?.clone();
-    let mut hits = spec.generate(sh, prefix, request.cancel, request.paths);
+    let mut hits = spec.generate(sh, prefix, request.cancel, request.paths, true);
     if request.cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)) { return None; }
     if let Some(reply) = spec.callback(sh, io, prefix, Some(&request)) {
         hits.extend(reply);

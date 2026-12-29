@@ -941,6 +941,7 @@ pub struct RareShell {
     pub seconds_base: Option<(std::time::Instant, i64)>,
     pub exec_string: Option<String>,
     pub from_stdin: bool,
+    pub signal_exit: bool,
     pub disabled_builtins: Vec<String>,
     pub test_v: Vec<(String, bool)>,
     pub aliases: HashMap<String, String>,
@@ -1977,7 +1978,11 @@ impl Shell {
     #[inline(never)]
     pub fn errmsg(&self, io: &Io, msg: &str) {
         let name = if self.arg0.is_empty() { "flash-sh" } else { &self.arg0 };
-        if self.line > 0 {
+        if self.line > 0 && self.opts.shopt_enabled("gnu_errfmt") {
+            let source = self.call_frames.last().map(CallFrame::def_source)
+                .filter(|s| !s.is_empty()).unwrap_or(name);
+            io.errf(format_args!("{}:{}: {}\n", source, self.line, msg));
+        } else if self.line > 0 {
             io.errf(format_args!("{}: line {}: {}\n", name, self.line, msg));
         } else {
             io.errf(format_args!("{}: {}\n", name, msg));
@@ -2227,7 +2232,7 @@ impl Shell {
                     Ok(0)
                 }
                 Err(e) => {
-                    if let Some(pref) = err_prefix {
+                    if let Some(pref) = err_prefix.filter(|_| !self.opts.shopt_enabled("gnu_errfmt")) {
                         self.errf(io, format_args!("{}: line {}: {}", pref, e.line, e.msg));
                     } else {
                         let saved = self.line;
@@ -2290,7 +2295,7 @@ impl Shell {
                         if !warns.is_empty() {
                             self.emit_parse_warnings(warns, io);
                         }
-                        if let Some(pref) = err_prefix {
+                        if let Some(pref) = err_prefix.filter(|_| !self.opts.shopt_enabled("gnu_errfmt")) {
                             if pref == "eval" {
                                 self.err_kv(io, "eval", &e.msg);
                             } else {
@@ -2440,7 +2445,7 @@ impl Shell {
         flush_out();
         builtins::hand_off(io);
         let h = std::thread::spawn(move || {
-            crate::jobs::set_current(Some(ctl2));
+            crate::jobs::set_current(Some(ctl2.clone()));
             let _um = crate::umask::scope(sub.umask);
             let st = match sub.run_andor(&ao, &mut io2) {
                 Ok(s) => s,
@@ -2448,6 +2453,11 @@ impl Shell {
                 Err(_) => 0,
             };
             sub.status = st;
+            if ctl2.exit_hup.load(std::sync::atomic::Ordering::Acquire) {
+                // The cancelled job must not abort its own trap at run_stage.
+                crate::jobs::set_current(None);
+                let _ = sub.run_trap("HUP", &mut io2);
+            }
             let st = sub.run_exit_trap(&mut io2).unwrap_or(st);
             crate::shell::flush_out();
             sub.finish_procsub_jobs(&mut io2);
@@ -5178,7 +5188,7 @@ impl Shell {
                             if let Some(m) = fast_case_lit_match(subject, ps, extglob, nocase) {
                                 m
                             } else {
-                                cond_glob_get(ps, nocase).matches(subject)
+                                cond_glob_get(self, ps, nocase).matches(subject)
                             }
                         }
                         [WordPart::SQ(ps)] if !nocase => subject == ps.as_str(),
@@ -5816,7 +5826,7 @@ impl Shell {
                             if let Some(Var { val: Value::Str(l), unset: false, .. }) = self.lookup_raw(&pe.name) {
                                 match b.parts.as_slice() {
                                     [WordPart::Lit(ps)] => {
-                                        let m = cond_glob_get(ps, self.opts.nocasematch).matches(l);
+                                        let m = cond_glob_get(self, ps, self.opts.nocasematch).matches(l);
                                         return Ok(Some(if op == "!=" { !m } else { m }));
                                     }
                                     [WordPart::SQ(ps)] if !self.opts.nocasematch => {
@@ -5930,7 +5940,7 @@ impl Shell {
                 match op.as_str() {
                     "==" | "=" | "!=" => {
                         let m = match b.parts.as_slice() {
-                            [WordPart::Lit(ps)] => cond_glob_get(ps, self.opts.nocasematch).matches(&l),
+                            [WordPart::Lit(ps)] => cond_glob_get(self, ps, self.opts.nocasematch).matches(&l),
                             [WordPart::SQ(ps)] if !self.opts.nocasematch => l.as_str() == ps.as_str(),
                             [WordPart::SQ(ps)] if l.is_ascii() && ps.is_ascii() => l.eq_ignore_ascii_case(ps),
                             _ => {
@@ -9125,6 +9135,7 @@ impl Shell {
                     }
                 }
                 None => {
+                    self.rare.get_or_insert_with(Default::default).signal_exit = true;
                     flush_out();
                     return Err(Flow::Exit(128 + sig));
                 }
@@ -9159,6 +9170,7 @@ impl Shell {
         }
         let sig = SELF_SIGNAL.with(|s| s.replace(0));
         if sig != 0 {
+            self.rare.get_or_insert_with(Default::default).signal_exit = true;
             flush_out();
             return Err(Flow::Exit(128 + sig));
         }
@@ -9422,7 +9434,14 @@ fn fmt_i64_bytes(n: i64, dst: &mut [u8]) -> usize {
     len
 }
 
-fn cond_glob_get(raw: &str, nocase: bool) -> std::rc::Rc<crate::pattern::Pattern> {
+fn cond_glob_get(sh: &Shell, raw: &str, nocase: bool) -> std::rc::Rc<crate::pattern::Pattern> {
+    // The shared literal cache is keyed only by pattern and case sensitivity.
+    if raw.contains('[') && (sh.shell_is_c_locale() || !sh.opts.shopt_enabled("globasciiranges")) {
+        let mut pat = crate::pattern::compile_str(raw);
+        pat.configure_ranges(sh);
+        pat.nocase = nocase;
+        return std::rc::Rc::new(pat);
+    }
     COND_GLOB_CACHE.with(|c| {
         if let Some(hit) = c.borrow().get(raw, nocase) {
             return hit;
