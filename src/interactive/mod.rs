@@ -9,7 +9,7 @@ mod modern;
 mod output;
 #[cfg(windows)]
 mod paste;
-mod history;
+pub(crate) mod history;
 mod keymap;
 mod prompt;
 mod programmable;
@@ -21,7 +21,6 @@ use std::io::IsTerminal;
 use std::path::PathBuf;
 use terminal::{Input, Terminal};
 
-pub(crate) use history::builtin as history_builtin;
 pub(crate) use keymap::{builtin as bind_builtin, EditMode, Keymaps};
 pub(crate) use programmable::{builtin as completion_builtin, CompletionState};
 pub(crate) use terminal::suppress_echo;
@@ -218,9 +217,9 @@ pub(crate) fn run(startup: &Startup, mode: Mode, sh: &mut Shell, io: &mut Io) ->
         code
     } else {
         terminal.restore();
-        let history = history::Session::new(sh, remember);
-        let code = loop_commands(&mut terminal, mode, sh, io);
-        history.save(sh, io);
+        if remember { history::load(sh); }
+        let code = loop_commands(&mut terminal, mode, sh, io, remember);
+        if remember { history::save(sh, io); }
         code
     };
     terminal.restore();
@@ -229,7 +228,7 @@ pub(crate) fn run(startup: &Startup, mode: Mode, sh: &mut Shell, io: &mut Io) ->
     code
 }
 
-fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut Io) -> i32 {
+fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut Io, remember: bool) -> i32 {
     let mut pending = String::new();
     let mut line = 1;
     let mut consecutive_eof = 0u32;
@@ -315,7 +314,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
             sh.status = 2;
             terminal.command_end(io, sh, Some(sh.status));
         } else if !sh.opts.noexec && groups.iter().any(|g| !g.is_empty()) {
-            if sh.opts.history_enabled() {
+            if remember && sh.opts.history_enabled() {
                 history::record(sh, &pending);
             }
             terminal.command_start(io);
@@ -343,6 +342,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                     _ => {}
                 }
             }
+            history::finish(sh);
             crate::shell::flush_out();
             terminal.command_end(io, sh, Some(exit.unwrap_or(sh.status)));
             if let Some(code) = exit { return code; }

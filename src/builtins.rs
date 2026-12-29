@@ -9,7 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 macro_rules! builtin_names {
-    () => { ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs fg bg ulimit disown help times caller enable history complete compgen compopt bind" };
+    () => { ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs fg bg ulimit disown help times caller enable history fc complete compgen compopt bind" };
 }
 #[cfg(windows)]
 pub const BUILTINS: &str = concat!(builtin_names!(), " clear cls");
@@ -34,7 +34,7 @@ pub fn is_builtin(name: &str) -> bool {
             | "set" | "shift" | "exit" | "return" | "break" | "continue" | "eval" | "source" | "." | "test" | "[" | "read" | "type"
             | "command" | "which" | "hash" | "wait" | "trap" | "getopts" | "let" | "shopt" | "exec" | "pushd" | "popd" | "dirs"
             | "umask" | "alias" | "unalias" | "mapfile" | "readarray" | "builtin" | "kill" | "jobs" | "ulimit" | "disown" | "help"
-            | "times" | "caller" | "enable" | "history" | "fg" | "bg" | "complete" | "compgen" | "compopt" | "bind"
+            | "times" | "caller" | "enable" | "history" | "fc" | "fg" | "bg" | "complete" | "compgen" | "compopt" | "bind"
     )
 }
 
@@ -63,7 +63,8 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
     Ok(match name {
         ":" | "true" => 0,
         "false" => 1,
-        "history" => crate::interactive::history_builtin(sh, args, io),
+        "history" => crate::interactive::history::builtin(sh, args, io),
+        "fc" => return crate::interactive::history::fc(sh, args, io),
         "echo" => echo(sh, args, io),
         "printf" => return printf_builtin(sh, args, io),
         "cd" => cd(sh, args, io),
@@ -8522,7 +8523,7 @@ mod builtin_table_tests {
             assert!(super::is_builtin(b), "{}", b);
             count += 1;
         }
-        assert_eq!(count, if cfg!(windows) { 61 } else { 59 });
+        assert_eq!(count, if cfg!(windows) { 62 } else { 60 });
         for name in ["clear", "cls"] {
             assert_eq!(super::is_builtin(name), cfg!(windows), "{}", name);
         }

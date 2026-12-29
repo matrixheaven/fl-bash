@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S05**　扩展历史编辑、跨会话合并与搜索，再分步实现 `fc`。
+> **下一项 S06**　明确历史展开的启停边界，默认保持原有输入行为。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -75,7 +75,12 @@
 
   [按键查询](../tests/compat_regressions.rs)覆盖 `bind -l/-q`、改绑和解绑。[伪终端](../tests/windows/interactive_v16.py)在默认、`paste`、`all` 三种配置下核对连续剪切、轮换撤销、隐藏输入、会话隔离和缩放后含中文、组合音标与家庭 Emoji 的参数。[经典控制台](../tests/windows/classic_console.py)覆盖原生 Alt 事件和 AltGr 输入。Windows 单元测试 76 项、兼容回归 113 项、v1.4 与 v1.6 交互套件通过。未做物理键盘和各终端宿主的人工复核。
 
-- [ ] **S05　历史可编辑、可合并。** 扩展 [history.rs](../src/interactive/history.rs) 的 `history -s/-d/-a/-n/-r/-w`。两个会话交错追加与重读，核对条目顺序、多行边界、容量和重复项。Ctrl+R 连续向前查找，取消恢复草稿与光标。分步实现 `fc -l`、编辑后执行、`fc -s`。在 Windows 明确告知 `fc` 名称占用变化，保留 `fc.exe` 直达文件比较工具，并验证 `enable -n fc`。编辑器失败或取消时不得执行草稿。
+- [x] **S05　历史可编辑、可合并。** 扩展 [history.rs](../src/interactive/history.rs) 的 `history -s/-d/-a/-n/-r/-w`。两个会话交错追加与重读，核对条目顺序、多行边界、容量和重复项。Ctrl+R 连续向前查找，取消恢复草稿与光标。分步实现 `fc -l`、编辑后执行、`fc -s`。在 Windows 明确告知 `fc` 名称占用变化，保留 `fc.exe` 直达文件比较工具，并验证 `enable -n fc`。编辑器失败或取消时不得执行草稿。
+
+  **验收记录 · 2026-12-29**　[双会话测试](../tests/windows/interactive_v16.py)让两个 Windows 伪终端共用历史文件，交错执行 `history -a` 和 `-n`，再用 `-c`、`-r` 从磁盘重建列表。核对重复项、多行中文、容量裁剪、`erasedups`、连续 Ctrl+R、Ctrl+G 和 Esc 取消后在草稿原光标插字。各窗口按本地录入和导入顺序显示，文件按加锁写入顺序保存。`-n` 依据文件内容识别新增条目。旧格式没有唯一编号，若裁剪后整份文件内容与上次完全相同，无法区分新旧副本。
+
+  [命令回归](../tests/compat_regressions.rs)覆盖删除区间、写入失败后重试、子 Shell 隔离、`-w` 覆盖、[fc](../src/interactive/history/fc.rs) 编号与前缀选择、编辑后在当前 Shell 执行、替换重放与递归保护。编辑失败、删除草稿、清空或未修改均取消。Windows 比较文件请用 `fc.exe`，或执行 `enable -n fc` 恢复原来的 `fc` 查找行为。两种方式均已用同一对文件验证。Windows 单元测试 76 项、兼容回归 116 项通过。发布版通过交互会话、v1.4 和 v1.6 三套 Windows 回归。
+
 - [ ] **S06　历史展开有明确的启停边界。** 先测 `set -H/+H`、`!!`、`!$`、`!前缀`、`:p`、`histverify`，再覆盖单引号、双引号、转义、粘贴和多行。首版保留现有默认行为，显式开启才改变输入。展开失败留在当前会话，`:p` 只打印，`histverify` 回填后需再次确认。用含 `!` 的路径和参数验证未启用时内容原样传递。
 - [ ] **S07　补全以最终参数为准。** 统一 [候选生成](../src/interactive/completion.rs) 和 [可编程补全](../src/interactive/programmable.rs) 对引号、等号、冒号、重定向、光标后缀的处理。补上 `compgen -F`。检查 `COMP_LINE`、`COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 和 `COMPREPLY`。在 `cd`、命令参数、`>` 后分别按 Tab，用参数探针验证含空格、中文、单引号和末尾反斜杠的路径。慢目录结果过期后不得覆盖新输入。
 - [ ] **S08　多行、提示符和缩放共用编辑状态。** 让续行、Heredoc、历史回填、撤销和带颜色的 `PS1/PS2` 走同一套光标计算。维护字节位置、字符簇、显示列三种坐标。窄窗跨行时按左右键只移动光标，缩放或改字时只刷新受影响区域。重绘不得重跑 `PROMPT_COMMAND`，也不能改掉 `$?`。补齐 `.inputrc` 常见条件块、按键前缀与 Esc 取消，保留 Vi 模式和 `--nolineediting` 回退。

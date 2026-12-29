@@ -138,6 +138,8 @@ Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
 - Windows 默认编辑模式下，Alt+B/F 跳到上个词首或下个词尾，Alt+D 向前剪一个词。Ctrl+W、Ctrl+U、Ctrl+K 也会剪切。Ctrl+Y 粘回，紧接着按 Alt+Y 轮换，Ctrl+_ 一次撤销本轮粘回。每个会话在内存中最多保留 32 条，不使用系统剪贴板。用 `bind -q kill-word` 查看绑定，或用 `bind '"\M-z": kill-word'` 增加 Alt+Z。
 - Windows 内置 `clear` 和 `cls`，清屏并请求终端清除滚动记录。用 `clear -x` 保留滚动记录，编辑时按 Ctrl+L 可清屏并重绘当前输入。
 - `PS1`、`PS2` 和 `PROMPT_COMMAND` 可配置。历史默认保存在 `~/.fsh_history`，行首空格可跳过该条命令。设置 `HISTFILE=` 可关闭保存。`read -s` 的回答不会回显或记入历史。
+- 用 `history -s echo hello` 添加命令，`history -d 2` 删除第 2 条。两个窗口各运行 `history -a; history -n` 可先追加本地记录，再读入对方的新记录。`-r` 全量追加到内存，可能重复。`-w` 用当前列表覆盖文件，会丢弃尚未读入的其他窗口记录。Windows 上连续按 Ctrl+R 向更早的匹配项查找，Ctrl+G 或 Esc 恢复原稿和光标。
+- **Windows 命令变化**　`fc` 现在是历史内建命令。比较文件请用 `fc.exe a.txt b.txt`，或用 `enable -n fc` 在当前会话禁用内建命令，`enable fc` 恢复。`fc -l` 列出最近 16 条，`fc -s old=new -1` 替换后立即执行上一条。`fc -e 'code --wait' -1` 编辑后执行。默认依次选择 `FCEDIT`、`EDITOR`、`vi`。请使用等待编辑完成的编辑器。退出失败、文件消失、内容为空或未修改时取消执行。
 
 当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP-v1.0.md#v13-acceptance)。另见 [v1.4 兼容矩阵](./docs/ROADMAP-v1.0.md#v14)中的 Readline 键位、可编程补全和作业控制限制。
 

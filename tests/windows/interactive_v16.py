@@ -111,6 +111,55 @@ def highlight(exe, root):
     print("preview, light/dark, NO_COLOR and unclosed quoting without execution")
 
 
+def history(exe, root):
+    env = environment(root, "")
+    env.update(HISTCONTROL="ignorespace", HISTSIZE="4", HISTFILESIZE="4")
+    with Console.open([exe, "--norc"], root, env) as a, Console.open([exe, "--norc"], root, env) as b:
+        prompt(a)
+        prompt(b)
+
+        def run(c, cmd):
+            send(c, " " + cmd + "; echo SYNC")
+            line(c, "SYNC")
+            prompt(c)
+
+        run(a, "history -s echo duplicate; history -a")
+        run(b, "history -s echo duplicate; history -a; history -n; history -n")
+        run(b, "history > seen")
+        file_text(root / "seen", "    1  echo duplicate\n    2  echo duplicate\n")
+        run(a, r"history -s $'echo old\necho 中文'; history -a; history -n")
+        run(b, "history -n; history -s echo newer; history -a")
+        run(a, "history -n; history -s echo newest; history -a")
+        run(b, "history -n; history -n; history > merged")
+        file_text(root / "merged", "    1  echo duplicate\n    2  echo old\necho 中文\n"
+                  "    3  echo newer\n    4  echo newest\n")
+        file_text(root / "history", "echo duplicate\necho old\\necho 中文\necho newer\necho newest\n")
+        run(a, "history -c; history -r; history > reread")
+        file_text(root / "reread", (root / "merged").read_bytes().decode())
+        run(a, "HISTCONTROL=ignorespace:erasedups")
+        run(b, "HISTCONTROL=ignorespace:erasedups; history -s echo newer; history -a")
+        run(a, "history -n; history -n; history > moved")
+        file_text(root / "moved", "    1  echo duplicate\n    2  echo old\necho 中文\n"
+                  "    3  echo newest\n    4  echo newer\n")
+        send(a, "\x12echo new\x12")
+        line(a, "newest")
+        prompt(a)
+        for cancel in ("\x07", "\x1b"):
+            a.keys("echo 草稿Z\x02\x12new".encode())
+            a.expect(rb"reverse-i-search.*new", plain=True)
+            a.keys(cancel.encode())
+            prompt(a)
+            send(a, "X")
+            line(a, "草稿XZ")
+            prompt(a)
+        send(a, "history -s echo previous")
+        prompt(a)
+        send(a, "fc -s previous=replayed")
+        line(a, "replayed")
+        prompt(a)
+    print("history merge, capped duplicates, multiline, reverse search, draft cursor and fc passed")
+
+
 def words(exe, root):
     for flags in ("", "paste", "all"):
         cwd = root / ("default" if not flags else flags)
@@ -397,7 +446,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (semantics, words, highlight, paste_and_integration, suggestions, menu, git_status, output)}
+    tests = {test.__name__: test for test in (semantics, words, history, highlight, paste_and_integration, suggestions, menu, git_status, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))

@@ -606,7 +606,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
     let mut history = None;
     let mut index = None;
     let mut draft = Buffer::default();
-    let mut search: Option<(String, usize)> = None;
+    let mut search: Option<(String, usize, Buffer)> = None;
     let mut literal = false;
     let mut high = None;
     let vi = sh.opts.edit_mode == super::EditMode::Vi;
@@ -656,7 +656,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                         }
                     }
                 }
-                if let Some((query, _)) = &search {
+                if let Some((query, ..)) = &search {
                     let name = format!("(reverse-i-search)[{}] ", query);
                     features.draw(&mut screen, &Prompt { plain: name.clone(), styled: name },
                         &line, sh, true, false);
@@ -705,7 +705,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 }
                 Action::Insert(text) => {
                     last_edit = None;
-                    if search.take().is_some() { line = draft.clone(); }
+                    if let Some((_, _, original)) = search.take() { line = original; }
                     if let Some(session) = &mut features.session { session.invalidate_completion(); }
                     features.menu = None;
                     literal = false;
@@ -749,7 +749,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
         if c != '\t' && key != 0x09 {
             if let Some(session) = &mut features.session { session.invalidate_completion(); }
         }
-        if let Some((query, from)) = &mut search {
+        if let Some((query, from, original)) = &mut search {
             match c {
                 '\r' | '\n' => {
                     screen.end_line(prompt, &line, "");
@@ -757,7 +757,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                     return Some(Input::Line(line.text));
                 }
                 '\x1b' | '\x07' => {
-                    line = draft.clone();
+                    line = original.clone();
                     search = None;
                     features.skip_suggestion = true;
                     features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
@@ -780,7 +780,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 }
                 _ => continue,
             }
-            let entries = history.get_or_insert_with(super::history::entries);
+            let entries = history.get_or_insert_with(|| super::history::entries(sh));
             if let Some((i, text)) = entries
                 .iter()
                 .enumerate()
@@ -791,7 +791,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 *from = i;
                 line.replace(text);
             } else if c != '\x12' {
-                line = draft.clone();
+                line = original.clone();
             }
             let name = format!("(reverse-i-search)[{}] ", query);
             let search_prompt = Prompt {
@@ -953,7 +953,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 continue;
             }
             (0x26 | 0x28, _) | (_, '\x10' | '\x0e') => {
-                let entries = history.get_or_insert_with(super::history::entries);
+                let entries = history.get_or_insert_with(|| super::history::entries(sh));
                 let up = key == 0x26 || c == '\x10';
                 if entries.is_empty() {
                     continue;
@@ -975,8 +975,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 }
             }
             (_, '\x12') => {
-                draft = line.clone();
-                search = Some((String::new(), usize::MAX));
+                search = Some((String::new(), usize::MAX, line.clone()));
                 let name = "(reverse-i-search)[] ".to_owned();
                 screen.draw(
                     &Prompt {

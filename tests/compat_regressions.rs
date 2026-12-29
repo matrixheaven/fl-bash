@@ -1863,7 +1863,7 @@ fn s03_named_help_and_diagnostics() {
     w.check(&["-c", "help -- missing"], 1, "");
     w.check(&["-c", "help -s missing cd"], 1, syntax);
     w.check(&["-c", "help -z cd"], 2, "");
-    let topics = "help cd pwd pushd popd dirs set shopt shift hash history jobs fg bg wait disown kill read type bind complete";
+    let topics = "help cd pwd pushd popd dirs set shopt shift hash history fc jobs fg bg wait disown kill read type bind complete";
     let out = w.check(&["-ec", &format!(r#"
 for name in {topics}; do
     syntax=$(help -s "$name")
@@ -11110,4 +11110,81 @@ rm -rf srcd dstd; echo "rm_rf_dirs=$? exists=$([ -e srcd ] || [ -e dstd ] && ech
         assert!(s.contains("-> ../file"), "expected forward-slash symlink target in ls -l, got: {s}");
         assert!(!s.contains("..\\file"), "unexpected backslash in ls -l symlink target: {s}");
     }
+}
+
+#[test]
+fn s05_history_files_and_offsets() {
+    let w = Work::new();
+    w.check(&["-ec", r#"
+HISTFILE=hist
+HISTSIZE=3
+HISTFILESIZE=4
+history -s first
+history -s same
+history -s same
+history -s $'line1\nline2'
+history -d 2
+history -a missing/file || echo retry
+history -a
+history -a
+history -n
+history -c
+history -r
+history
+(history -c; history -s isolated; history)
+history -d -2--1
+history -w
+history -r
+history
+history -d 0 || echo invalid
+"#], 0, "retry\n    1  first\n    2  same\n    3  line1\nline2\n    1  isolated\n    1  first\n    2  first\ninvalid\n");
+    assert_eq!(fs::read_to_string(w.0.join("hist")).unwrap(), "first\n");
+}
+
+#[test]
+fn s05_fc_selection_edit_and_cancel() {
+    let w = Work::new();
+    w.check(&["-c", r#"
+history -s echo alpha
+history -s echo beta
+fc -l -1
+fc -lnr 1
+fc -s alpha=edited 1
+fc -s edited=again echo
+edit(){ echo 'changed=yes' > "$1"; }
+FCEDIT=edit
+fc
+echo "$changed"
+history -s 'echo danger > executed'
+fail(){ echo 'echo failure > executed' > "$1"; return 3; }
+empty(){ : > "$1"; }
+gone(){ rm "$1"; }
+for editor in fail empty gone true false; do
+    fc -e "$editor" && echo unexpected
+done
+history -s 'fc -s'
+fc -s || echo guarded
+"#], 0, "2\t echo beta\n\t echo beta\n\t echo alpha\nedited\nagain\nyes\nguarded\n");
+    assert!(!w.0.join("executed").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn s05_windows_fc_fallback() {
+    let w = Work::new();
+    w.write("a.txt", "same\n");
+    w.write("b.txt", "same\n");
+    w.check(&["-ec", r#"
+type -t fc
+type -t fc.exe
+fc.exe a.txt b.txt > direct
+enable -n fc
+type -t fc
+fc a.txt b.txt > fallback
+enable fc
+type -t fc
+"#], 0, "builtin\nfile\nfile\nbuiltin\n");
+    let direct = fs::read(w.0.join("direct")).unwrap();
+    assert!(!direct.is_empty());
+    assert_eq!(direct, fs::read(w.0.join("fallback")).unwrap());
 }

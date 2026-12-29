@@ -29,8 +29,13 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
         "hash" => ("[-r] [-l] [-d | -t | -p path] [name ...]",
             "Remember command paths. -p assigns a path, -t prints it, -d deletes a name,\n\
              -r clears the table and -l prints reusable commands. Requires hashall."),
-        "history" => ("[count | -c]",
-            "Show the last count entries or the entire session history. -c clears the session list."),
+        "history" => ("[count | -c | -s words... | -d offset | {-a|-n|-r|-w} [file]]",
+            "Show recent entries, clear (-c), add (-s), or delete (-d N, -N or N-M).\n\
+             Append pending entries (-a), read unseen (-n), read all (-r), or overwrite (-w). Defaults to HISTFILE."),
+        "fc" => ("[-lnr] [-e editor] [first [last]] | fc -s [old=new] [command]",
+            "List (-l), omit numbers (-n), reverse (-r), or edit and execute by number, negative offset or prefix.\n\
+             Editor order: -e, FCEDIT, EDITOR, vi. Empty, unchanged or failed edits cancel. -s replays directly.\n\
+             On Windows use fc.exe for file comparison or disable this builtin with enable -n fc."),
         "jobs" => ("[-lnprs] [jobspec ...]",
             "List jobs. -l includes IDs, -p prints IDs alone, -n shows changes,\n\
              -r selects running jobs and -s selects stopped jobs."),
