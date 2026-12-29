@@ -4,6 +4,11 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Honor DEBUG inheritance and RETURN locations for sourced scripts. Toggling `extdebug` also toggles function and error tracing. A DEBUG handler returning 2 leaves the current function or sourced script with status 2.
+- Expand simple parameters in `PS4` and mark nested source levels in xtrace output.
+- Keep inherited nameref targets local as plain values and distinguish `[[ -v ]]` from `test -v` when expanding associative subscripts.
+- Follow literal alias chains for Windows programmable completion, preserving fixed arguments and stopping at cycles.
+
 - Complete hostnames from an explicit local `HOSTFILE` in the Windows editor. Check configured mail files at primary prompts and honor `mailwarn` for access-time changes.
 - Read UTF-8 singular messages from local GNU MO catalogs. Use `noexpand_translation` to preserve literal variables in translations.
 - Track `set -o nolog` in option listings and `SHELLOPTS`. It provides no privacy protection and leaves history and tracing enabled.

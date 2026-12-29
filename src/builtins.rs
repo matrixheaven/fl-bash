@@ -4216,6 +4216,10 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                     }
                     continue;
                 }
+                if n == "extdebug" {
+                    sh.opts.functrace = v;
+                    sh.opts.errtrace = v;
+                }
                 if n == "extglob" {
                     crate::parser::EXTGLOB.store(v, std::sync::atomic::Ordering::Relaxed);
                 }
@@ -4302,6 +4306,10 @@ fn source(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
     }
     let saved = if args.len() > 1 { Some(std::mem::replace(&mut sh.pos, args[1..].to_vec())) } else { None };
     let prev_replaced = std::mem::replace(&mut sh.pos_replaced, false);
+    let call_line = sh.line;
+    let saved_debug = if !sh.opts.functrace {
+        sh.traps.remove("DEBUG").map(|cmd| (cmd, sh.trap_debug_gen))
+    } else { None };
     sh.source_depth += 1;
     sh.call_frames.push(crate::shell::CallFrame::Script {
         func: "source",
@@ -4309,6 +4317,15 @@ fn source(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
         call_line: sh.line,
     });
     let mut r = sh.run_source_incremental(&src, io, true, false, Some(file));
+    // RETURN from source runs at the caller's location.
+    sh.call_frames.pop();
+    sh.source_depth -= 1;
+    sh.line = call_line;
+    if let Some((cmd, generation)) = saved_debug {
+        if sh.trap_debug_gen == generation {
+            sh.traps.insert("DEBUG".into(), cmd);
+        }
+    }
     if sh.traps.contains_key("RETURN") && !sh.in_trap && !matches!(r, Err(Flow::Exit(_) | Flow::CmdAbort(_) | Flow::ArithAbort(_) | Flow::IntArith(_))) {
         if let Ok(s) = &r {
             sh.status = *s;
@@ -4317,8 +4334,6 @@ fn source(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             r = Err(e);
         }
     }
-    sh.call_frames.pop();
-    sh.source_depth -= 1;
     let replaced = std::mem::replace(&mut sh.pos_replaced, prev_replaced);
     if let Some(s) = saved {
         if !replaced || sh.func_depth > 0 {
@@ -4544,7 +4559,7 @@ fn test_v_elems(sh: &mut Shell, args: &[String], io: &Io) -> R<()> {
     }
     for w in args.windows(2) {
         if w[0] == "-v" && w[1].contains('[') && !sh.rare.as_deref().is_some_and(|r| r.test_v.iter().any(|(n, _)| n == &w[1])) {
-            let b = sh.var_test_set(&w[1], io)?;
+            let b = sh.var_test_set(&w[1], io, false)?;
             sh.rare.get_or_insert_with(Default::default).test_v.push((w[1].clone(), b));
         }
     }

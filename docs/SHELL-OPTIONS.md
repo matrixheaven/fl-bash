@@ -28,7 +28,7 @@
 | set | `hashall` | on | `-h/+h` | 完整 | `shell.rs/resolve_for_execution` | 运行外部程序后 `hash -t 名称` 可查，关闭时返回 1 |
 | set | `histexpand` | off | `-H/+H` | 部分 | `interactive/history/expansion.rs/scan` | 交互输入 `set -H` 后另起一行输入 `echo hello`，再输入 `!!` 重放 |
 | set | `history` | off/on | `-o/+o` | 部分 | `interactive/mod.rs/history_enabled` | 交互执行 `echo marker` 后用上箭头回看，关闭后不再收录新行 |
-| set | `ignoreeof` | off | `-o/+o` | 部分 | `interactive/mod.rs/ignoreeof` | 真终端空行 Ctrl+D 后继续提示，未承诺 Bash 的次数策略 |
+| set | `ignoreeof` | off | `-o/+o` | 部分 | `interactive/mod.rs/ignoreeof` | 真终端按 IGNOREEOF 忽略连续空行 Ctrl+D，默认 10 次，提交输入后重新计数 |
 | set | `interactive-comments` | on | `-o/+o` | 完整 | `parser.rs/skip_blanks` | 交互下下一行 `echo a # b` 开时输出 a，关时输出 a # b |
 | set | `keyword` | off | `-k/+k` | 部分 | `parser.rs/keyword_assignments` | `env X=abc` 的尾部赋值交给 Shell 处理，可用 `echo X=abc` 对照参数消失 |
 | set | `monitor` | off | `-m/+m` | 部分 | `shell.rs/run_multi_pipeline` | 开启 lastpipe 后执行 `echo ok \| read x`，monitor 开时 x 不留在当前 Shell |
@@ -45,13 +45,13 @@
 | set | `privileged` | off | `-p/+p` | 拒绝 | `builtins.rs/set_opt、main.rs` | `set -p` 报不支持并返回 2，状态保持关闭 |
 | set | `verbose` | off | `-v/+v` | 完整 | `shell.rs/trace_input_line` | `fsh -v -c 'echo hi'` 把输入行写到 stderr |
 | set | `vi` | off | `-o/+o` | 部分 | `interactive/editor.rs/edit_mode` | 输入 abc 后按 Esc、0、x 删除首字符，只提供部分 vi 操作 |
-| set | `xtrace` | off | `-x/+x` | 部分 | `shell.rs/trace` | `echo hi` 额外向 stderr 写执行轨迹，格式和嵌套另测 |
+| set | `xtrace` | off | `-x/+x` | 部分 | `shell.rs/trace` | `echo hi` 额外向 stderr 写执行轨迹，支持 BASH_XTRACEFD、PS4 简单变量和 source 深度 |
 
 ## shopt
 
 | 类别 | 名称 | 默认 | 入口 | 状态 | 读取点 | 行为对照 |
 |---|---|---|---|---|---|---|
-| shopt | `assoc_expand_once` | off | `-s/-u` | 部分 | `shell.rs/assoc_expand_once` | `declare -A a=([x]=1); k=x; [[ -v 'a[$k]' ]]` 开时按字面键检查，范围限于相应下标路径 |
+| shopt | `assoc_expand_once` | off | `-s/-u` | 部分 | `shell.rs/assoc_expand_once` | `declare -A a=([x]=1); k=x; [[ -v 'a[$k]' ]]` 仍展开一次。开启时 `test -v 'a[$k]'` 按字面键检查 |
 | shopt | `autocd` | off | `-s/-u` | 部分 | `shell.rs/run_external_opts` | 交互会话中未命中命令时，输入目录名按 cd -- 处理 |
 | shopt | `cdable_vars` | off | `-s/-u` | 部分 | `builtins.rs/cd_impl` | 常规查找失败后按变量值切换并打印，真实目录优先 |
 | shopt | `cdspell` | off | `-s/-u` | 部分 | `builtins.rs/cd_impl` | 交互 cd 常规查找和变量回退失败后修正唯一的近似路径 |
@@ -65,14 +65,14 @@
 | shopt | `dotglob` | off | `-s/-u` | 完整 | `expand.rs/dotglob` | 有 .hidden 时 `echo *` 包含它 |
 | shopt | `execfail` | off | `-s/-u` | 部分 | `shell.rs/exec_builtin` | 顶层 exec 找不到程序可继续，子 Shell 仍退出 |
 | shopt | `expand_aliases` | off/on | `-s/-u` | 部分 | `shell.rs/aliases_for_parser` | 定义 `alias hi='echo ok'` 后，在下一行调用 hi 会展开。交互启动默认开启 |
-| shopt | `extdebug` | off | `-s/-u` | 部分 | `shell.rs/run_func_with_traps` | DEBUG trap 返回非零时可跳过命令，未实现全套调试器行为 |
+| shopt | `extdebug` | off | `-s/-u` | 部分 | `shell.rs/run_func_with_traps` | 联动 functrace 和 errtrace，DEBUG 回调返回 2 退出当前函数或 source，未实现全套调试器行为 |
 | shopt | `extglob` | off | `-s/-u` | 部分 | `parser.rs/EXTGLOB、expand.rs/extglob` | 在下一行 `echo @(a\|b)` 匹配文件 a 和 b。解析开关仍有进程级状态 |
 | shopt | `extquote` | on | `-s/-u` | 完整 | `expand.rs/expand_parts` | x 未设置时，`echo "${x:-$'a\tb'}"` 开时解码制表符 |
 | shopt | `failglob` | off | `-s/-u` | 完整 | `expand.rs/failglob` | 无匹配时 `echo absent_s02*` 报错并阻止命令执行 |
 | shopt | `force_fignore` | on | `-s/-u` | 部分 | `interactive/programmable.rs/filter_files` | FIGNORE 过滤后没有候选时，关可恢复被忽略的文件 |
 | shopt | `globasciiranges` | on | `-s/-u` | 部分 | `pattern.rs/configure_ranges` | 关时按 LC_ALL、LC_COLLATE、LANG 选择可用的本地区域排序 |
 | shopt | `globskipdots` | on | `-s/-u` | 完整 | `expand.rs/globskipdots` | 关闭后 `echo .*` 可包含 . 和 ..，需未设置 GLOBIGNORE |
-| shopt | `globstar` | off | `-s/-u` | 部分 | `expand.rs/globstar` | `echo **/a.txt` 可跨多层目录匹配，链接与深度边界另测 |
+| shopt | `globstar` | off | `-s/-u` | 部分 | `expand.rs/globstar` | `echo **/a.txt` 可跨多层目录匹配，不沿目录链接递归，遍历有 256 层上限 |
 | shopt | `gnu_errfmt` | off | `-s/-u` | 部分 | `shell.rs/errmsg` | 开时可定位错误使用 文件名:行号: 格式 |
 | shopt | `histappend` | off | `-s/-u` | 部分 | `interactive/history.rs/save` | 开启时追加，关闭时在快照不变时同步显式删除 |
 | shopt | `histverify` | off | `-s/-u` | 部分 | `interactive/mod.rs/loop_commands` | 开启历史展开后输入 `!!`，Windows 编辑器回填并等待确认，系统行输入仅预览 |
@@ -127,10 +127,13 @@
 
 ### 从 2.0.0 升级
 
+- `shopt -s extdebug` 同时打开 `set -ET`，关闭时两项也会关闭。需保留其中一项时，切换后再用 `set` 设置。未开启 functrace 时，外层 DEBUG 不跟进 source。PS4 支持简单参数，不执行命令替换，跟踪前缀中的变量值会出现在日志里。
+- `localvar_inherit` 和 `local -I` 继承 nameref 的目标名称，不继承引用属性。要修改目标变量，请显式声明 `local -n`。开启 `assoc_expand_once` 后，`[[ -v 'a[$k]' ]]` 仍会展开一次简单下标，`test -v 'a[$k]'` 保留字面键。复杂下标的兼容范围仍有限。
+
 - `shopt -s execfail` 让顶层脚本在程序启动失败后有机会处理状态。`set -e` 仍适用，建议用 `if exec ...; then ...; else ...; fi` 显式处理。成功启动后，即使子程序返回 127，原脚本也不会继续。`shopt -s cdable_vars` 只在显式目录参数常规查找失败后尝试变量值，成功时会打印该值。
 - 默认 `cmdhist` 开启，简单循环的换行会合并成分隔符。注释、跨行引号、here-doc 等复杂输入保留原文。需要始终保留整条命令和原换行时用 `shopt -s cmdhist lithist`。关闭 `cmdhist` 后按物理行记录，单行历史可能只是脚本片段，回放前先检查内容。
 - **共享历史文件**　`histappend` 默认关闭。退出时仅将 `history -d` 或 `history -c` 显式删除的已加载条目从未变化的快照移除，内存容量淘汰不算删除。文件与最近快照不符时优先合并，跳过过期删除。要维持旧版的追加策略，请在 `.fshrc` 设置 `shopt -s histappend`。两种模式都遵守 `HISTFILESIZE` 和 `erasedups`。`history -a` 仍只提交待追加记录，`-n` 读入未读条目，`-w` 仍会覆盖文件。
-- Windows 下 `progcomp_alias` 默认开启。已单独注册的别名补全优先，其余简单字面别名可继承原命令的注册项，回调收到含固定参数的命令行。含管道、重定向或命令替换的别名不展开。`shopt -s no_empty_cmd_completion` 可让空行 Tab 跳过补全。
+- Windows 下 `progcomp_alias` 默认开启。已单独注册的别名补全优先，其余简单字面别名沿链查找首个注册项，遇到环或达到 64 层停止，回调收到含固定参数的命令行。含管道、重定向或命令替换的别名不展开。`shopt -s no_empty_cmd_completion` 可让空行 Tab 跳过补全。
 - `shopt -s checkjobs` 后，交互会话遇到运行中或暂停的作业会在第一次 `exit` 或 Ctrl+D 时列出作业。再次退出会结束会话。先用 `wait` 取状态，或执行其他命令使退出提醒重新生效。已完成作业不拦截退出。
 
 ### 早期版本

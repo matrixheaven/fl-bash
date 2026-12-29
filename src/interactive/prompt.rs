@@ -49,39 +49,7 @@ pub(super) fn render(sh: &Shell, _io: &Io, continued: bool) -> Prompt {
     while let Some(c) = it.next() {
         let mut one = [0u8; 4];
         if c == '$' && sh.opts.shopt_enabled("promptvars") {
-            let val = match it.peek() {
-                Some('?') => {
-                    it.next();
-                    Some(sh.status.to_string())
-                }
-                Some('$') => {
-                    it.next();
-                    Some(std::process::id().to_string())
-                }
-                Some('{') => {
-                    it.next();
-                    let mut name = String::new();
-                    while it.peek().is_some_and(|&c| c != '}') {
-                        name.push(it.next().unwrap());
-                    }
-                    if it.next().is_some() && crate::parser::is_name(&name) {
-                        Some(sh.get_str(&name).unwrap_or_default())
-                    } else {
-                        Some(format!("{}{{{name}}}", '$'))
-                    }
-                }
-                Some(c) if c.is_ascii_alphabetic() || *c == '_' => {
-                    let mut name = String::new();
-                    while it
-                        .peek()
-                        .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    {
-                        name.push(it.next().unwrap());
-                    }
-                    Some(sh.get_str(&name).unwrap_or_default())
-                }
-                _ => None,
-            };
+            let val = sh.prompt_parameter(&mut it);
             add(val.as_deref().unwrap_or("$"), visible);
         } else if c != '\\' {
             add(c.encode_utf8(&mut one), visible);

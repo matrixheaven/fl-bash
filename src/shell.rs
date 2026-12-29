@@ -1849,6 +1849,7 @@ impl Shell {
                 Some(v) => {
                     let mut c = v.clone();
                     c.readonly = false;
+                    c.nref = false;
                     c
                 }
                 None => Var { unset: true, ..Var::new(String::new()) },
@@ -2028,12 +2029,60 @@ impl Shell {
         self.errf(io, format_args!("{}: {}: {}", cmd, a, msg));
     }
 
-    // Trace the command on the caller's descriptors, before its own redirections.
-    // PS4 is a literal prefix here; do not parse or run it as a script.
+    // PS1 and PS4 share simple parameters. Never execute prompt text as a script.
+    pub fn prompt_parameter(&self, it: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<String> {
+        match it.peek() {
+            Some('?') => {
+                it.next();
+                Some(self.status.to_string())
+            }
+            Some('$') => {
+                it.next();
+                Some(std::process::id().to_string())
+            }
+            Some('{') => {
+                it.next();
+                let mut name = String::new();
+                while it.peek().is_some_and(|&c| c != '}') {
+                    name.push(it.next().unwrap());
+                }
+                if it.next().is_some() && crate::parser::is_name(&name) {
+                    Some(self.get_str(&name).unwrap_or_default())
+                } else {
+                    Some(format!("{}{{{name}}}", '$'))
+                }
+            }
+            Some(c) if c.is_ascii_alphabetic() || *c == '_' => {
+                let mut name = String::new();
+                while it
+                    .peek()
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_')
+                {
+                    name.push(it.next().unwrap());
+                }
+                Some(self.get_str(&name).unwrap_or_default())
+            }
+            _ => None,
+        }
+    }
+
+    // Trace on the caller's descriptors before applying command redirections.
     fn trace(&self, io: &Io, text: &str) {
         let fd = self.get_str("BASH_XTRACEFD").and_then(|s| s.parse::<usize>().ok())
             .filter(|&n| io.fds.get(n).is_some_and(Option::is_some)).unwrap_or(2);
-        let mut line = self.get_str("PS4").unwrap_or_else(|| "+ ".into());
+        let prefix = self.get_str("PS4").unwrap_or_else(|| "+ ".into());
+        let mut chars = prefix.chars().peekable();
+        let mut line = String::new();
+        while let Some(c) = chars.next() {
+            match c {
+                '$' => line.push_str(self.prompt_parameter(&mut chars).as_deref().unwrap_or("$")),
+                '\\' if matches!(chars.peek(), Some('$' | '\\')) => line.push(chars.next().unwrap()),
+                _ => line.push(c),
+            }
+        }
+        if let Some(first) = line.chars().next() {
+            line.insert_str(0, &first.to_string().repeat(self.source_depth));
+        }
         line.push_str(text);
         line.push('\n');
         io.write(fd, &decode_raw_bytes(&line));
@@ -5802,7 +5851,7 @@ impl Shell {
             CondExpr::Unary(op, w) => {
                 let v = self.expand_nosplit(w, io)?;
                 if op == "-v" {
-                    return Ok(Some(self.var_test_set(&v, io)?));
+                    return Ok(Some(self.var_test_set(&v, io, true)?));
                 }
                 builtins::test_unary(self, io, op, &v)
             }
@@ -6017,11 +6066,9 @@ impl Shell {
         }))
     }
 
-    /// `[[ -v NAME ]]` / `test -v NAME`. Like bash, an element's subscript is arithmetic on
-    /// its text (no `$` expansion; an associative array's key is the text): an arithmetic error
-    /// is printed and ends the script with status 1, an index before the first element prints
-    /// "NAME: bad array subscript" and is false. No default index is ever substituted.
-    pub fn var_test_set(&mut self, v: &str, io: &Io) -> R<bool> {
+    // [[ -v ]] expands a quoted associative subscript once even under
+    // assoc_expand_once. The test builtin receives an already expanded argument.
+    pub fn var_test_set(&mut self, v: &str, io: &Io, conditional: bool) -> R<bool> {
         if !v.contains('[') {
             return Ok(self.is_set(v));
         }
@@ -6034,7 +6081,7 @@ impl Shell {
             _ => return Ok(false),
         };
         if matches!(val, Value::Assoc(_)) {
-            if !self.opts.misc_shopt.iter().any(|x| x == "assoc_expand_once")
+            if (conditional || !self.opts.shopt_enabled("assoc_expand_once"))
                 && key.contains(['$', '\\', '\'', '"', '`'])
             {
                 if let Ok(w) = crate::parser::parse_subscript(key) {
@@ -6094,7 +6141,7 @@ impl Shell {
                 Ok(rc) => {
                     if self.opts.extdebug() && rc != 0 {
                         if rc == 2 && (self.func_depth > 0 || self.source_depth > 0) {
-                            return Err(Flow::Return(0));
+                            return Err(Flow::Return(rc));
                         }
                         return Ok(Some(Ok(true)));
                     }
@@ -7243,7 +7290,7 @@ impl Shell {
         };
         let mut r = if entry_functrace && !self.in_trap && self.traps.contains_key("DEBUG") {
             match self.run_trap("DEBUG", io) {
-                Ok(rc) if self.opts.extdebug() && rc != 0 => Ok(0),
+                Ok(rc) if self.opts.extdebug() && rc != 0 => Ok(if rc == 2 { rc } else { 0 }),
                 Ok(_) => self.run_command(body, io),
                 Err(e) => Err(e),
             }

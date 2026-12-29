@@ -99,6 +99,9 @@ jobs:
       - name: Shell syntax, descriptor, option and byte regressions
         run: python3 tests/conformance/semantics_v14.py release-candidate/linux/flash-sh "$REFERENCE_BASH"
 
+      - name: Option behavior across input modes and filesystems
+        run: python3 tests/conformance/semantics_v22.py release-candidate/linux/flash-sh "$REFERENCE_BASH"
+
       - name: Verify standby and candidate payload
         run: |
           python3 tests/compat-edge/standby.py release-candidate/linux/flash-sh
@@ -225,6 +228,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\interactive_v22.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\partial_v22.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\classic_console.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\programs_v20.py release-candidate\windows\fsh.exe --python-only --json target\python-interrupts.json
@@ -265,6 +270,9 @@ jobs:
 
       - name: Shell syntax, descriptor, option and byte regressions
         run: python tests/conformance/semantics_v14.py release-candidate/windows/fsh.exe "$env:GIT_BASH"
+
+      - name: Option behavior across input modes and filesystems
+        run: python tests/conformance/semantics_v22.py release-candidate/windows/fsh.exe "$env:GIT_BASH"
 
       - name: Isolated installer, rollback and interactive resource regression
         env:

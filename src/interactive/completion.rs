@@ -53,16 +53,31 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         let range = context.command_range.clone();
         if !command_line || context.redirect || context.index == 0 || !sh.opts.expand_aliases
             || !sh.opts.shopt_enabled("progcomp_alias") || state.completion.registered(name)
-            || &text[range.clone()] != name { return None; }
-        let alias = state.aliases.get(name)?.trim();
-        if alias.is_empty() || alias.contains([';', '|', '&', '<', '>', '(', ')', '\n', '$', '`']) {
-            return None;
-        }
+            || &text[range.clone()] != name || !state.aliases.contains_key(name) { return None; }
         let mut line = text.to_owned();
-        let point = cursor - range.len() + alias.len();
-        line.replace_range(range, alias);
-        let parsed = Context::parse(&line, point);
-        state.completion.registered(parsed.words.first()?).then_some((line, point, parsed))
+        let mut point = cursor;
+        let mut range = range;
+        let mut seen = std::collections::BTreeSet::new();
+        // Same recursion bound as Parser::try_expand_alias_once.
+        while seen.len() < 64 && !cancelled() {
+            let name = &line[range.clone()];
+            if name.contains('/') || !seen.insert(name.to_owned()) { break; }
+            let alias = state.aliases.get(name)?.trim();
+            if alias.is_empty() || alias.contains([';', '|', '&', '<', '>', '(', ')', '\n', '$', '`']) {
+                return None;
+            }
+            point = point - range.len() + alias.len();
+            line.replace_range(range, alias);
+            let parsed = Context::parse(&line, point);
+            // An assignment-only replacement can move the command slot
+            // onto the argument being edited. Never expand the draft itself.
+            if parsed.index == 0 || parsed.command_range.end > point { break; }
+            let command = parsed.words.first()?;
+            if state.completion.registered(command) { return Some((line, point, parsed)); }
+            range = parsed.command_range;
+            if &line[range.clone()] != command { break; }
+        }
+        None
     })();
     let request = || {
         let (line, cursor, ctx) = expanded.as_ref().map_or((text, cursor, &context),
