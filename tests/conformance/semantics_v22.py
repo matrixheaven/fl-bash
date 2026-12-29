@@ -21,7 +21,11 @@ def run(exe, root, script, mode="-c", flags=()):
                           env=env, timeout=10)
 
 
+comparisons = 0
+
+
 def compare(script, *, flags=(), modes=("-c",), files=None, errors=None):
+    global comparisons
     for mode in modes:
         results = []
         for exe in (reference, fsh):
@@ -37,6 +41,7 @@ def compare(script, *, flags=(), modes=("-c",), files=None, errors=None):
                 snapshot = {p.name: p.read_bytes() for p in root.iterdir() if p.is_file()}
                 results.append((r.returncode, r.stdout, stderr, snapshot))
         assert results[0] == results[1], (mode, script, results)
+        comparisons += 1
         yield results[1]
 
 
@@ -232,3 +237,4 @@ if __name__ == "__main__":
     for test in (errors, debug, scope, inputs, paths, patterns, endings):
         test()
         print(test.__name__, "passed")
+    print(f"S44-S47: {comparisons} paired comparisons passed (separate from cases.txt)")

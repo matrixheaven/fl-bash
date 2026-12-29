@@ -55,6 +55,9 @@ jobs:
       - name: Rust unit tests
         run: cargo test --release --locked
 
+      - name: Serial option and offline workflow regression (S55-S56)
+        run: cargo test --locked -j 2 -- --test-threads=1
+
       - name: Built-in jq test suite (181 cases)
         run: python3 tests/jq/run.py release-candidate/linux/flash-sh --expected-only
 
@@ -188,6 +191,9 @@ jobs:
           python tests\jq\run.py release-candidate\windows\fsh.exe --expected-only 2>&1 | Out-Host
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Serial option and offline workflow regression (S55-S56)
+        run: cargo test --locked -j 2 -- --test-threads=1
+
       - name: Windows-specific tests (paths, PATHEXT, scripts and streams)
         run: |
           python tests\windows\wintest.py release-candidate\windows\fsh.exe --json wintest-msvc.json 2>&1 | Out-Host
@@ -207,7 +213,7 @@ jobs:
             Write-Error "Windows job control tests failed (exit $LASTEXITCODE)"
             exit 1
           }
-          "- Windows job control tests: **35/35 passed**" >> $env:GITHUB_STEP_SUMMARY
+          "- Windows job control tests passed" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Interactive session, standby, and process substitution tests
         timeout-minutes: 3

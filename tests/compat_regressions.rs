@@ -11345,6 +11345,96 @@ shopt -s cdable_vars; empty=; cd empty && echo empty"#], 0, "d\nbase\n中 文\n�
 }
 
 #[test]
+fn s55_behavior_registry() {
+    let mut names = std::collections::BTreeSet::new();
+    let mut full = 0;
+    for line in include_str!("../docs/SHELL-OPTIONS.md").lines() {
+        if !line.starts_with("| set |") && !line.starts_with("| shopt |") { continue; }
+        let cols: Vec<_> = line.split('|').map(str::trim).collect();
+        assert!(names.insert((cols[1], cols[2])), "{line}");
+        assert!(matches!(cols[7], "跨平台" | "Windows"), "{line}");
+        assert!(!cols[9].is_empty() && !cols[10].is_empty(), "{line}");
+        let (suite, case) = cols[8].trim_matches('`').split_once('/').unwrap();
+        let (source, keyword) = match suite {
+            "rust" => (include_str!("compat_regressions.rs"), "fn"),
+            "shell" => (include_str!("conformance/semantics_v22.py"), "def"),
+            "pty" => (include_str!("windows/partial_v22.py"), "def"),
+            "win" => (include_str!("windows/interactive_v22.py"), "def"),
+            _ => panic!("{line}"),
+        };
+        assert_eq!(cols[7] == "Windows", matches!(suite, "pty" | "win"), "{line}");
+        let signature = format!("{keyword} {case}(");
+        assert!(source.lines().any(|s| s.starts_with(&signature)), "{line}");
+        if cols[5] == "完整" {
+            full += 1;
+            assert!(matches!(case, "s55_full_behaviors" | "hashall_execution_and_subshell_isolation"
+                | "s02_interactive_comments_shared_state" | "s02_shift_verbose_preserves_parameters"), "{line}");
+        }
+    }
+    assert_eq!((names.len(), full), (77, 20));
+}
+
+#[test]
+fn s55_full_behaviors() {
+    let w = Work::new();
+    w.write("a.txt", "");
+    w.write(".hidden", "");
+    fs::create_dir(w.0.join("lib")).unwrap();
+    w.write("lib/only_s55", "echo sourced\n");
+    // hashall/checkhash, both interactive comment names and shift_verbose
+    // have separate fixtures. Exercise the other fifteen with actual effects.
+    for (name, body, off, on) in [
+        ("braceexpand", "echo a{1,2}", "a{1,2}\n", "a1 a2\n"),
+        ("noglob", "echo *.txt", "a.txt\n", "*.txt\n"),
+        ("pipefail", "false | true; echo $?", "0\n", "1\n"),
+    ] {
+        for (flag, expected) in [("+o", off), ("-o", on)] {
+            w.check(&[flag, name, "-c", body], 0, expected);
+        }
+    }
+    for (flag, expected) in [("+v", ""), ("-v", "echo trace\n")] {
+        let out = w.check(&[flag, "-c", "echo trace\n"], 0, "trace\n");
+        assert_eq!(out.stderr, expected.as_bytes());
+    }
+    for (name, body, off, on) in [
+        ("dotglob", "echo *hidden", "*hidden\n", ".hidden\n"),
+        ("globskipdots", "echo .*", ". .. .hidden\n", ".hidden\n"),
+        ("nullglob", "set -- missing_s55*; echo $#", "1\n", "0\n"),
+        ("xpg_echo", r"echo 'a\tb'", "a\\tb\n", "a\tb\n"),
+        ("extquote", r#"unset x; echo "${x:-$'a\tb'}""#, "$'a\\tb'\n", "a\tb\n"),
+        ("patsub_replacement", r#"x=abc; echo "${x/b/[&]}""#, "a[&]c\n", "a[b]c\n"),
+        ("lastpipe", "set +m; x=no; echo yes | read x; echo $x", "no\n", "yes\n"),
+        ("sourcepath", "PATH=$PWD/lib; source only_s55 2>/dev/null || echo absent", "absent\n", "sourced\n"),
+        ("varredir_close", r#": {fd}>log; echo kept >&"$fd" || echo closed; cat log"#, "kept\n", "closed\n"),
+    ] {
+        for (flag, expected) in [("+O", off), ("-O", on)] {
+            w.check_env(&[flag, name, "-c", body], &[("GLOBIGNORE", "")], 0, expected);
+        }
+    }
+    for (name, code, expected) in [
+        ("failglob", "echo missing_s55*", "missing_s55*\n"),
+        ("inherit_errexit", "set -e; x=$(false; echo ok); echo $x", "ok\n"),
+    ] {
+        w.check(&["+O", name, "-c", code], 0, expected);
+        w.check(&["-O", name, "-c", code], 1, "");
+    }
+}
+
+#[test]
+fn s55_login_shell_is_read_only() {
+    let w = Work::new();
+    for (login, expected) in [(false, "1\n1\n1\n"), (true, "0\n1\n0\n")] {
+        let mut args = vec!["--noprofile", "--norc"];
+        if login { args.push("--login"); }
+        let script = format!("shopt -q login_shell; echo $?; shopt {} login_shell; echo $?; shopt -q login_shell; echo $?",
+                             if login { "-u" } else { "-s" });
+        args.extend(["-c", &script]);
+        let out = w.check(&args, 0, expected);
+        assert!(String::from_utf8_lossy(&out.stderr).contains("cannot set option"));
+    }
+}
+
+#[test]
 fn s25_option_support() {
     let w = Work::new();
     let mut code = String::new();

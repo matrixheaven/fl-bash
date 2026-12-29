@@ -201,6 +201,11 @@ def main():
                 until((work / "widen-ready").exists, "fixture ready to widen")
                 term.resize(22, 12)
                 until((work / "wrapped-ready").exists, "wrapped ASCII input")
+                # The fixture observes the screen buffer before ConPTY necessarily
+                # flushes it to the reader. Fence the initial paint before testing
+                # whether cursor movement emits the same prefix again.
+                term.expect(b"abcdefghijklmnopqrs", plain=True)
+                term.expect(b"XYZ", plain=True)
                 output_start = len(term.raw_output())
                 (work / "wrapped-go").touch()
                 until((work / "wrapped-done").exists, "crossing the margin")
