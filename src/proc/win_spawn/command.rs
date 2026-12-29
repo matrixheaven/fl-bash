@@ -201,6 +201,14 @@ impl Launch {
         if batch {
             line.push(b'"' as u16);
         }
+        // Count the encoded command including quotes and escapes. CreateProcessW
+        // also counts the trailing NUL. Reject before starting a partial batch.
+        if batch && line.len() > 8191 {
+            return Err(invalid("batch command line too long (8191 UTF-16 units maximum)"));
+        }
+        if line.len() >= 32767 {
+            return Err(invalid("Windows command line too long (32767 UTF-16 units including NUL)"));
+        }
         line.push(0);
         let is_self = !batch
             && env::current_exe()

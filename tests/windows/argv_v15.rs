@@ -23,6 +23,16 @@ fn main() {
             .unwrap();
         std::process::exit(code);
     }
+    if name == "cwdprobe" {
+        println!("{}", env::current_dir().unwrap().display());
+        for var in ["PWD", "OLDPWD"] {
+            println!("{}", env::var(var).unwrap());
+        }
+        return;
+    }
+    if name == "countprobe" {
+        println!("{}", args.len());
+    }
     let mut out = format!("{name}\n");
     for arg in args {
         let s = arg.to_string_lossy();

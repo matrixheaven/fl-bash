@@ -1939,35 +1939,38 @@ impl Shell {
 
     pub fn set_cwd(&mut self, p: PathBuf, io: &Io) -> bool {
         let old_pwd = self.get_str("PWD");
+        // Validate both destinations before changing either variable or the virtual cwd.
+        for name in ["PWD", "OLDPWD"] {
+            if name == "OLDPWD" && old_pwd.is_none() {
+                continue;
+            }
+            if self.is_circular_ref(name) {
+                self.errmsg(io, &format!("warning: {name}: circular name reference"));
+                return false;
+            }
+            if let Some(v) = self.lookup(name) {
+                if v.readonly {
+                    self.errmsg(io, &err_readonly(name));
+                    return false;
+                }
+                if v.integer || v.case != 0 {
+                    self.errmsg(io, &format!("{name}: incompatible directory variable attributes"));
+                    return false;
+                }
+            }
+        }
+        for (name, value) in [("OLDPWD", old_pwd), ("PWD", Some(path::to_posix(&p)))] {
+            let Some(value) = value else { continue };
+            if let Err(e) = self.set_var(name, value) {
+                self.errmsg(io, &e);
+                return false;
+            }
+            if let Some(v) = self.lookup_mut(name) {
+                v.exported = true;
+            }
+        }
         self.cwd = p;
-        let mut ok = true;
-        if let Some(old) = old_pwd {
-            match self.set_var("OLDPWD", old) {
-                Ok(()) => {
-                    if let Some(v) = self.globals.get_mut("OLDPWD") {
-                        v.exported = true;
-                    }
-                }
-                Err(e) => {
-                    self.errmsg(io, &e);
-                    ok = false;
-                }
-            }
-        }
-        match self.set_var("PWD", path::to_posix(&self.cwd)) {
-            Ok(()) => {
-                if let Some(v) = self.globals.get_mut("PWD") {
-                    v.exported = true;
-                }
-            }
-            Err(e) => {
-                if ok {
-                    self.errmsg(io, &e);
-                }
-                ok = false;
-            }
-        }
-        ok
+        true
     }
 
     #[cold]
@@ -10116,6 +10119,7 @@ pub(crate) fn win_unix_bin_cmd(name: &str) -> Option<&str> {
 struct CmdCache {
     path: Option<String>,
     extensions: Option<String>,
+    self_sh: Option<String>,
     relative_cwd: Option<PathBuf>,
     paths: HashMap<String, PathBuf>,
     fallback: Vec<String>,
@@ -10134,6 +10138,7 @@ impl Shell {
         };
         (c.relative_cwd.as_ref().is_none_or(|cwd| *cwd == self.cwd)
             && matches_var("PATH", c.path.as_deref())
+            && matches_var("FLASH_SH_SELF_SH", c.self_sh.as_deref())
             && (!path::IS_WIN || matches_var("PATHEXT", c.extensions.as_deref()))).then_some(c)
     }
 
@@ -10148,6 +10153,7 @@ impl Shell {
             self.command_cache = Some(Arc::new(CmdCache {
                 path,
                 extensions: if path::IS_WIN { self.get_str("PATHEXT") } else { None },
+                self_sh: self.get_str("FLASH_SH_SELF_SH"),
                 relative_cwd: relative.then(|| self.cwd.clone()),
                 paths: HashMap::default(),
                 fallback: Vec::new(),

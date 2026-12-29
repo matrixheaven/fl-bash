@@ -755,7 +755,10 @@ impl Shell {
             }
             "pwd" => {
                 if args.is_empty() || (args.len() == 1 && (args[0] == "-L" || args[0] == "-P")) {
-                    let mut out = crate::builtins::pwd_value(self, &args).into_bytes();
+                    let Ok(value) = crate::builtins::pwd_value(self, &args) else {
+                        return Ok(None); // use the normal builtin diagnostic and exit status
+                    };
+                    let mut out = value.into_bytes();
                     out.push(b'\n');
                     Ok(Some(self.finish_subst(out, 0, io)))
                 } else {

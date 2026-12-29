@@ -251,6 +251,82 @@ test ! -e work
     else:
         print("SKIP real .ps1 execution (no PowerShell 7 available to the test parent)")
 
+    # S20. Each directory contributes its first match in PATHEXT order.
+    checked(sh("FLASH_SH_SELF_SH=0; bash x; FLASH_SH_SELF_SH=1; bash -c 'echo own'; "
+               "FLASH_SH_SELF_SH=0; bash y"), out=b"bash\n78\nown\nbash\n79\n")
+    hits = checked(sh("FLASH_SH_SELF_SH=0; bash; command -v bash; FLASH_SH_SELF_SH=1; "
+                      "command -v bash; type -a bash; command -v fsh")).decode().lower().splitlines()
+    assert hits[0] == "bash" and hits[1].endswith("/first bin/bash.exe"), hits
+    assert hits[2] == hits[-1] and hits[2].endswith("/native bin/fsh.exe"), hits
+    assert hits[3:] == ["bash is " + hits[2], "bash is " + hits[1], hits[2]], hits
+    for name, kind, output in [("echo", "builtin", b"data\n"), ("cat", "applet", b"abc")]:
+        for src in (first, second):
+            shutil.copyfile(probe, src / (name + ".exe"))
+        (first / (name + ".cmd")).write_bytes(b"@echo batch\r\n")
+        ps_script(first / (name + ".ps1"))
+        prefix = f"{name}() {{ printf 'function\\n'; }}; "
+        rows = checked(sh(prefix + f"type -a {name}; command -v {name}; {name}")).decode().splitlines()
+        assert "function" in rows[0] and kind in rows[-5], rows
+        assert rows[-4].lower().endswith(f"/first bin/{name}.exe"), rows
+        assert rows[-3].lower().endswith(f"/second bin/{name}.exe"), rows
+        assert rows[-2:] == [name, "function"], rows
+        checked(sh(prefix + f"command {name} data; printf data | xargs {name}; "
+                   f"find data -exec {name} {{}} \\;"), out=output * 3)
+        checked(sh(prefix + f"env {name} data"),
+                out=probe_out(name, ["data"]) if name == "echo" else output)
+        checked(sh(prefix + quoted(first / (name + ".cmd"))), out=b"batch\r\n")
+        checked(sh(prefix + quoted(first / (name + ".exe"))), out=probe_out(name, []))
+        if pwsh:
+            checked(sh(prefix + quoted(first / (name + ".ps1")) + " ps", PATH=native_ps_path),
+                    23, b"<ps>\r\n")
+    for suffix, result, status in [("exe", probe_out("echo", ["data"]), 0),
+                                   ("cmd", b"batch\r\n", 0), ("ps1", b"<data>\r\n", 23)]:
+        if suffix == "ps1" and not pwsh:
+            continue
+        explicit = quoted(first / ("echo." + suffix))
+        path = native_ps_path if pwsh else paths
+        for call, code in [(f"command {explicit} data", status), (f"env {explicit} data", status),
+                           (f"printf data | xargs {explicit}", 123 if status else 0),
+                           (f"find data -exec {explicit} {{}} \\;", 0)]:
+            checked(sh(call, PATH=path), code, result)
+    for path in (paths, paths + ";" + os.environ["PATH"]):
+        checked(sh("argprobe; fsh -c 'echo own'", PATH=path), out=b"argprobe\nown\n")
+    for directory, tag in [(cwd, "here"), (cwd / "folder", "there")]:
+        (directory / "localpick.cmd").write_bytes(f"@echo {tag}\r\n".encode())
+    checked(sh("localpick", PATH=";;" + paths + ";;"), 127, b"", b"command not found")
+    checked(sh("localpick; cd folder; localpick", PATH=".;" + paths, PATHEXT=";.CMD;;"),
+            out=b"here\r\nthere\r\n")
+    checked(sh("argprobe", PATH=f"{second};{first}", PATHEXT=".CMD;.EXE"), out=b"argprobe\n")
+    if pwsh:
+        ps_script(first / "argprobe.ps1")
+        checked(sh("argprobe ps", PATH=native_ps_path, PATHEXT=".PS1;.CMD;.EXE"), 23, b"<ps>\r\n")
+
+    # S21. Count fields separately so even trailing empty arguments are observable.
+    shutil.copyfile(probe, first / "countprobe.exe")
+    values = ["", 'a"b', "tail \\", "中文", "🙂", "%PATH%", "!x!", "a&b", "z" * 4096, ""]
+    line = " ".join(map(quoted, values))
+    expected = f"{len(values)}\n".encode() + probe_out("countprobe", values)
+    checked(sh("countprobe " + line), out=expected)
+    (first / "forward.cmd").write_bytes(b'@\"%~dp0countprobe.exe\" %*\r\n')
+    checked(sh("forward '中文' '🙂' " + "z" * 4096),
+            out=b"3\n" + probe_out("countprobe", ["中文", "🙂", "z" * 4096]))
+    checked(sh(r"forward '' 'tail \' '%PATH%' '!x!' 'a&b' ''"),
+            out=b"6\n" + probe_out("countprobe", ["", "tail \\", "%PATH%", "!x!", "a&b", ""]))
+    limits = [("countprobe", 33000, paths), ("forward", 8200, paths)]
+    if pwsh:
+        (first / "fields.ps1").write_text(
+            "[Console]::WriteLine($args.Count)\n[Console]::WriteLine('countprobe')\n"
+            "foreach ($v in $args) { [Console]::WriteLine("
+            "[Convert]::ToHexString([Text.Encoding]::UTF8.GetBytes($v)).ToLowerInvariant()) }\n",
+            encoding="utf8")
+        checked(sh("fields.ps1 " + line, PATH=native_ps_path), out=expected.replace(b"\n", b"\r\n"))
+        limits.append(("fields.ps1", 33000, native_ps_path))
+    for program, size, path in limits:
+        checked(sh(f'{program} "$(printf %0{size}d 1)"', PATH=path),
+                126, b"", b"command line too long")
+    literals = ["https://host/c/a?d=/d/b", "^/c/[a-z]+$", "C:label", "text/c/dir", "--re=^/d/.*"]
+    checked(sh("argprobe " + " ".join(map(quoted, literals))), out=probe_out("argprobe", literals))
+
     # Diagnostic only. Both copies are valid programs but the doctor never executes them.
     report = json.loads(checked(invoke(installed, ["--doctor", "--json"], cwd, env), 1))
     assert report["schema"] == 1 and report["fsh_conflict"] and not report["fsh_shadowed"], report
@@ -299,10 +375,54 @@ test ! -e work
     checked(sh("printf normal > trailing; printf d > trailing.; printf ss > 'trailing ';"
                "stat -c %s trailing trailing. 'trailing '; rm trailing. 'trailing '; cat trailing"),
             out=b"6\n1\n2\nnormal")
+    # S22. Compare logical variables with the working directory inherited by CreateProcess.
+    shutil.copyfile(probe, first / "cwdprobe.exe")
+
+    def logical(path):
+        return "/" + path.drive[0].lower() + path.as_posix()[2:]
+
+    def state(path, old):
+        return [str(path), logical(path), logical(old)]
+
+    sub = cwd / "folder"
+    for command in ["cd folder", "pushd folder >/dev/null", "cd " + quoted(cwd.drive + "folder"),
+                    "CDPATH=" + quoted(str(first) + ";" + str(cwd)) + "; cd folder >/dev/null"]:
+        back = "popd" if command.startswith("pushd") else "cd -"
+        rows = checked(sh(command + "; cwdprobe; " + back + " >/dev/null; cwdprobe")).decode().splitlines()
+        assert rows == state(sub, cwd) + state(cwd, sub), rows
+    for failure in ["pushd", "popd", "pushd +1", "cd absent", "readonly PWD; cd folder",
+                    "readonly OLDPWD; pushd folder"]:
+        rows = checked(sh("pushd -n absent >/dev/null; dirs -lp; echo \"$PWD|$OLDPWD\"; "
+                          + failure + "; echo $?; dirs -lp; echo \"$PWD|$OLDPWD\"; pwd",
+                          OLDPWD="before"), err=b":").decode().splitlines()
+        assert rows[:3] == rows[4:7] and rows[3] == "1" and rows[-1] == logical(cwd), rows
+    checked(sh("mkdir gone; cd gone; (cd .. && rmdir gone); pwd -L; pwd -P; echo $?; "
+               "v=$(pwd -P); echo $?; cd ..; pwd"),
+            out=f"{logical(cwd)}/gone\n1\n1\n{logical(cwd)}\n".encode(), err=b"pwd:")
+    from conpty import Console
+    for directory, suffix in [(cwd, "parent"), (sub, "child")]:
+        (directory / ("unique-" + suffix)).touch()
+    terminal = dict(env, TERM="xterm-256color", PS1=r"check-\W>", HISTFILE="")
+    with Console.open([str(installed), "--norc"], cwd, terminal, columns=100) as c:
+        c.expect(b"check-work root>", plain=True)
+        for command, directory, suffix in [("pushd folder", sub, "child"),
+                                           ("cd absent", sub, "child"), ("popd", cwd, "parent")]:
+            c.keys(command.encode() + b"\r")
+            c.expect(b"check-" + directory.name.encode() + b">", plain=True)
+            c.keys(b"printf '%s' unique-\t > observed\r")
+            c.expect(b"check-" + directory.name.encode() + b">", plain=True)
+            observed = directory / "observed"
+            assert observed.read_bytes() == ("unique-" + suffix).encode()
+            observed.unlink()
+        c.keys(b"exit 0\r")
+        assert c.exit_code() == 0
     # mklink /J does not require enabling developer mode or granting symlink privilege.
     subprocess.run([str(SYSTEM / "cmd.exe"), "/d", "/c", "mklink", "/J", "junction", "folder"],
                    cwd=cwd, check=True, capture_output=True, timeout=15)
     try:
+        rows = checked(sh("cd -L junction; pwd -L; pwd -P; cwdprobe; cd ..; cd -P junction; cwdprobe")).decode().splitlines()
+        link = cwd / "junction"
+        assert rows == [logical(link), logical(sub)] + state(link, cwd) + state(sub, cwd), rows
         checked(sh("printf j > junction/from-link; cat folder/from-link; stat -L -c %F junction"),
                 out=b"jdirectory\n")
     finally:
@@ -320,6 +440,8 @@ test ! -e work
                 out=b"symbolic link\nregular file 3\n")
     if unc_root:
         with tempfile.TemporaryDirectory(prefix="fsh-v15-", dir=unc_root) as shared:
+            rows = checked(sh(f"cd {quoted(shared)}; pwd -L; pwd -P; cwdprobe")).decode().splitlines()
+            assert all(Path(v) == Path(shared) for v in rows[:4]) and rows[4] == logical(cwd), rows
             remote_file = Path(shared) / "test.txt"
             escaped = quoted(remote_file)
             checked(sh(f"printf unc > {escaped}; cat {escaped}; stat -c %s {escaped}"),

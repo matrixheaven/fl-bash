@@ -82,7 +82,14 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
             }
         }
         "pwd" => {
-            let line = format!("{}\n", pwd_value(sh, args));
+            let value = match pwd_value(sh, args) {
+                Ok(value) => value,
+                Err(e) => {
+                    sh.errmsg(io, &format!("pwd: {e}"));
+                    return Ok(1);
+                }
+            };
+            let line = format!("{value}\n");
             write_stdout(sh, "pwd", io, line.as_bytes())
         }
         "export" | "local" | "declare" | "typeset" | "readonly" => {
@@ -452,14 +459,14 @@ fn pushd_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         if no_cd {
             return 0;
         }
-        let target_path = sh.rare.as_deref_mut().and_then(|r| r.dir_stack.pop()).unwrap();
-        let target_str = path::to_posix(&target_path);
+        let target_path = sh.rare.as_deref().and_then(|r| r.dir_stack.last()).unwrap();
+        let target_str = path::to_posix(target_path);
         let old = sh.cwd.clone();
-        sh.rare.get_or_insert_with(Default::default).dir_stack.push(old);
         let st = cd_impl(sh, &target_str, false, false, "pushd", io);
         if st != 0 {
             return st;
         }
+        *sh.rare.as_deref_mut().unwrap().dir_stack.last_mut().unwrap() = old;
         print_dirs(sh, io);
         return 0;
     }
@@ -3040,14 +3047,17 @@ fn canonicalize_clean(p: &Path) -> std::io::Result<PathBuf> {
     Ok(c)
 }
 
-pub(crate) fn pwd_value(sh: &Shell, args: &[String]) -> String {
+pub(crate) fn pwd_value(sh: &Shell, args: &[String]) -> std::io::Result<String> {
     let physical = args.iter().rev().find_map(|arg| match arg.as_str() {
         "-P" => Some(true),
         "-L" => Some(false),
         _ => None,
     }).unwrap_or(sh.opts.physical);
-    let physical_path = if physical { canonicalize_clean(&sh.cwd).ok() } else { None };
-    path::to_posix(physical_path.as_deref().unwrap_or(&sh.cwd))
+    if physical {
+        Ok(path::to_posix(&canonicalize_clean(&sh.cwd)?))
+    } else {
+        Ok(path::to_posix(&sh.cwd))
+    }
 }
 
 fn cd_allows_cdpath(target: &str) -> bool {
@@ -3084,6 +3094,9 @@ fn cd_logical_path(cwd: &Path, target: &str) -> Result<PathBuf, &'static str> {
                         cur.pop();
                     }
                     Ok(_) => return Err("Not a directory"),
+                    Err(e) if cur == cwd && target == ".." && e.kind() == std::io::ErrorKind::NotFound => {
+                        cur.pop();
+                    }
                     Err(_) => return Err("No such file or directory"),
                 }
             }
@@ -3102,7 +3115,7 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
     if use_cdpath && cd_allows_cdpath(target) {
         if let Some(cdpath) = sh.get_str("CDPATH") {
             if !cdpath.is_empty() {
-                for entry in cdpath.split(':') {
+                for entry in &crate::shell::split_path_list(&cdpath) {
                     let base = if entry.is_empty() { sh.cwd.clone() } else { path::resolve(&sh.cwd, entry) };
                     let cand = path::resolve(&base, target);
                     let check = if physical {
