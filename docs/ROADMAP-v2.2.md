@@ -1,6 +1,6 @@
 # fsh 路线图 v2.2 · 让选项真正影响行为
 
-> **下一项 [S44](#partial)**　已完成[第一批](#results)、[第二批](#results2)和[第三批](#results3)。起点 14 项中 13 项已有行为，`nolog` 仅做状态兼容。有真实终端时可并行预检 [V01–V03](#release)。
+> **下一项 [S55](#release)**　已完成[第一批](#results)、[第二批](#results2)、[第三批](#results3)和[第四批](#results4)。起点 14 项中 13 项已有行为，`nolog` 仅做状态兼容。有真实终端时可并行预检 [V01–V03](#release)。
 >
 > 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，勾选项表示该阶段已验收，不改变现有程序版本和选项默认值。
 
@@ -125,19 +125,43 @@ Windows x64、NTFS、Git Bash 5.3.20。提交 `7b74b67`，`cargo build --release
 
 ## 第四批 · 40 个部分支持项的后续完善
 
-这里列出待扩大覆盖的场景，尚未认定为缺陷。每项分别记录通过、差异、预期平台限制或未测。涉及误执行、丢数据、终端失控的复现立即提前处理。
+下列项目按场景验收。通过范围、已修差异和未测平台见[第四批验收](#results4)。
 
-- [ ] **S44　错误传播**　`errexit`、`errtrace`、`nounset`、`execfail`。覆盖函数、条件、管道、命令替换、空数组和包装后的 exec。检查 trap 次数、退出码及后续文件是否产生。
-- [ ] **S45　调试与调用栈**　`functrace`、`extdebug`、`xtrace`。测试嵌套 source、递归、DEBUG 返回 2、RETURN、PS4 和跟踪描述符。检查调用位置、跳过范围和输出去向。
-- [ ] **S46　赋值与作用域**　`allexport`、`keyword`、`assoc_expand_once`、`localvar_inherit`、`localvar_unset`。覆盖数组、属性、nameref、同名局部变量、尾部赋值。用计数器确认下标求值次数，检查子进程环境和函数返回后的值。
-- [ ] **S47　解析与入口**　`noexec`、`onecmd`、`posix`、`expand_aliases`。测试复合命令、别名定义时机、here-doc、语法错误和模式切换。文件、标准输入和命令字符串分别检查消费范围与副作用。
-- [ ] **S48　文件与目录**　`noclobber`、`physical`、`cdable_vars`。覆盖普通文件、链接、目录联接、UNC、物理路径及 CDPATH 冲突。失败后验证原文件、目录栈和真实 cwd。
-- [ ] **S49　模式匹配**　`extglob`、`globstar`、`nocaseglob`、`nocasematch`。覆盖嵌套模式、隐藏目录、深层树、链接环、大小写敏感卷和 Unicode。与 S37 共用样例，验证匹配集合与终止条件。
-- [ ] **S50　交互编辑**　`emacs`、`vi`、`ignoreeof`、`promptvars`。测试切换键位、组合字符、重复操作、连续 EOF 计数与提示符展开。核对光标和下一次输入，避免提示符重复执行。
-- [ ] **S51　历史**　`history`、`histexpand`、`histverify`、`cmdhist`、`lithist`、`histappend`。测试三会话交错删除、截断、重复记录、验证取消、嵌套引号和 here-doc。重启重放并比较 argv，忽略的输入不落盘。
-- [ ] **S52　可编程补全**　`progcomp`、`progcomp_alias`、`no_empty_cmd_completion`。覆盖链式别名及环、带固定参数的路径、回调取消、空白行和管道后的命令位。比较 COMP_WORDS、索引、撤销后的草稿和真实参数。
-- [ ] **S53　作业控制**　`monitor`、`notify`、`checkjobs`。交叉检查 lastpipe、Ctrl+D、后台完成与前台中断同时发生时的通知和退出。验证已通知的状态仍可由 wait 获取，避免重复通知和重复消费。
-- [ ] **S54　行尾**　`strict_line_endings`。分别比较文件、read、命令替换和管道中的 LF、CRLF、裸 CR 和无末尾换行的字节。保留 sed 原地编辑约定，记录 Windows 与 Unix 的差别。
+- [x] **S44　错误传播**　`errexit`、`errtrace`、`nounset`、`execfail`。覆盖函数、条件、管道、命令替换、空数组和包装后的 exec。检查 trap 次数、退出码及后续文件是否产生。
+- [x] **S45　调试与调用栈**　`functrace`、`extdebug`、`xtrace`。测试嵌套 source、递归、DEBUG 返回 2、RETURN、PS4 和跟踪描述符。检查调用位置、跳过范围和输出去向。
+- [x] **S46　赋值与作用域**　`allexport`、`keyword`、`assoc_expand_once`、`localvar_inherit`、`localvar_unset`。覆盖数组、属性、nameref、同名局部变量、尾部赋值。用计数器确认下标求值次数，检查子进程环境和函数返回后的值。
+- [x] **S47　解析与入口**　`noexec`、`onecmd`、`posix`、`expand_aliases`。测试复合命令、别名定义时机、here-doc、语法错误和模式切换。文件、标准输入和命令字符串分别检查消费范围与副作用。
+- [x] **S48　文件与目录**　`noclobber`、`physical`、`cdable_vars`。覆盖普通文件、链接、目录联接、UNC、物理路径及 CDPATH 冲突。失败后验证原文件、目录栈和真实 cwd。
+- [x] **S49　模式匹配**　`extglob`、`globstar`、`nocaseglob`、`nocasematch`。覆盖嵌套模式、隐藏目录、深层树、链接环、大小写敏感卷和 Unicode。与 S37 共用样例，验证匹配集合与终止条件。
+- [x] **S50　交互编辑**　`emacs`、`vi`、`ignoreeof`、`promptvars`。测试切换键位、组合字符、重复操作、连续 EOF 计数与提示符展开。核对光标和下一次输入，避免提示符重复执行。
+- [x] **S51　历史**　`history`、`histexpand`、`histverify`、`cmdhist`、`lithist`、`histappend`。测试三会话交错删除、截断、重复记录、验证取消、嵌套引号和 here-doc。重启重放并比较 argv，忽略的输入不落盘。
+- [x] **S52　可编程补全**　`progcomp`、`progcomp_alias`、`no_empty_cmd_completion`。覆盖链式别名及环、带固定参数的路径、回调取消、空白行和管道后的命令位。比较 COMP_WORDS、索引、撤销后的草稿和真实参数。
+- [x] **S53　作业控制**　`monitor`、`notify`、`checkjobs`。交叉检查 lastpipe、Ctrl+D、后台完成与前台中断同时发生时的通知和退出。验证已通知的状态仍可由 wait 获取，避免重复通知和重复消费。
+- [x] **S54　行尾**　`strict_line_endings`。分别比较文件、read、命令替换和管道中的 LF、CRLF、裸 CR 和无末尾换行的字节。保留 sed 原地编辑约定，记录 Windows 与 Unix 的差别。
+
+<a id="results4"></a>
+
+### 第四批验收 · 2026-12-30
+
+Windows x64、NTFS、Git Bash 5.3.20。提交 `81bcb75`，本地 Release 为 4,426,240 字节，SHA-256 为 `bfaaaef364179a5b95ec6178ba9740aad3044a887acf0ee18ebd81a704a744f2`。本批覆盖起点的 40 项。保留原有评级，77 个入口仍为完整 20、部分 54、仅识别 0、拒绝 3。开关默认值和程序版本不变。[迁移说明](SHELL-OPTIONS.md#升级与迁移)列出会改变脚本结果的修改。
+
+[脚本回归](../tests/conformance/semantics_v22.py)中 S44–S47 与 Bash 分目录对照，比较状态、输出、诊断及文件。S48、S49、S54 按文件系统和字节约定断言。[交互回归](../tests/windows/partial_v22.py)用 ConPTY 检查 S50–S53。两套已接入 CI。
+
+| 项目 | 验收结果和边界 |
+|---|---|
+| S44 | 条件中的函数继续执行，开启 pipefail 后失败管道触发一次 ERR，失败命令替换内外各触发一次。空数组整体展开成功，读取缺失元素返回 127。包装 exec 可回退，开启 errexit 后退出 127，未写后续文件。 |
+| S45 | 修复 source 继承 DEBUG 和 RETURN 调用行。两层 source 与递归函数的返回行依次为 1、2、3、3。extdebug 联动 E、T，DEBUG 回调返回 2 只退出当前函数或source 脚本。PS4 简单参数和嵌套前缀写入 fd 5，命令自身的 stderr 文件为空。未实现完整调试器和 PS4 命令替换。 |
+| S46 | 修复继承 nameref 时误写外层目标。检查整数属性、数组副本、同名局部变量 unset、子进程环境和尾部赋值。关联数组下标计数在双方括号内开关均为 1，在 test 中关闭为 1、开启为 0。 |
+| S47 | 文件、stdin、`-c` 的别名重定义、POSIX 切换、复合命令和 here-doc 通过。语法检查无副作用，缺少 fi 返回 2。与 Bash 相同，`-t` 在文件和 stdin 只执行首个输入单元，在 `-c` 执行整个字符串。 |
+| S48 | 普通文件、硬链接和目录联接下的重定向均未覆盖原字节。物理目录解析、CDPATH 优先于同名目录和变量、失败后 PWD、OLDPWD、目录栈及落盘位置通过。创建文件符号链接缺权限。未提供受控共享，UNC 未测，可用 `FSH_TEST_UNC` 指定可写测试共享。 |
+| S49 | 复用 S37 的 B、m、é，增加中文、嵌套扩展模式、隐藏目录和 36 层树。两种 globstar 遍历在目录联接环上均终止，匹配集合符合预期。本机目录不区分大小写，B 与 b 共存的分支待 Linux 验证。 |
+| S50 | vi 连续删除后切回 Emacs，组合字符和中文保持完整。连续 EOF 计数被输入重置，阈值为 2 时第三次退出。提示符变量开、关、再开，三个主提示符各执行一次 PROMPT_COMMAND。 |
+| S51 | 三会话共享 5 条上限的历史文件，交错删除、追加和截断，保留两条相同记录。重启后搜索回放嵌套引号、空参数和 here-doc，实参及字节一致。关闭历史和带前导空格的输入未落盘，取消验证无执行。 |
+| S52 | 修复链式字面别名补全，遇环停止。含空格路径及固定中文参数的 COMP_WORDS、索引 4、撤销和最终 argv 通过。检查空白 Tab、管道后命令位和取消。异步模式下取消慢回调后下一行保持原样。 |
+| S53 | lastpipe 在 monitor 开关下分别检查变量。前台中断返回 130，后台完成只通知一次，连续 wait -n 得到 37、127。活动作业使首次 Ctrl+D 列出作业，第二次退出，独立哨兵存活。 |
+| S54 | LF、CRLF、末尾裸 CR 和无末尾换行逐字节通过。Windows 默认 read 与命令替换移除 CRLF 中的 CR，严格模式保留 CR。裸 CR 保留。文件和管道透传，sed -i 保留行尾。Unix 预期两种模式都保留 CR，待 Linux 验证。 |
+
+**回归**　Rust 82 + 131 + 3 项通过。新增 ConPTY 默认与 `FSH_MODERN=all` 共 8 组在最终 Release 连续通过 4 轮。另通过 semantics_v14、启动测试、interactive_v14、v16、v21、v22、100 次中断和 36 项作业控制测试。文件模式严格对照 490 例中 481 例原始匹配、4 例规范化后匹配、3 例已知 Windows 权限差异、1 例 Windows CRLF 差异、1 例参考端缺少 jq。本机未执行 Linux 和正式发布验收。
 
 <a id="release"></a>
 
