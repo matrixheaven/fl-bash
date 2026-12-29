@@ -1,8 +1,8 @@
 # fsh 路线图 v2.2 · 让选项真正影响行为
 
-> **下一项 S30**　先验证直接输入目录名时运行了哪个程序、进入了哪个目录。有真实终端时可并行预检 [V01–V03](#release)。
+> **下一项 [S35](#second)**　第一批 S30–S34 已完成，见[验收记录](#results)。接下来检查 `complete_fullquote` 与路径展开的组合。有真实终端时可并行预检 [V01–V03](#release)。
 >
-> 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，以下均为待办，不改变现有程序版本和选项默认值。
+> 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，勾选项表示该阶段已验收，不改变现有程序版本和选项默认值。
 
 [现场差异](#baseline) · [目录与终端](#first) · [补全与脚本](#second) · [依赖与兼容](#third) · [40 项后续完善](#partial) · [回归与发布](#release)
 
@@ -10,9 +10,9 @@
 
 ## 基线与目标
 
-[选项清单](SHELL-OPTIONS.md) 和本地 Release 的 `set -o`、`shopt` 共列出 **77 个入口**。两个拼写映射到同一状态时仍分别计数。
+[选项清单](SHELL-OPTIONS.md) 和起点 Release 的 `set -o`、`shopt` 共列出 **77 个入口**。两个拼写映射到同一状态时仍分别计数。
 
-| 当前程度 | set | shopt | 合计 | 计划 |
+| 起点程度 | set | shopt | 合计 | 计划 |
 |---|---:|---:|---:|---|
 | 仅识别 | 1 | 13 | 14 | S30–S43 逐项验收 |
 | 部分 | 19 | 21 | 40 | S44–S54 按场景补测，确认差异后再修 |
@@ -37,13 +37,31 @@ Windows x64，本地开发构建 SHA-256 前缀 `d7490d349eef8443`，Git Bash 5.
 
 ## 第一批 · 目录导航与窗口尺寸
 
-- [ ] **S30　`autocd`（默认关）**　交互输入 `./项目/` 和带引号的空格目录，核对实际目录、PWD、OLDPWD 和目录栈。用同名函数、别名、内建、PATH 程序和目录对照解析顺序。测多参数及尾部分隔符。脚本、`-c` 和 standby 不自动跳转，失败后原目录仍可用。
-- [ ] **S31　`cdspell`（默认关）**　交互式 `cd` 在正常解析失败后尝试修正。分别测漏字、多字、相邻字符颠倒、逐级路径、中文和无权限目录。正确路径优先，核对 CDPATH 和 `cdable_vars` 的顺序。建议多个同等候选时提示歧义并保持原目录，记录与参照可能不同的取舍。
-- [ ] **S32　`dirspell`（默认关）**　目录分量不存在时，Tab 尝试纠正后继续补全下一级。用 `Documetns/报` 和两个相近目录验证唯一匹配、候选选择、Esc 取消、一次撤销。Tab 不执行命令、不改 cwd。单开 S31 或 S32，验证两者互不代替。
-- [ ] **S33　`direxpand`（默认关）**　补全 `$HOME/`、`${HOME}/` 和波浪号路径，比较展开前后的编辑文本及真实 argv。覆盖空格、中文、尾部反斜杠、未定义变量和光标位于词中。预览不执行命令替换。关闭时保留输入拼写，与 S35 交叉测试。
-- [ ] **S34　`checkwinsize`（默认开）**　外部程序运行期间缩放窗口，返回后从连接终端的 stderr 查询行列，核对 `LINES`、`COLUMNS`。分别测关闭、再开、stderr 重定向、非 TTY、子 Shell 和手工设值。关闭时编辑器仍应正确重绘，不增加空闲轮询。
+- [x] **S30　`autocd`（默认关）**　交互输入 `./项目/` 和带引号的空格目录，核对实际目录、PWD、OLDPWD 和目录栈。用同名函数、别名、内建、PATH 程序和目录对照解析顺序。测多参数及尾部分隔符。脚本、`-c` 和 standby 不自动跳转，失败后原目录仍可用。
+- [x] **S31　`cdspell`（默认关）**　交互式 `cd` 在正常解析失败后尝试修正。分别测漏字、多字、相邻字符颠倒、逐级路径、中文和无权限目录。正确路径优先，核对 CDPATH 和 `cdable_vars` 的顺序。建议多个同等候选时提示歧义并保持原目录，记录与参照可能不同的取舍。
+- [x] **S32　`dirspell`（默认关）**　目录分量不存在时，Tab 尝试纠正后继续补全下一级。用 `Documetns/报` 和两个相近目录验证唯一匹配、候选选择、Esc 取消、一次撤销。Tab 不执行命令、不改 cwd。单开 S31 或 S32，验证两者互不代替。
+- [x] **S33　`direxpand`（默认关）**　补全 `$HOME/`、`${HOME}/` 和波浪号路径，比较展开前后的编辑文本及真实 argv。覆盖空格、中文、尾部反斜杠、未定义变量和光标位于词中。预览不执行命令替换。关闭时保留输入拼写，与 S35 交叉测试。
+- [x] **S34　`checkwinsize`（默认开）**　外部程序运行期间缩放窗口，返回后从连接终端的 stderr 查询行列，核对 `LINES`、`COLUMNS`。分别测关闭、再开、stderr 重定向、非 TTY、子 Shell 和手工设值。关闭时编辑器仍应正确重绘，不增加空闲轮询。
 
 **验证入口**　[执行器](../src/shell.rs)、[目录内建](../src/builtins.rs)、[补全](../src/interactive/completion.rs)、[终端](../src/interactive/terminal.rs)。复用 [ConPTY 会话](../tests/windows/interactive_v21.py) 和 [原生参数测试](../tests/windows/interactive_v14.py)。默认编辑器和 `FSH_MODERN=all` 分别执行。
+
+<a id="results"></a>
+
+### 第一批验收 · 2026-12-30
+
+Windows x64，提交 `282f05d`，`cargo build --release --locked -j 2`，本地 `flash-sh.exe` 为 4,403,200 字节，SHA-256 为 `880c628702d486e996ad67893b7bdb9a6a996d0059a938d351a124c29545018a`。五项均改为 `partial`。77 个入口中完整 20、部分 45、仅识别 9、拒绝 3。默认值不变，手工设置窗口尺寸的用户可用 `shopt -u checkwinsize` 保留设定。详见[迁移说明](SHELL-OPTIONS.md#升级与迁移)。
+
+| 项目 | 输入与观察结果 |
+|---|---|
+| S30 | 交互开启后输入 `./项目/` 成功，stderr 显示 `cd -- './项目/'`，PWD、OLDPWD 和 dirs 一致。同名命令优先，多参数返回 2。关闭后以及文件、`-c`、standby 中直接运行目录返回 126。 |
+| S31 | `cd Documetns/文中/` 返回 0，stdout 打印 `Documents/中文/`。CDPATH、变量回退优先。Cats 和 Cuts 同时存在时 `cd Cots` 返回 1，stderr 提示歧义，保留工作目录和目录栈。另用临时目录拒绝列目录权限，`cd locked` 返回 1 并报 Permission denied，未进入 locker。 |
+| S32 | `Documetns/报` 按 Tab 后原生程序收到单个参数 `Documents/报告 one.txt`。一次撤销恢复原文，现代菜单支持在 Cats、Cuts 中选择或 Esc 取消。仅开 cdspell 不纠正 Tab，反向也独立。 |
+| S33 | 对照历史文本和 Python 收到的 argv，验证波浪号、两种 HOME 写法、带空格的中文路径、词中光标、未定义变量、尾部反斜杠和 `complete -f`。预览命令替换后取消，没有创建哨兵文件。 |
+| S34 | 等待外部程序时缩放窗口，返回后 `LINES:COLUMNS` 依次为 `24:93`、关闭时 `8:9`、重开但重定向 stderr 时 `8:9`、恢复终端时 `26:108`。子 Shell 更新为 26 行，父 Shell 仍为 5。无终端时保留手工值和外部退出码 7。 |
+
+[黑盒回归](../tests/compat_regressions.rs) 随 `cargo test --locked -j 2 -- --test-threads=1` 通过 82 + 126 + 3 项。[Windows ConPTY](../tests/windows/interactive_v22.py) 在默认与 `FSH_MODERN=all` 下通过 6 组。另通过 interactive_v14、v16、v21、interactive_session（100 次中断）、job_control（36 项）与 Git Bash semantics_v14 对照。
+
+**边界**　多条路径匹配时拒绝自动跳转，Git Bash 可能选择其中一条。目录纠错跳过 UNC 和盘符相对路径。补全限 Windows 编辑器和简单前缀，完整引用组合留给 S35。窗口刷新限直接等待的外部程序。本轮未在 Unix 终端验证，也未执行发布验收。
 
 <a id="second"></a>
 
