@@ -243,9 +243,47 @@ struct Screen<'a> {
     decorated: bool,
     shown: Position,
     git_label: Option<String>,
+    layout: Vec<(usize, Position)>,
 }
 
 impl Screen<'_> {
+    fn cursor_offset(
+        prompt: &Prompt,
+        line: &Buffer,
+        width: usize,
+        git: Option<&str>,
+    ) -> Position {
+        let mut pos = Position::from_prompt(&prompt.plain, width);
+        let mut scratch = String::new();
+        if let Some(git) = git {
+            for g in git.graphemes(true) {
+                pos.advance(g, width, &mut scratch);
+                scratch.clear();
+            }
+        }
+        for (at, g) in line.text.grapheme_indices(true) {
+            if at == line.cursor {
+                return if pos.wraps(g, width) {
+                    Position { row: pos.row + 1, col: 0 }
+                } else {
+                    pos
+                };
+            }
+            pos.advance(g, width, &mut scratch);
+            scratch.clear();
+        }
+        pos
+    }
+
+    fn resized_origin(row: usize, old_origin: usize, new_offset: usize, height: usize) -> usize {
+        // Keep the earliest row that could contain the old edit. When a wide
+        // resize reduces the logical row offset, the current cursor can be
+        // below wrapped rows that were drawn before the resize.
+        old_origin
+            .min(row.saturating_sub(new_offset))
+            .min(height - 1)
+    }
+
     fn move_to(out: &mut String, from: Position, to: Position) {
         if to.row < from.row {
             let _ = write!(out, "\x1b[{}A", from.row - to.row);
@@ -275,6 +313,29 @@ impl Screen<'_> {
         if let Some(frame) = &mut frame { frame.drawn(start, self.origin_row, resized); }
     }
 
+    fn move_cursor_only(&mut self, line: &Buffer) -> bool {
+        let frame = self.output.as_ref().map(|output| output.lock());
+        if frame.as_ref().is_some_and(|frame| frame.dirty) {
+            return false;
+        }
+        let (width, _, height) = self.console.row_geometry();
+        if width != self.width || self.origin_row >= height {
+            return false;
+        }
+        let Some((_, target)) = self.layout.iter().find(|(offset, _)| *offset == line.cursor) else {
+            return false;
+        };
+        let target = *target;
+        if self.origin_row.saturating_add(target.row) >= height {
+            return false;
+        }
+        let mut out = String::new();
+        Self::move_to(&mut out, self.pos, target);
+        self.console.write(&out);
+        self.pos = target;
+        true
+    }
+
     fn draw_inner(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool, decor: &Decor,
         width: usize, row: usize, height: usize)
     {
@@ -282,7 +343,12 @@ impl Screen<'_> {
         self.width = width;
         let mut out = String::new();
         if redraw {
-            self.origin_row = self.origin_row.min(height - 1);
+            if resized {
+                let offset = Self::cursor_offset(prompt, line, width, decor.git.as_deref());
+                self.origin_row = Self::resized_origin(row, self.origin_row, offset.row, height);
+            } else {
+                self.origin_row = self.origin_row.min(height - 1);
+            }
             // The host can reflow the old edit on resize. Its live cursor row
             // supersedes the previous width's logical cursor offset.
             Self::move_to(&mut out, Position { row, col: 0 }, Position { row: self.origin_row, col: 0 });
@@ -306,17 +372,24 @@ impl Screen<'_> {
         }
         out.push_str(&std::mem::take(&mut self.marker));
         let mut target = end;
+        let mut layout = Vec::with_capacity(line.text.graphemes(true).count() + 1);
+        layout.push((0, Position { row: self.origin_row + end.row, col: end.col }));
         let mut spans = decor.spans.iter().peekable();
         let mut color = "";
         for (at, g) in line.text.grapheme_indices(true) {
+            let start = if end.wraps(g, self.width) {
+                Position { row: end.row + 1, col: 0 }
+            } else {
+                end
+            };
+            let absolute_start = Position { row: self.origin_row + start.row, col: start.col };
+            if let Some(last) = layout.last_mut().filter(|(offset, _)| *offset == at) {
+                last.1 = absolute_start;
+            } else {
+                layout.push((at, absolute_start));
+            }
             if line.cursor == at {
-                target = end;
-                if end.wraps(g, self.width) {
-                    target = Position {
-                        row: end.row + 1,
-                        col: 0,
-                    };
-                }
+                target = absolute_start;
             }
             while spans.peek().is_some_and(|(range, _, _)| range.end <= at) { spans.next(); }
             let next = spans.peek().filter(|(range, _, _)| range.contains(&at))
@@ -333,20 +406,19 @@ impl Screen<'_> {
                 self.console.write(&out);
                 out.clear();
                 let (column, live_row) = self.console.cursor_position();
-                if live_row < self.origin_row + end.row {
-                    self.origin_row = live_row.saturating_sub(end.row);
-                } else {
-                    end.row = live_row.saturating_sub(self.origin_row);
-                }
+                end.row = live_row.saturating_sub(self.origin_row);
                 end.col = column;
             }
+            layout.push((at + g.len(), Position {
+                row: self.origin_row + end.row,
+                col: end.col,
+            }));
         }
         if line.cursor == line.text.len() {
-            target = end;
+            target = Position { row: self.origin_row + end.row, col: end.col };
         }
+        let mut absolute_end = Position { row: self.origin_row + end.row, col: end.col };
         if !color.is_empty() { out.push_str("\x1b[0m"); }
-        self.pos = target;
-        self.end = end;
         let mut shown = end;
         self.git_label.clone_from(&decor.git);
         self.decorated = decor.ghost.is_some() || !decor.menu.is_empty();
@@ -377,14 +449,35 @@ impl Screen<'_> {
             if i == decor.selected && decor.colors.is_some() { out.push_str("\x1b[0m"); }
         }
         self.console.write(&out);
-        let (_, live_end_row, _) = self.console.row_geometry();
-        self.origin_row = live_end_row.saturating_sub(shown.row);
+        let (live_column, live_end_row) = self.console.cursor_position();
+        let at_end_without_preview = line.cursor == line.text.len()
+            && decor.ghost.is_none()
+            && decor.menu.is_empty();
+        if at_end_without_preview {
+            target = Position { row: live_end_row, col: live_column };
+            absolute_end = target;
+            if let Some(last) = layout.last_mut() {
+                last.1 = target;
+            }
+        }
+        self.pos = Position {
+            row: target.row.saturating_sub(self.origin_row),
+            col: target.col,
+        };
+        self.end = Position {
+            row: absolute_end.row.saturating_sub(self.origin_row),
+            col: absolute_end.col,
+        };
+        for (_, position) in &mut layout {
+            position.row = position.row.saturating_sub(self.origin_row);
+        }
+        self.layout = layout;
         self.shown = shown;
-        if target != shown {
+        if !at_end_without_preview {
             out.clear();
-            Self::move_to(&mut out, Position { row: live_end_row, col: 0 }, Position {
-                row: (self.origin_row + target.row).min(height - 1),
-                col: target.col.min(width - 1),
+            Self::move_to(&mut out, Position { row: live_end_row, col: live_column }, Position {
+                row: target.row.min(height - 1),
+                col: self.pos.col.min(width - 1),
             });
             self.console.write(&out);
         }
@@ -477,6 +570,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
         decorated: false,
         shown: Position::default(),
         git_label: None,
+        layout: Vec::new(),
     };
     if console.column() != 0 {
         console.write("\r\n");
@@ -693,6 +787,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             }
         } else { (key, c) };
         features.skip_suggestion = false;
+        let cursor_before = line.cursor;
         match (key, c) {
             (_, '\r' | '\n') | (0x0d, _) => {
                 screen.end_line(prompt, &line, "");
@@ -849,6 +944,16 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             _ => continue,
         }
         if vi_command && line.cursor == line.text.len() { line.cursor = line.previous(); }
+        let horizontal_move = matches!(key, 0x25 | 0x27) || matches!(c, '\x02' | '\x06');
+        if horizontal_move
+            && line.cursor != cursor_before
+            && !screen.decorated
+            && features.ghost.is_none()
+            && features.menu.is_none()
+            && screen.move_cursor_only(&line)
+        {
+            continue;
+        }
         features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
     }
 }
@@ -886,5 +991,24 @@ mod tests {
         assert_eq!(line.text, "🇨🇳");
         assert_eq!(line.cursor, line.text.len());
         assert_eq!(line.previous(), 0);
+    }
+
+    #[test]
+    fn resized_origin_tracks_console_reflow() {
+        let mut line = Buffer::default();
+        line.replace("probe '0000000000000000000000000000000000000000 中文 e\u{301}🙂👨‍👩‍👧‍👦'");
+        line.cursor = line.text.find("👨").unwrap();
+        let prompt = Prompt {
+            plain: "RC-ACCEPT> ".into(),
+            styled: String::new(),
+        };
+        let narrow = Screen::cursor_offset(&prompt, &line, 23, None);
+        let wide = Screen::cursor_offset(&prompt, &line, 85, None);
+        assert_eq!(narrow, Position { row: 3, col: 0 });
+        assert_eq!(wide, Position { row: 0, col: 67 });
+        assert_eq!(Screen::resized_origin(8, 5, 0, 25), 5);
+        assert_eq!(Screen::resized_origin(8, 5, 3, 25), 5);
+        assert_eq!(Screen::resized_origin(8, 5, 6, 25), 2);
+        assert_eq!(Screen::resized_origin(2, 8, 0, 25), 2);
     }
 }

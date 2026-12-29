@@ -215,6 +215,16 @@ exit 7
 
 2026 年 12 月 28 日，Windows 11 的 Windows Terminal 1.25.3551.0 使用下文 MSVC x64 候选复测。用户用微软拼音提交「中文」，缩窄窗口至命令换行，再移动光标、插入字符并分别用退格和 Delete 删除。用户确认光标、重绘和回显正常，结果文件核对为 `E4 B8 AD E6 96 87 0A`。首次试跑只留下换行，未计入通过。本次未单独记录字体及候选取消，也未覆盖传统控制台和 VS Code 的真实输入法。
 
+2026 年 12 月 29 日，用户对 v2.0 RC 追加了缩窄后再放宽窗口的复测。重绘后旧的部分命令仍留在上一行，完整命令又显示在下一行。最终 `received:` 的 Unicode 参数正确，但屏幕残影违反 I09 标准，因此 Windows Terminal 的缩放验收记为失败，I09 不通过。候选的 `tests/windows/unicode_console.py` 单次 ConPTY 短测通过，但没有复现 Windows Terminal 的实际屏幕重排。之前只缩窄窗口的结果不覆盖这条失败。需要修复并重新人工复测后，再继续其他宿主。
+
+2026 年 12 月 29 日，第一版修复根据缩放后的光标行推断清屏起点。单元测试和 ConPTY Unicode 缩放回归通过，但 Windows Terminal 人工复测在第 4 步刚缩窄窗口时，就出现了重复的 `RC-ACCEPT> probe ...` 和另起一行的 Unicode 文本。本轮只记录了屏幕现象，未验证按 Enter 后的参数。I09 仍未通过。
+
+第二版调整在旧编辑起点和新宽度推算的起点中选择较早一行，避免窗口变宽、逻辑行数减少时漏清旧内容。用户随后确认 Windows Terminal 缩窄再放宽正常，但光标左右经过家庭 Emoji 时字形会短暂消失再出现。用户还报告 VS Code 集成终端缩放后命令重影。手测使用的是独立目录中的旧构建，源码中的新修正仍需用户在实际宿主复核，I09 暂不通过。
+
+第三版在每次编辑绘制时保留各字符簇边界对应的控制台光标位置。光标左右移动可直接定位到已绘制的字符簇，避免重绘 Emoji。定向 Rust 单测和 `tests/windows/unicode_console.py` 的 ConPTY 回归通过。回归同时覆盖窄宽往返、家庭 Emoji 两侧移动时不重发其 UTF-8 字节、字符簇删除和重插。ConPTY 结果不能替代最新构建在 Windows Terminal 与 VS Code 的人工缩放验收。
+
+2026 年 12 月 29 日，仓库 `main` 已同步到 `8736f7e`，当前没有更新的远端提交。本机从当前源码构建 `2.0.0-rc.1` Release，3 个编辑器单测及 Unicode ConPTY 缩放回归通过。该回归覆盖窄窗、宽窗和家庭 Emoji 的方向键移动。Release 已装入 `%LOCALAPPDATA%\Programs\fl-bash\fsh.exe`，版本及新启动时的默认 `fsh ~$` 提示符已核对，旧文件备份留在安装目录。安装文件与候选的 SHA-256 均为 `D748ED3C5C12B1F8E70C1D4834D2E159768FEB21F66B336D5704C51FEA1F24E8`。当前 Release 尚未由用户在真实 VS Code 集成终端复核；I09 的 VS Code 宿主状态保留为待手测。
+
 本机 Windows 回归覆盖 Rust 169 项、内置 jq 181 项、路径与进程专项 30 项、作业与进程树 35 项、预热 5 项以及进程替换清理。本地 Git Bash 5.3.20 的 490 项文件模式差分仍为原始 479 项一致，规范化后 483 项一致，无新增差异或超时。报告 `target/conformance-v13.json` 保留 3 项平台差异、3 项候选缺少工具和 1 项参照缺少 jq。进程被强制结束或临时文件被独占时，仍可能残留进程替换文件。
 
 **本机资源测量**　Windows 11 10.0.26300、MSVC x64 release 构建。产物为 3,945,472 字节，较基线 `6f4b19c` 增加 90,624 字节（2.35%）。两轮交互首屏中位数分别为 24.14 和 24.06 ms，P95 分别为 24.90 和 38.63 ms。工作集中位数 4.70 MiB、私有提交量 0.60 MiB，60 秒空闲测量中 CPU 时间增量为 0 ms。最新一轮 1,000 次按键的 ConPTY 往返 P95 为 16.04 ms，未达到 5 ms 目标。仅用 Win32 API 回显的对照程序在同样的 ConPTY 下测得 16.05 ms。此次测量无法将 Shell 处理时间与终端链路开销分开。
@@ -362,6 +372,9 @@ exit 7
 - Windows 11 上，传统控制台、Windows Terminal 1.25 和隔离的 VS Code 1.151 通过读入、全屏切换、嵌套 Shell 和 Ctrl+C 交接。ConPTY 通过 Python 3.12、Node.js 22、Git 与 less、Vim 9.2、PowerShell 7.7 和 CMD 场景。精简 PATH 下的常用工具回归通过。真实程序和宿主的交叉组合仍须单独记录。
 - 本机 ConPTY 首屏中位数两轮分别为 27.80 和 37.95 ms，第二轮的 v1.6.0 对照为 38.44 ms。候选空闲工作集中位数分别为 5.47 和 5.50 MiB，两轮 60 秒内 CPU 增量均为 0 ms。候选按键 P95 分别为 8.47 和 15.68 ms，对应的 Win32 回显对照为 8.42 和 15.62 ms。首屏 30 ms 和按键 5 ms 目标仍需复核。非交互三轮对照没有触发相对 v1.6.0 的回退阈值。原始记录位于 `target/v2.0.0-rc.1/`。
 - Windows Terminal 已人工复测微软拼音候选提交与窄窗编辑。传统控制台、VS Code 的真实输入法、实际宿主交叉测试及性能复核仍是推广门槛。ConPTY 注入的 Unicode 字符不会计为输入法验收。
+- 2026 年 12 月 29 日，用户在 PowerShell 7.7.1 中运行 PATH 上已安装的 `fsh`，实际文件 `%LOCALAPPDATA%\Programs\fl-bash\fsh.exe` 报告版本 1.2.3。用户观察到提示符不显示，按 Ctrl+C 会退出到 PowerShell。该文件早于 2.0.0-rc.1，不能据此判定本候选的交互行为；R02 交叉验收仍须明确使用候选 `fsh.exe`。Python 在旧版中的普通 REPL 输入成功，不覆盖中断交接。
+- 2026 年 12 月 29 日，用户在 `RC-ACCEPT>` 候选提示符运行 Python 睡眠子进程并按 Ctrl+C。Python 打出 `Traceback (most recent call last):` 后回到 `RC-ACCEPT>`，记录为 Windows Terminal 中 Python 中断后返回候选 Shell 通过。该结果只覆盖这一组程序与宿主，R02 仍需完成其他组合。
+- 2026 年 12 月 29 日，默认提示符复核发现 PATH 上的旧安装 `%LOCALAPPDATA%\Programs\fl-bash\fsh.exe` 是 1.2.3，ConPTY 中没有显示默认提示符。更新后的安装版和新开的 shell 已确认显示 `fsh ~$`。更新前已启动的旧候选进程仍继续运行旧映像。
 
 | 手测场景 | 操作 | 通过标准 |
 |---|---|---|

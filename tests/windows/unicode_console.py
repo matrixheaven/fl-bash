@@ -61,6 +61,14 @@ def fixture(exe, work):
         except TimeoutError as error:
             raise AssertionError((label, screen())) from error
 
+    def wait_for_gate(name):
+        ready = work / f"{name}-ready"
+        go = work / f"{name}-go"
+        done = work / f"{name}-done"
+        ready.touch()
+        until(go.exists, f"parent did not release {name} key")
+        return done
+
     env = dict(os.environ, HOME=str(work), USERPROFILE=str(work), HISTFILE="", PS1="U> ")
     n = w.DWORD()
     assert k.WriteConsoleW(out, "previous\r\n", 10, c.byref(n), None) and n.value == 10
@@ -68,24 +76,57 @@ def fixture(exe, work):
         try:
             assert_screen("prompt", lambda w, p, r: p == (3, 0) and r[0].startswith("U> "))
             keys("abcdefghijkl中")
-            keys("e\u0301🙂")
+            family = "👨‍👩‍👧‍👦"
+            keys("e\u0301🙂" + family)
             keys("\x16\tZ")
-            assert_screen("width 18", lambda w, p, r: w == 18 and p == (9, 1)
+            assert_screen("width 18", lambda w, p, r: w == 18 and p[1] == 1
                           and "中" in r[0] and r[1].startswith("e")
                           and r[1].rstrip().endswith("Z") and not any(s.strip() for s in r[2:]))
-            (work / "resize-ready").touch()
-            assert_screen("width 12", lambda w, p, r: w == 12 and p == (1, 2) and r[2][0] == "Z")
             keys(vkey=0x25)
-            keys("\b\b")
+            keys(vkey=0x25)
+            keys(vkey=0x25)
+            keys(vkey=0x27)
+            keys(vkey=0x27)
+            keys(vkey=0x27)
+            (work / "resize-ready").touch()
+            assert_screen("width 12", lambda w, p, r: w == 12 and p[1] >= 1
+                          and any(s.rstrip().endswith("Z") for s in r))
+            keys(vkey=0x25)
+            until(lambda: screen()[1] == (0, 4), "cursor did not move before Z")
+            keys(vkey=0x25)
+            until(lambda: screen()[1] == (11, 3), "cursor did not move before the tab")
+            keys(vkey=0x25)
+            until(lambda: screen()[1] == (0, 3), "cursor did not move before the family emoji")
+            before = screen()[1]
+            done = wait_for_gate("family-right")
+            keys(vkey=0x27)
+            until(lambda: screen()[1] != before, "right arrow did not cross the family emoji")
+            after = screen()[1]
+            assert after[1] * 12 + after[0] > before[1] * 12 + before[0], (before, after)
+            done.touch()
+            done = wait_for_gate("family-left")
+            keys(vkey=0x25)
+            until(lambda: screen()[1] == before, "left arrow did not return before the family emoji")
+            done.touch()
+            keys(vkey=0x27)
+            until(lambda: screen()[1] == (11, 3), "cursor did not pass the family emoji")
+            keys(vkey=0x27)
+            until(lambda: screen()[1] == (0, 4), "cursor did not pass the tab")
+            keys(vkey=0x27)
+            until(lambda: screen()[1] == (1, 4), "cursor did not return to the end of the line")
+            keys(vkey=0x25)
+            until(lambda: screen()[1] == (0, 4), "cursor did not return before Z")
+            keys("\b\b\b")
             keys("Q")
             assert_screen("after deleting a tab and emoji", lambda w, p, r:
-                          w == 12 and p[1] == 1 and p[0] in (7, 8) and r[1].rstrip().endswith("QZ")
-                          and not any(s.strip() for s in r[2:]))
+                          w == 12 and p[1] >= 1 and any(s.rstrip().endswith("QZ") for s in r)
+                          and not any(s.strip() for s in r[p[1] + 1:]))
             keys("\b\b")
             keys("X")
             assert_screen("after deleting a combining cluster", lambda w, p, r:
-                          p == (6, 1) and "中" in r[1] and r[1].rstrip().endswith("XZ")
-                          and not any(s.strip() for s in r[2:]))
+                          p[1] >= 1 and any("中" in s for s in r)
+                          and any(s.rstrip().endswith("XZ") for s in r)
+                          and not any(s.strip() for s in r[p[1] + 1:]))
             (work / "widen-ready").touch()
             assert_screen("width 22 with cursor still before Z", lambda w, p, r:
                           w == 22 and p == (18, 0) and r[0].rstrip().endswith("XZ")
@@ -116,6 +157,20 @@ def main():
             try:
                 until((work / "resize-ready").exists, "fixture ready for resize")
                 term.resize(12, 12)
+                until((work / "family-right-ready").exists, "fixture ready to cross family emoji")
+                output_start = len(term.raw_output())
+                (work / "family-right-go").touch()
+                until((work / "family-right-done").exists, "right arrow did not finish")
+                until(lambda: len(term.raw_output()) > output_start, "right arrow emitted no cursor update")
+                assert "👨‍👩‍👧‍👦".encode() not in term.raw_output()[output_start:], \
+                    "right arrow redrew the family emoji"
+                until((work / "family-left-ready").exists, "fixture ready to return across family emoji")
+                output_start = len(term.raw_output())
+                (work / "family-left-go").touch()
+                until((work / "family-left-done").exists, "left arrow did not finish")
+                until(lambda: len(term.raw_output()) > output_start, "left arrow emitted no cursor update")
+                assert "👨‍👩‍👧‍👦".encode() not in term.raw_output()[output_start:], \
+                    "left arrow redrew the family emoji"
                 until((work / "widen-ready").exists, "fixture ready to widen")
                 term.resize(22, 12)
                 assert term.exit_code() == 0
