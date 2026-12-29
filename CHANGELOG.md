@@ -15,7 +15,7 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 - Added optional Windows editor syntax highlighting, inline history suggestions, and an asynchronous completion menu with explicit typo confirmation. Only explicit Tab requests run programmable completion.
 - Added a cached, bounded Git status prompt and coordinated display of UTF-8 output from shell jobs while editing. Native subprocess output still goes directly to the console.
 - Added protected multiline paste for supported hosts, light and dark palettes with `NO_COLOR` support, and Windows Terminal and VS Code working-directory and command markers.
-- All enhancements default to off. See the [configuration guide](docs/MODERN_TERMINAL.md) and [v1.6 verification](docs/ROADMAP.md#v16).
+- All enhancements default to off. See the [configuration guide](docs/MODERN_TERMINAL.md) and [v1.6 verification](docs/ROADMAP-v1.0.md#v16).
 
 ## [1.5.0]
 
@@ -23,19 +23,19 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 - Added `stat`, `chmod`, and `install`. Windows reports the read-only attribute as a synthetic mode, rejects unsupported Unix permissions, and preserves the destination DACL during replacement.
 - Added grapheme-aware `rev`, UTF-8 line-ending filters `dos2unix` and `unix2dos`, read-only `hostname`, and `winpath` and `unixpath` as defaults for `cygpath`.
 - Added `--doctor` and `--doctor --json` for executable, terminal, command conflict, and optional dependency diagnostics.
-- Added Windows CI coverage with an empty candidate PATH and with in-process applets both enabled and disabled. The [v1.5 support notes](docs/ROADMAP.md#v15) list platform behavior and deferred tools.
+- Added Windows CI coverage with an empty candidate PATH and with in-process applets both enabled and disabled. The [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) list platform behavior and deferred tools.
 
 ## [1.4.0]
 
 - Added automatic terminal detection, explicit interactive and login modes, and isolated startup configuration with `~/.fshrc` as the default. Script, static analysis, and standby entry points retain their startup behavior.
 - Added a persistent session with multiline syntax, `PS1`, `PS2`, `PROMPT_COMMAND`, and recovery from editing and foreground interrupts. The Windows console adapter restores modes when handing input to commands and when the shell exits.
 - Added Windows Unicode line editing, basic Tab completion, and history with filtering and concurrent saves. System line input remains available via `--nolineediting`. The Windows editor adds two permissive Unicode dependencies.
-- Added startup, ConPTY, and Win32 console regression tests and a Windows interactive benchmark. See the [verification record](docs/ROADMAP.md#v13-acceptance) for supported scenarios and remaining terminal checks.
+- Added startup, ConPTY, and Win32 console regression tests and a Windows interactive benchmark. See the [verification record](docs/ROADMAP-v1.0.md#v13-acceptance) for supported scenarios and remaining terminal checks.
 - Fixed Unicode editor redraw after resizing. Windows CI checks the screen buffer and cursor after editing Chinese characters, combining accents, emoji, and literal tabs in narrow windows.
 - Added streaming process substitution through standard streams and selected in-process applet arguments. External pathname consumers can still seek and reopen the temporary file.
 - Added `set -k/-t/-v`, physical directory options, strict line endings, `select` and named or anonymous `coproc`. Waiting for a coprocess releases its original descriptors and clears its associated variables.
 - Added cooperative stop and resume for supported shell jobs. On Windows, a promoted in-process `sleep` supports Ctrl+Z. Native background programs with console stdin start with empty stdin, which keeps the shell's input available for editing.
-- Added programmable Tab completion, `compgen -V`, and a Windows subset of Readline configuration, Emacs and Vi bindings, and `read -e/-E -i`. See the [v1.4 support matrix](docs/ROADMAP.md#v14) for examples of verified behavior and remaining compatibility limits.
+- Added programmable Tab completion, `compgen -V`, and a Windows subset of Readline configuration, Emacs and Vi bindings, and `read -e/-E -i`. See the [v1.4 support matrix](docs/ROADMAP-v1.0.md#v14) for examples of verified behavior and remaining compatibility limits.
 
 ## [1.2.3] - 2026-12-27
 

@@ -5,13 +5,13 @@
 
 [简体中文](./README.md) | **English**
 
-[Native Windows shell roadmap (Chinese)](./docs/ROADMAP.md) · [Plans for v2.1–v2.4, token measurements and command examples](./docs/ROADMAP.md#agent)
+[fsh roadmap v2.0 · Shell semantics and interactive use (Chinese)](./docs/ROADMAP-v2.0.md) · [Archived roadmap v1.0](./docs/ROADMAP-v1.0.md)
 
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust. It supports native interactive terminals, scripts, and CLI and AI agent workloads. It requires no Git Bash, WSL, or MSYS2.
 
 This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
-The source version is **2.0.0-rc.1**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP.md#v14) for interactive and Bash semantics.
+The source version is **2.0.0-rc.1**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP-v1.0.md#v14) for interactive and Bash semantics.
 
 Set `FSH_MODERN=all` in `~/.fshrc` to enable the optional Windows editor features. Highlighting, history suggestions, completion menus, Git status, bracketed paste, terminal integration, and background output redraw can also be enabled individually. See the [configuration guide](docs/MODERN_TERMINAL.md) for host profiles and limits.
 
@@ -138,7 +138,7 @@ These commands only write to the build directory. The separate `fsh.exe` name le
 - On Windows, `clear` and `cls` clear the screen and request scrollback erasure. Use `clear -x` to keep scrollback or Ctrl+L to redraw the current input on a clean screen.
 - Configure `PS1`, `PS2`, and `PROMPT_COMMAND` in your startup file. History defaults to `~/.fsh_history`. Start a command with a space to skip recording it or set `HISTFILE=` to disable persistence. Text entered at `read -s` is hidden and stays out of history.
 
-See the [v1.3 verification record](./docs/ROADMAP.md#v13-acceptance) for test commands and terminal coverage. Readline configuration, programmable completion, and full job control remain on the roadmap.
+See the [v1.3 verification record](./docs/ROADMAP-v1.0.md#v13-acceptance) for test commands and terminal coverage. The [v1.4 compatibility matrix](./docs/ROADMAP-v1.0.md#v14) describes supported Readline bindings, programmable completion and job control, including Windows limitations.
 
 ### Upstream Prebuilt Binaries (Windows x64)
 

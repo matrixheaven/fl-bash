@@ -35,8 +35,8 @@ if ((Get-FileHash ./install.ps1).Hash -ne $manifest.files['install.ps1'].sha256)
 1. 每个平台运行 [CI](../.github/workflows/ci.yml) 里的回归，以暂存后的最终文件为被测程序。测试与候选包分开保存，报告也保留身份清单。对比相同 SHA-256，避免把其他构建的结果算入候选。
 2. Windows 使用 `python tests/windows/install_v20.py <fsh.exe> --previous <上一版 fsh.exe> --json installer.json` 做真实文件回退。CI 没有上一版文件时用独立的可执行测试夹具演练安装器，报告会区分两者。
 3. 用 `python tests/windows/soak_v20.py <fsh.exe> --commands 10000 --idle-seconds 28800 --json soak.json` 在同一会话跑完高频命令后再测八小时。每 100 条采样，空闲期间默认每五分钟采样并执行一次周期负载。报告只有正常退出并核对历史上限后才标为通过。
-4. 用 `tests/windows/classic_console.py` 分别验证独立 Win32 控制台、`--windows-terminal` 及 `--vscode <Code.exe>`。用 `tests/windows/programs_v20.py <fsh.exe> --json programs.json` 记录真实外部进程的 ConPTY 结果。按[路线图](ROADMAP.md#v20)补齐实际宿主交叉测试及中文输入法候选提交。
-5. 使用 `bench/interactive_windows.py` 对照首屏、按键、空闲 CPU 和内存。候选还需复查[已知兼容差异](ROADMAP.md#v14)和[安全边界](../SECURITY.md)。`--check=read-only` 与 `--inspect` 都只解析脚本。`--standby` 仅接收一个请求帧，命令读取的 stdin 为 EOF。
+4. 用 `tests/windows/classic_console.py` 分别验证独立 Win32 控制台、`--windows-terminal` 及 `--vscode <Code.exe>`。用 `tests/windows/programs_v20.py <fsh.exe> --json programs.json` 记录真实外部进程的 ConPTY 结果。按[当前验收清单](ROADMAP-v2.0.md#release)补齐实际宿主交叉测试及中文输入法候选提交。
+5. 使用 `bench/interactive_windows.py` 对照首屏、按键、空闲 CPU 和内存。候选还需复查[已知兼容差异](ROADMAP-v1.0.md#v14)和[安全边界](../SECURITY.md)。`--check=read-only` 与 `--inspect` 都只解析脚本。`--standby` 仅接收一个请求帧，命令读取的 stdin 为 EOF。
 6. 只推广已经通过验收的原始候选文件及对应清单。发布过程不重编译或重新签署同一候选。若更改候选字节，重新记录哈希并跑验收。测试失败或缺少证据时保留候选标记。
 
 Windows 的 Ctrl+C 会中断并清理正在等待的前台原生进程树。因此 Python 等使用普通控制台输入的程序可能随本次中断退出，fsh 提示符会恢复，退出状态为 130。全屏程序和使用原始输入模式的程序可自行消费按键。

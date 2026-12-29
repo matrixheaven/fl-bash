@@ -5,13 +5,13 @@
 
 **简体中文** | [English](./README.en.md)
 
-[Windows 原生 Shell 开发路线图](./docs/ROADMAP.md) · [v2.1–v2.4 规划、实测 token 与常用命令](./docs/ROADMAP.md#agent)
+[fsh 路线图 v2.0 · Shell 核心与日常交互](./docs/ROADMAP-v2.0.md) · [路线图 v1.0 归档](./docs/ROADMAP-v1.0.md)
 
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell**（`flash-sh`）。支持原生交互终端，也可运行脚本、CLI 和 AI Agent 工具调用。无需安装 Git Bash、WSL 或 MSYS2。
 
 本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立私有仓库。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
 
-当前源码版本为 **2.0.0-rc.1**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。Windows 原生工具新增 `stat`、`chmod`、`install`、`rev`、换行转换和路径转换。运行 `fsh --doctor --json` 可检查 PATH 冲突、终端和可选依赖。Windows 的权限映射和 PowerShell 脚本运行条件见 [v1.5 支持范围](docs/ROADMAP.md#v15)。交互与 Bash 语义见 [v1.4 兼容矩阵](docs/ROADMAP.md#v14)。
+当前源码版本为 **2.0.0-rc.1**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。Windows 原生工具新增 `stat`、`chmod`、`install`、`rev`、换行转换和路径转换。运行 `fsh --doctor --json` 可检查 PATH 冲突、终端和可选依赖。Windows 的权限映射和 PowerShell 脚本运行条件见 [v1.5 支持范围](docs/ROADMAP-v1.0.md#v15)。交互与 Bash 语义见 [v1.4 兼容矩阵](docs/ROADMAP-v1.0.md#v14)。
 
 启用可选终端功能时，在 `~/.fshrc` 设置 `FSH_MODERN=all`。高亮、历史建议、补全菜单、Git 状态、粘贴保护、终端集成和后台输出重绘都可单独开关。参见[配置与限制](docs/MODERN_TERMINAL.md)。
 
@@ -138,7 +138,7 @@ Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
 - Windows 内置 `clear` 和 `cls`，清屏并请求终端清除滚动记录。用 `clear -x` 保留滚动记录，编辑时按 Ctrl+L 可清屏并重绘当前输入。
 - `PS1`、`PS2` 和 `PROMPT_COMMAND` 可配置。历史默认保存在 `~/.fsh_history`，行首空格可跳过该条命令。设置 `HISTFILE=` 可关闭保存。`read -s` 的回答不会回显或记入历史。
 
-当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP.md#v13-acceptance)。另见 [v1.4 兼容矩阵](./docs/ROADMAP.md#v14)中的 Readline 键位、可编程补全和作业控制限制。
+当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP-v1.0.md#v13-acceptance)。另见 [v1.4 兼容矩阵](./docs/ROADMAP-v1.0.md#v14)中的 Readline 键位、可编程补全和作业控制限制。
 
 ### 上游预编译二进制（Windows x64）
 
