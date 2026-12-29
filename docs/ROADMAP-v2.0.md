@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S16**　区分取消编辑、打断命令和退出程序。
+> **下一项 S20**　命令解析和实际执行一致。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -137,10 +137,10 @@ REPLY=old; y=${| REPLY=new; }; echo "$REPLY/$y"
 
 ## 第五批 · 谁在前台，谁接收键盘和中断
 
-- [ ] **S16　区分取消编辑、打断命令和退出程序。** 联查 [终端模式](../src/interactive/terminal.rs)、[进程管理](../src/proc.rs)和 [Windows 启动](../src/proc/win_spawn.rs)。当前 [Python 回归](../tests/windows/programs_v20.py)按整个前台进程结束验收。新增独立场景，先验证能否让交互 Python 在执行长语句时自行处理 Ctrl+C，回到同一 PID 的 `>>>`，随后还能读取旧变量。另测一次性 Python 命令被打断后回到 fsh。按宿主记录结果，不把退回 fsh 算作 REPL 留存通过。
-- [ ] **S17　作业通知与状态只消费一次。** 在 [jobs.rs](../src/jobs.rs) 中核对并发完成、`jobs -n`、`%+/%-`、`wait -n -p`、按 PID 等待与 `disown`。`set -b` 开启后及时显示完成通知，关闭时留到下一提示符，不得吞掉后续 `wait` 的退出码。输入一半的命令、历史搜索、中文组合输入和补全菜单均须保持可用。分别记录 Shell 自身输出和直接写控制台的外部程序。
-- [ ] **S18　明确 `fg/bg` 的能力。** 协作任务验证暂停、继续、重新接管输入和再次中断。原生后台程序启动时可能已拿到空 stdin，之后 `fg` 只能等待。为这种作业提供清楚的状态说明，另用隔离原型验证可交互的启动与接管。只有能够可靠恢复输入、传递窗口大小、取消和回收时才扩大支持范围。无法暂停的目标应保持运行并报告原因。
-- [ ] **S19　关闭窗口与异常退出能收尾。** 组合启动器先退出、宿主断开、两次 Ctrl+C、超时、后台子孙和嵌套 Shell。核对只有本次拥有的进程树被清理。每例保留一个独立哨兵，禁止按映像名结束无关进程。用 [terminal_lifetime.py](../tests/windows/terminal_lifetime.py) 与 [job_control.py](../tests/windows/job_control.py) 记录句柄、临时文件以及超时后的剩余进程。
+- [x] **S16　区分取消编辑、打断命令和退出程序。** 联查 [终端模式](../src/interactive/terminal.rs)、[进程管理](../src/proc.rs)和 [Windows 启动](../src/proc/win_spawn.rs)。原 [Python 回归](../tests/windows/programs_v20.py)按整个前台进程结束验收。新增独立场景，先验证能否让交互 Python 在执行长语句时自行处理 Ctrl+C，回到同一 PID 的 `>>>`，随后还能读取旧变量。另测一次性 Python 命令被打断后回到 fsh。按宿主记录结果，不把退回 fsh 算作 REPL 留存通过。
+- [x] **S17　作业通知与状态只消费一次。** 在 [jobs.rs](../src/jobs.rs) 中核对并发完成、`jobs -n`、`%+/%-`、`wait -n -p`、按 PID 等待与 `disown`。`set -b` 开启后及时显示完成通知，关闭时留到下一提示符，不得吞掉后续 `wait` 的退出码。输入一半的命令、历史搜索、中文组合输入和补全菜单均须保持可用。分别记录 Shell 自身输出和直接写控制台的外部程序。
+- [x] **S18　明确 `fg/bg` 的能力。** 协作任务验证暂停、继续、重新接管输入和再次中断。原生后台程序启动时可能已拿到空 stdin，之后 `fg` 只能等待。为这种作业提供清楚的状态说明，另用隔离原型验证可交互的启动与接管。只有能够可靠恢复输入、传递窗口大小、取消和回收时才扩大支持范围。无法暂停的目标应保持运行并报告原因。
+- [x] **S19　关闭窗口与异常退出能收尾。** 组合启动器先退出、宿主断开、两次 Ctrl+C、超时、后台子孙和嵌套 Shell。核对只有本次拥有的进程树被清理。每例保留一个独立哨兵，禁止按映像名结束无关进程。用 [terminal_lifetime.py](../tests/windows/terminal_lifetime.py) 与 [job_control.py](../tests/windows/job_control.py) 记录句柄、临时文件以及超时后的剩余进程。
 
 | 操作 | 可检查的结果 |
 |---|---|
@@ -149,6 +149,22 @@ REPLY=old; y=${| REPLY=new; }; echo "$REPLY/$y"
 | Python REPL 中断长语句 | 单独核对 Python PID、旧变量及回到 `>>>` 的能力。没做到则保留平台差异 |
 | Vim 退出或分页器按 q | 原屏幕、输入回显、光标可见性和下一条命令的快捷键恢复 |
 | 嵌套 fsh 退出 7 | 父会话可读到 7，再按 Ctrl+C 不会退回外层 PowerShell |
+
+**验收记录 · 2026-12-29 · `a3af94b`**　Windows 11 26300，Python 3.12.10。发布构建 SHA-256 为 `3af74b640a8762840f24d0c94ff2d543d9033db4fe01b4d39d64ef0ffc5697dc`。
+
+| S16 宿主 | 长语句中断后读取同一 PID 和旧变量 | 一次性 Python 中断 | 本地报告 |
+|---|---|---|---|
+| ConPTY | 捕获 `KeyboardInterrupt` 后匹配 `>>>`，核对 PID 和 37，显式退出 19 | fsh 130 | `target/s16.json` |
+| Win32 新控制台 | 再次执行 Python 语句，文件核对 PID 和 37 | fsh 130 | `target/s16-classic.json` |
+| Windows Terminal | 同上 | fsh 130 | `target/s16-wt.json` |
+| 隔离 VS Code 集成终端 | 同上 | fsh 130 | `target/s16-code.json` |
+
+- **S16** 原先 Ctrl+C 立即终止整个前台树。现在仅在等待直接启动且三路标准流连接控制台的交互 Python 时，让解释器自行处理控制台 Ctrl+C。范围见[候选说明](RELEASE_CANDIDATE.md)。[宿主测试](../tests/windows/classic_console.py)核对恢复后的输入模式。其他程序在 ConPTY 的单独结果不代替 R02。
+- **S17** 原先 `notify` 固定关闭，通知后 `wait -n` 也找不到作业。[编辑测试](../tests/windows/interactive_v16.py)验证 `set -b` 在有作业时约每 80 ms 检查一次，复用现有编辑重绘，不重跑提示符。`set -m +b` 在下一次主提示符报告，`set +m +b` 保留静默模式。关闭行编辑时只在提示符前检查。完成通知、`jobs -n` 和 `wait -np` 分别核验，已通知的完成状态可供一次 `wait -n`。非 POSIX 模式保留按 PID 再查状态的原有行为。
+  - Shell 输出走编辑器重绘，半行输入、光标、历史搜索、补全菜单通过。Windows Terminal 中，用户在微软拼音候选未提交时收到 `Exit 37`，候选仍在，选词后输出「中文」，无重影。
+  - 外部 Python 直接写控制台绕过编辑器。实测通知后继续插入字符，提交值为 `direct-XZ`。不保证所有外部程序直接写屏时的视觉布局。
+- **S18** [协作作业测试](../tests/windows/interactive_v14.py)覆盖 STOP、bg、fg、读取前台输入和再次 Ctrl+C。修复 `fg` 中断后已退出作业残留在 `jobs -p` 的问题。最多等 250 ms 确认退出，仍运行的作业保留。原生作业不支持暂停时返回 1 并保留进程。若启动时脱离控制台输入，`fg` 明示只能等待。独立 ConPTY 原型验证输入隔离、接管、73×19 缩放、取消与退出 27，未启用通用原生作业接管。
+- **S19** [宿主断开测试](../tests/windows/terminal_lifetime.py)在启动器退出后确认父会话可用，嵌套 Shell 返回 7，两次 Ctrl+C 均返回 130。句柄 70 → 70，关闭宿主后 Shell、后台子进程、孙进程均退出，临时替换文件为零。[作业回归](../tests/windows/job_control.py)全部 36 项通过，独立哨兵存活。嵌套后台超时返回 124，已跟踪的后台进程及子进程残留为零。64 次失败启动前后句柄均为 83。记录见 `target/s19-jobs.log`。
 
 <a id="windows"></a>
 
