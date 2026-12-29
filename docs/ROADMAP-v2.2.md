@@ -1,0 +1,95 @@
+# fsh 路线图 v2.2 · 让选项真正影响行为
+
+> **下一项 S30**　先验证直接输入目录名时运行了哪个程序、进入了哪个目录。有真实终端时可并行预检 [V01–V03](#release)。
+>
+> 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，以下均为待办，不改变现有程序版本和选项默认值。
+
+[现场差异](#baseline) · [目录与终端](#first) · [补全与脚本](#second) · [依赖与兼容](#third) · [40 项后续完善](#partial) · [回归与发布](#release)
+
+<a id="baseline"></a>
+
+## 基线与目标
+
+[选项清单](SHELL-OPTIONS.md) 和本地 Release 的 `set -o`、`shopt` 共列出 **77 个入口**。两个拼写映射到同一状态时仍分别计数。
+
+| 当前程度 | set | shopt | 合计 | 计划 |
+|---|---:|---:|---:|---|
+| 仅识别 | 1 | 13 | 14 | S30–S43 逐项验收 |
+| 部分 | 19 | 21 | 40 | S44–S54 按场景补测，确认差异后再修 |
+| 完整 | 6 | 14 | 20 | 保留现有行为回归 |
+| 拒绝 | 1 | 2 | 3 | 保留诊断和启动边界 |
+
+前两批优先解决十个日常选项，再处理主机名、翻译、邮件与兼容占位。缺少依赖时保留原评级，说明原因。不能通过删除入口、改变默认值或只读回开关状态来减少待办数。
+
+### 修改前实测
+
+Windows x64，本地开发构建 SHA-256 前缀 `d7490d349eef8443`，Git Bash 5.3.20。两边各用独立临时 HOME 和工作目录，清空 BASH_ENV、ENV，以 `--noprofile --norc -c` 运行。以下三项已实测，后文其余用例为验收设计。
+
+| 探针 | fsh | Git Bash | 结论 |
+|---|---|---|---|
+| `shopt -s gnu_errfmt; fsh_missing_22` | 位置为 `line 1` | 位置为 `:1:` | 都返回 127。关闭后都用 `line 1` |
+| 依次 `set +o nolog`、`set -o nolog`、`set +o nolog`，每次检查 `shopt -qo nolog` | 1 → 1 → 1 | 1 → 0 → 1 | 仅 Git Bash 在中间将 nolog 加入 SHELLOPTS |
+| `mkdir sub; shopt -s autocd; ./sub; echo $?` | 输出 126 | 输出 126 | 留作非交互反例，正例必须在交互会话中运行 |
+
+**每项完成条件**　先固定失败样例或差异，再测默认、切换、恢复和子 Shell 隔离。记录输入、退出码、两路输出、文件或终端状态、提交、构建哈希和未测边界。同步核对[选项实现](../src/builtins.rs)、[支持程度查询](../src/builtins/help.rs)、清单和迁移说明。按实际覆盖范围标记 `partial` 或 `full`。
+
+<a id="first"></a>
+
+## 第一批 · 目录导航与窗口尺寸
+
+- [ ] **S30　`autocd`（默认关）**　交互输入 `./项目/` 和带引号的空格目录，核对实际目录、PWD、OLDPWD 和目录栈。用同名函数、别名、内建、PATH 程序和目录对照解析顺序。测多参数及尾部分隔符。脚本、`-c` 和 standby 不自动跳转，失败后原目录仍可用。
+- [ ] **S31　`cdspell`（默认关）**　交互式 `cd` 在正常解析失败后尝试修正。分别测漏字、多字、相邻字符颠倒、逐级路径、中文和无权限目录。正确路径优先，核对 CDPATH 和 `cdable_vars` 的顺序。建议多个同等候选时提示歧义并保持原目录，记录与参照可能不同的取舍。
+- [ ] **S32　`dirspell`（默认关）**　目录分量不存在时，Tab 尝试纠正后继续补全下一级。用 `Documetns/报` 和两个相近目录验证唯一匹配、候选选择、Esc 取消、一次撤销。Tab 不执行命令、不改 cwd。单开 S31 或 S32，验证两者互不代替。
+- [ ] **S33　`direxpand`（默认关）**　补全 `$HOME/`、`${HOME}/` 和波浪号路径，比较展开前后的编辑文本及真实 argv。覆盖空格、中文、尾部反斜杠、未定义变量和光标位于词中。预览不执行命令替换。关闭时保留输入拼写，与 S35 交叉测试。
+- [ ] **S34　`checkwinsize`（默认开）**　外部程序运行期间缩放窗口，返回后从连接终端的 stderr 查询行列，核对 `LINES`、`COLUMNS`。分别测关闭、再开、stderr 重定向、非 TTY、子 Shell 和手工设值。关闭时编辑器仍应正确重绘，不增加空闲轮询。
+
+**验证入口**　[执行器](../src/shell.rs)、[目录内建](../src/builtins.rs)、[补全](../src/interactive/completion.rs)、[终端](../src/interactive/terminal.rs)。复用 [ConPTY 会话](../tests/windows/interactive_v21.py) 和 [原生参数测试](../tests/windows/interactive_v14.py)。默认编辑器和 `FSH_MODERN=all` 分别执行。
+
+<a id="second"></a>
+
+## 第二批 · 候选、匹配、诊断与退出
+
+- [ ] **S35　`complete_fullquote`（默认开）**　以 `$HOME/报告 1`、含字面美元符号的文件名、单引号和反斜杠区分变量与真实文件名。测未引用、单双引号、光标中段、`compopt -o noquote` 和 S33 的组合。核对编辑文本、COMP_LINE 和最终 argv，防止重复转义和意外执行。
+- [ ] **S36　`force_fignore`（默认开）**　先实现冒号分隔的 `FIGNORE` 后缀过滤。用 `.o:.tmp` 覆盖有正常候选、只剩忽略项、无匹配、重复后缀及目录。仅剩忽略项时，开应过滤，关可恢复候选。单独测默认文件补全、`-f` 和回调结果，避免错误过滤自定义候选。
+- [ ] **S37　`globasciiranges`（默认开）**　在[模式匹配](../src/pattern.rs)区分 ASCII 范围与区域排序。对 `[a-z]`、`[A-Z]`、否定集合、重音字符和字面连字符，在 C 与可用的非 C 区域下对照文件展开、case、双方括号和大小写开关。找不到能区分两种规则的区域时记录未验证。
+- [ ] **S38　`gnu_errfmt`（默认关）**　统一可定位的诊断前缀。先固定上表缺失命令，再测带空格和中文盘符路径的脚本、source、函数、语法错误、重定向和内建参数错误。比较文件名、真实行号、次数和状态。保留默认格式和外部程序原始 stderr。
+- [ ] **S39　`huponexit`（默认关）**　仅在交互式登录 Shell 正常退出时验证额外挂断通知。Unix 用 HUP trap 写标记，对照普通会话、运行及暂停作业、脱离的作业和 S28 的首次退出提醒。Windows 分开验证协作作业与原生进程。Job Object 收尾不能作为收到 HUP 的证据，独立哨兵必须存活。
+
+**验证入口**　复用[语义差分](../tests/conformance/semantics_v14.py)、[黑盒回归](../tests/compat_regressions.rs)、[作业与哨兵](../tests/windows/job_control.py)。涉及环境的用例记录文件系统、区域设置和宿主版本。
+
+<a id="third"></a>
+
+## 第三批 · 依赖能力与兼容占位
+
+- [ ] **S40　`hostcomplete`（默认开）**　从临时 `HOSTFILE` 读取本地主机名和别名，覆盖注释、重复、切换文件、缺失文件、`user@` 和普通含 @ 文件名。关闭后不注入主机候选，其他文件与可编程补全仍可用。测试不发起网络请求。
+- [ ] **S41　`noexpand_translation`（默认关）**　先核对 `$"..."`、TEXTDOMAIN、TEXTDOMAINDIR 和 LC_MESSAGES。构造离线消息目录，译文含 `$name` 和空格。翻译命中时验证开启后按单引号语义保留字面量，关闭时对照双引号语义。无译文、C 区域、普通双引号各做反例。缺少翻译后端时先评估单文件体积和依赖。
+- [ ] **S42　`mailwarn`（默认关）**　用显式配置的临时 MAIL 或 MAILPATH 文件验证 MAILCHECK 周期、已读提醒和去重。区分新邮件与已访问事件，核对关闭、轮换、不可读和访问时间不更新的文件系统。用可控时间戳复现，避免常驻线程和空闲扫描。
+- [ ] **S43　`set -o nolog`（默认关）**　补齐状态兼容。将忽略路径改成可读写状态，对照 `set -o`、`set +o`、`shopt -qo`、`SHELLOPTS`、启动参数和子 Shell。上表应得到 1 → 0 → 1。切换前后 `history`、HISTFILE 和执行跟踪保持不变。帮助中明确它不提供隐私保护，单独统计状态验收。
+
+<a id="partial"></a>
+
+## 第四批 · 40 个部分支持项的后续完善
+
+这里列出待扩大覆盖的场景，尚未认定为缺陷。每项分别记录通过、差异、预期平台限制或未测。涉及误执行、丢数据、终端失控的复现立即提前处理。
+
+- [ ] **S44　错误传播**　`errexit`、`errtrace`、`nounset`、`execfail`。覆盖函数、条件、管道、命令替换、空数组和包装后的 exec。检查 trap 次数、退出码及后续文件是否产生。
+- [ ] **S45　调试与调用栈**　`functrace`、`extdebug`、`xtrace`。测试嵌套 source、递归、DEBUG 返回 2、RETURN、PS4 和跟踪描述符。检查调用位置、跳过范围和输出去向。
+- [ ] **S46　赋值与作用域**　`allexport`、`keyword`、`assoc_expand_once`、`localvar_inherit`、`localvar_unset`。覆盖数组、属性、nameref、同名局部变量、尾部赋值。用计数器确认下标求值次数，检查子进程环境和函数返回后的值。
+- [ ] **S47　解析与入口**　`noexec`、`onecmd`、`posix`、`expand_aliases`。测试复合命令、别名定义时机、here-doc、语法错误和模式切换。文件、标准输入和命令字符串分别检查消费范围与副作用。
+- [ ] **S48　文件与目录**　`noclobber`、`physical`、`cdable_vars`。覆盖普通文件、链接、目录联接、UNC、物理路径及 CDPATH 冲突。失败后验证原文件、目录栈和真实 cwd。
+- [ ] **S49　模式匹配**　`extglob`、`globstar`、`nocaseglob`、`nocasematch`。覆盖嵌套模式、隐藏目录、深层树、链接环、大小写敏感卷和 Unicode。与 S37 共用样例，验证匹配集合与终止条件。
+- [ ] **S50　交互编辑**　`emacs`、`vi`、`ignoreeof`、`promptvars`。测试切换键位、组合字符、重复操作、连续 EOF 计数与提示符展开。核对光标和下一次输入，避免提示符重复执行。
+- [ ] **S51　历史**　`history`、`histexpand`、`histverify`、`cmdhist`、`lithist`、`histappend`。测试三会话交错删除、截断、重复记录、验证取消、嵌套引号和 here-doc。重启重放并比较 argv，忽略的输入不落盘。
+- [ ] **S52　可编程补全**　`progcomp`、`progcomp_alias`、`no_empty_cmd_completion`。覆盖链式别名及环、带固定参数的路径、回调取消、空白行和管道后的命令位。比较 COMP_WORDS、索引、撤销后的草稿和真实参数。
+- [ ] **S53　作业控制**　`monitor`、`notify`、`checkjobs`。交叉检查 lastpipe、Ctrl+D、后台完成与前台中断同时发生时的通知和退出。验证已通知的状态仍可由 wait 获取，避免重复通知和重复消费。
+- [ ] **S54　行尾**　`strict_line_endings`。分别比较文件、read、命令替换和管道中的 LF、CRLF、裸 CR 和无末尾换行的字节。保留 sed 原地编辑约定，记录 Windows 与 Unix 的差别。
+
+<a id="release"></a>
+
+## 第五批 · 回归与发布
+
+- [ ] **S55　按行为核对清单。** 延续 `s02_option_inventory_matches_both_startup_modes` 与 `s25_option_support`。为各项登记默认值、行为测试、平台和剩余差异。`help --support` 保持四种现有返回值。完整的 20 项继续跑回归。`privileged`、`restricted_shell` 保持明确拒绝，`login_shell` 由启动方式决定。
+- [ ] **S56　复跑真实工作流。** Windows 和 Linux 分开记录。运行 `cargo test --locked -j 2 -- --test-threads=1`、[S29 离线工作流](../tests/workflow_v15.rs) 和 [v2.0 验证集](ROADMAP-v2.0.md#verify)。保留空 PATH、单帧 standby、进程内与子进程两种执行方式。新差分与历史固定集分别计数。
+- [ ] **S57　复核性能与迁移。** 对照[既有预算](ROADMAP-v2.0.md#release)，单文件 ≤ 6 MiB，空闲工作集中位 ≤ 12 MiB，首屏中位 ≤ 30 ms，按键 P95 ≤ 5 ms。非交互中位耗时回退超过 5% 时同机复测。新增补全、邮件、区域与终端查询分别记录冷启动和空闲开销。说明默认开启项从无行为到生效的变化与关闭方式。
+
+**沿用 v2.1 的发布验收**　继续在 [V01–V03 原表](ROADMAP-v2.1.md#verify) 记录，避免两份清单分叉。冻结同一候选后验证三宿主真实中文输入、七种前台程序的 21 个组合、万条命令、八小时耐久及安装回退。文件变化后重新核对哈希。误执行、数据损坏、误杀、死锁、终端无法恢复或未解释的回归阻止推广。

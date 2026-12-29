@@ -5,7 +5,7 @@
 
 [简体中文](./README.md) | **English**
 
-[fsh roadmap v2.1 · Script fallback and everyday sessions (Chinese)](./docs/ROADMAP-v2.1.md) · [Roadmap archive](./docs/ROADMAP.md)
+[fsh roadmap v2.2 · Shell option behavior and follow-up work (Chinese)](./docs/ROADMAP-v2.2.md) · [Roadmap archive](./docs/ROADMAP.md)
 
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust. It supports native interactive terminals, scripts, and CLI and AI agent workloads. It requires no Git Bash, WSL, or MSYS2.
 
