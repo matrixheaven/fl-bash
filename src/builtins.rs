@@ -8496,7 +8496,10 @@ mod builtin_table_tests {
             assert!(super::is_builtin(b), "{}", b);
             count += 1;
         }
-        assert_eq!(count, 59);
+        assert_eq!(count, if cfg!(windows) { 61 } else { 59 });
+        for name in ["clear", "cls"] {
+            assert_eq!(super::is_builtin(name), cfg!(windows), "{}", name);
+        }
         assert!(!super::is_builtin("ls") && !super::is_builtin("") && !super::is_builtin("[["));
     }
 }

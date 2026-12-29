@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import traceback
 
 from classic_console import Event, Key, until
 from conpty import Console, Coord
@@ -82,21 +83,17 @@ def fixture(exe, work):
             assert_screen("width 18", lambda w, p, r: w == 18 and p[1] == 1
                           and "中" in r[0] and r[1].startswith("e")
                           and r[1].rstrip().endswith("Z") and not any(s.strip() for s in r[2:]))
-            keys(vkey=0x25)
-            keys(vkey=0x25)
-            keys(vkey=0x25)
-            keys(vkey=0x27)
-            keys(vkey=0x27)
-            keys(vkey=0x27)
             (work / "resize-ready").touch()
-            assert_screen("width 12", lambda w, p, r: w == 12 and p[1] >= 1
-                          and any(s.rstrip().endswith("Z") for s in r))
+            # Wait for the shell's redraw, since the console can reflow
+            # the text before the shell has repositioned the cursor.
+            assert_screen("width 12", lambda w, p, r: w == 12 and p == (1, 3)
+                          and r[3].rstrip() == "Z")
             keys(vkey=0x25)
-            until(lambda: screen()[1] == (0, 4), "cursor did not move before Z")
+            assert_screen("cursor before Z after narrowing", lambda w, p, r: p == (0, 3))
             keys(vkey=0x25)
-            until(lambda: screen()[1] == (11, 3), "cursor did not move before the tab")
+            assert_screen("cursor before the tab", lambda w, p, r: p == (11, 2))
             keys(vkey=0x25)
-            until(lambda: screen()[1] == (0, 3), "cursor did not move before the family emoji")
+            assert_screen("cursor before the family emoji", lambda w, p, r: p == (0, 2))
             before = screen()[1]
             done = wait_for_gate("family-right")
             keys(vkey=0x27)
@@ -147,7 +144,12 @@ def fixture(exe, work):
 
 def main():
     if len(sys.argv) == 4:
-        fixture(sys.argv[2], Path(sys.argv[3]))
+        work = Path(sys.argv[3])
+        try:
+            fixture(sys.argv[2], work)
+        except Exception:
+            (work / "fixture-error").write_text(traceback.format_exc(), encoding="utf-8")
+            sys.exit(1)
         return
     exe = str(Path(sys.argv[1]).resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix="fsh-unicode-") as directory:
@@ -176,6 +178,8 @@ def main():
                 assert term.exit_code() == 0
             except Exception:
                 print(term.transcript())
+                if (work / "fixture-error").exists():
+                    print((work / "fixture-error").read_text(encoding="utf-8"))
                 raise
     print("Unicode display columns and cursor survived narrowing, widening and cluster edits.")
 
