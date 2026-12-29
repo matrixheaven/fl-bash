@@ -2,6 +2,12 @@
 
 All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
 
+## [Unreleased]
+
+- Honor `execfail` on top-level launch failure and `cdable_vars` after ordinary directory lookup. Query support with `help --support set NAME` or `help --support shopt NAME`.
+- Honor multiline history settings. Explicit history deletions now persist at exit if the shared snapshot is unchanged. Set `shopt -s histappend` to retain the previous append policy.
+- Complete simple aliases with fixed arguments in the Windows editor, support disabling empty-line completion, and optionally warn about active jobs before exit.
+
 ## [2.0.0] - 2026-12-29
 
 - Publish the standalone Windows x64 MSVC build as `fsh.exe`. Existing Git Bash installations keep their own command name.

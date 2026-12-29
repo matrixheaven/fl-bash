@@ -25,6 +25,17 @@ struct Spec {
     actions: BTreeSet<String>,
 }
 
+#[cfg(windows)]
+impl CompletionState {
+    fn command_spec(&self, name: &str) -> Option<&Spec> {
+        self.specs.get(name).or_else(|| self.specs.get(name.rsplit(['/', '\\']).next()?))
+    }
+
+    pub(super) fn registered(&self, name: &str) -> bool {
+        self.command_spec(name).is_some()
+    }
+}
+
 fn error(sh: &Shell, io: &Io, name: &str, message: &str) -> i32 {
     sh.err_kv(io, name, &message);
     2
@@ -360,11 +371,12 @@ pub(super) struct Candidates {
 #[cfg(windows)]
 pub(super) fn run(sh: &Shell, io: &Io, request: Request<'_>) -> Option<Candidates> {
     if !sh.opts.shopt_enabled("progcomp") { return None; }
-    let specs = &sh.rare.as_ref()?.completion.specs;
+    let state = &sh.rare.as_ref()?.completion;
+    let specs = &state.specs;
     let command = request.words.first()?.as_str();
     let prefix = request.prefix;
     let mut spec = (if request.index == 0 { specs.get(if prefix.is_empty() { "-E" } else { "-I" }) }
-        else { specs.get(command).or_else(|| command.rsplit(['/', '\\']).next().and_then(|s| specs.get(s))) })
+        else { state.command_spec(command) })
         .or_else(|| specs.get("-D"))?.clone();
     let mut hits = spec.generate(sh, prefix, request.cancel);
     if request.cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)) { return None; }

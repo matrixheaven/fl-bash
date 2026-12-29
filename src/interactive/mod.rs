@@ -298,6 +298,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                 continue;
             }
             Input::Interrupt => {
+                sh.jobs.begin_input();
                 terminal.command_end(io, sh, None);
                 line += pending.bytes().filter(|&b| b == b'\n').count();
                 pending.clear();
@@ -323,6 +324,10 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
                         continue;
                     }
                 }
+                sh.jobs.begin_input();
+                if mode.prompts && sh.opts.shopt_enabled("checkjobs") && sh.jobs.check_exit(io) {
+                    continue;
+                }
                 return sh.status;
             }
             Input::Eof => true,
@@ -344,6 +349,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         if !eof && error.as_ref().is_some_and(|e| e.incomplete) {
             continue;
         }
+        sh.jobs.begin_input();
         sh.emit_parse_warnings(parser.take_warnings(), io);
         line += pending.bytes().filter(|&b| b == b'\n').count();
         if let Some(e) = error {

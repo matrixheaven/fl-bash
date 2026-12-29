@@ -221,6 +221,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\interactive_v16.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\interactive_v21.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\classic_console.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\programs_v20.py release-candidate\windows\fsh.exe --python-only --json target\python-interrupts.json

@@ -33,12 +33,38 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     let cancelled = || cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
     if cancelled() { return None; }
     let cap = if cancel.is_some() { 256 } else { 40 };
+    if command_line && text.trim().is_empty() && sh.opts.shopt_enabled("no_empty_cmd_completion") {
+        return None;
+    }
     let context = Context::parse(text, cursor);
     let start = context.start;
     let value = &context.prefix;
     let cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
-    let request = || super::programmable::Request {
-        line: text, cursor, words: &context.words, index: context.index, prefix: value, cancel,
+    // Resolve literal aliases for callbacks only. Rendering always targets
+    // the original editor buffer, including quotes and words after the cursor.
+    let expanded = (|| {
+        let state = sh.rare.as_ref()?;
+        let name = context.words.first()?;
+        let range = context.command_range.clone();
+        if !command_line || context.redirect || context.index == 0 || !sh.opts.expand_aliases
+            || !sh.opts.shopt_enabled("progcomp_alias") || state.completion.registered(name)
+            || &text[range.clone()] != name { return None; }
+        let alias = state.aliases.get(name)?.trim();
+        if alias.is_empty() || alias.contains([';', '|', '&', '<', '>', '(', ')', '\n', '$', '`']) {
+            return None;
+        }
+        let mut line = text.to_owned();
+        let point = cursor - range.len() + alias.len();
+        line.replace_range(range, alias);
+        let parsed = Context::parse(&line, point);
+        state.completion.registered(parsed.words.first()?).then_some((line, point, parsed))
+    })();
+    let request = || {
+        let (line, cursor, ctx) = expanded.as_ref().map_or((text, cursor, &context),
+            |(line, point, ctx)| (line.as_str(), *point, ctx));
+        super::programmable::Request {
+            line, cursor, words: &ctx.words, index: ctx.index, prefix: value, cancel,
+        }
     };
     if let Some(candidates) = (command_line && !context.redirect)
         .then(|| super::programmable::run(sh, io, request())).flatten() {

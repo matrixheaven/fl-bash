@@ -111,3 +111,77 @@ fn native_tools_and_explicit_permissions() {
         }
     }
 }
+
+mod support;
+
+fn snapshot(root: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    fn visit(base: &Path, dir: &Path, files: &mut std::collections::BTreeMap<PathBuf, Vec<u8>>) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let relative = path.strip_prefix(base).unwrap().to_owned();
+            if path.is_dir() {
+                files.insert(relative, Vec::new());
+                visit(base, &path, files);
+            } else {
+                files.insert(relative, fs::read(path).unwrap());
+            }
+        }
+    }
+    let mut files = Default::default();
+    visit(root, root, &mut files);
+    files
+}
+
+#[test]
+fn s29_offline_entry_points() {
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+    let tmp = Scratch(std::env::temp_dir().join(format!("fsh workflow {} {stamp}", std::process::id())));
+    let fallback = format!("build tools/backup{}", std::env::consts::EXE_SUFFIX);
+    let build = format!(r#"shopt -s execfail
+exec './build tools/missing' 2>failure
+rc=$?
+rm failure
+echo "fallback:$rc"
+exec './{fallback}' -c 'echo built > artifact; cat artifact'
+echo unexpected"#);
+    for (case, code, stdout) in [
+        ("build", build.as_str(), "fallback:127\nbuilt\n"),
+        ("nul", r#"set -eo pipefail
+printf '%s\0' '中文 甲' '乙 文件' | xargs -0 cat > joined
+cat joined"#, "甲\n乙\n"),
+        ("crlf", "set -e; sed -i 's/^a/X/' config; cat config", "X\r\nb\r\n"),
+    ] {
+        for mode in support::MODES {
+            for subprocess in [false, true] {
+                let dir = tmp.0.join(format!("{case}-{mode}-{subprocess}"));
+                fs::create_dir_all(&dir).unwrap();
+                match case {
+                    "build" => {
+                        fs::create_dir(dir.join("build tools")).unwrap();
+                        fs::copy(env!("CARGO_BIN_EXE_flash-sh"), dir.join(&fallback)).unwrap();
+                    }
+                    "nul" => {
+                        fs::write(dir.join("中文 甲"), "甲\n").unwrap();
+                        fs::write(dir.join("乙 文件"), "乙\n").unwrap();
+                    }
+                    _ => fs::write(dir.join("config"), b"a\r\nb\r\n").unwrap(),
+                }
+                let mut expected = snapshot(&dir);
+                let (name, data) = match case {
+                    "build" => ("artifact", "built\n"),
+                    "nul" => ("joined", stdout),
+                    _ => ("config", stdout),
+                };
+                expected.insert(PathBuf::from(name), data.as_bytes().to_vec());
+                let out = support::script(&dir, mode, code, subprocess);
+                assert!(out.status.success() && out.stderr.is_empty(), "{dir:?} {out:?}");
+                assert_eq!(out.stdout, stdout.as_bytes(), "{dir:?} {out:?}");
+                let actual = snapshot(&dir);
+                assert_eq!(actual.keys().collect::<Vec<_>>(), expected.keys().collect::<Vec<_>>(), "{dir:?}");
+                for (file, bytes) in expected {
+                    assert!(actual[&file] == bytes, "{dir:?} {file:?}");
+                }
+            }
+        }
+    }
+}

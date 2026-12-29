@@ -221,6 +221,8 @@ pub struct Table {
     pub list: Vec<Entry>,
     // A notification releases handles but does not consume wait -n.
     done: Vec<Completion>,
+    exit_warned: bool,
+    confirm_exit: bool,
 }
 
 struct Completion {
@@ -241,6 +243,27 @@ impl Table {
             self.list.iter().enumerate().rev().filter_map(move |(i, e)|
                 (!e.procsub && e.stopped() == stopped).then_some(i))
         })
+    }
+
+    // A warning is valid for exactly the next submission, including Ctrl+D.
+    // Prompt hooks do not count. Do not infer exit from unexpanded input.
+    pub fn begin_input(&mut self) {
+        self.confirm_exit = std::mem::take(&mut self.exit_warned);
+    }
+
+    // Poll without consuming a completion. wait must still see its status.
+    pub fn check_exit(&mut self, io: &crate::shell::Io) -> bool {
+        if std::mem::take(&mut self.confirm_exit) { return false; }
+        for e in &mut self.list {
+            if e.procsub || matches!(e.kind, Kind::Inherited) || e.poll() { continue; }
+            if !self.exit_warned {
+                io.err("There are active jobs. Exit again to leave the shell.\n");
+                self.exit_warned = true;
+            }
+            let state = if e.stopped() { "Stopped" } else { "Running" };
+            io.errf(format_args!("[{}] {} {}\n", e.num, state, e.cmd));
+        }
+        self.exit_warned
     }
 
     pub fn notify_completed(&mut self, io: &crate::shell::Io, monitor: bool) {
@@ -358,6 +381,8 @@ impl Table {
     }
 
     pub fn add(&mut self, pid: u32, kind: Kind, ctl: Arc<JobCtl>, cmd: String) -> usize {
+        self.confirm_exit = false;
+        self.exit_warned = false;
         self.add_inner(pid, kind, ctl, cmd, None)
     }
 

@@ -11299,3 +11299,72 @@ type -t fc
     assert!(!direct.is_empty());
     assert_eq!(direct, fs::read(w.0.join("fallback")).unwrap());
 }
+
+mod support;
+
+#[test]
+fn s23_execfail_controls_only_launch_failure() {
+    for mode in support::MODES {
+        for (code, status, stdout, marker, errors) in [
+            ("exec fsh_missing_21; echo continued", 127, "", false, 1),
+            ("shopt -s execfail; exec fsh_missing_21; echo fallback:$?; echo saved > fallback", 0, "fallback:127\n", true, 1),
+            ("shopt -s execfail; shopt -u execfail; exec fsh_missing_21; echo bad > fallback", 127, "", false, 1),
+            ("set -e; shopt -s execfail; exec fsh_missing_21; echo bad > fallback", 127, "", false, 1),
+            ("set -e; shopt -s execfail; if exec fsh_missing_21; then echo bad; else echo else:$?; fi", 0, "else:127\n", false, 1),
+            ("shopt -s execfail; (exec fsh_missing_21; echo bad); echo outer:$?", 0, "outer:127\n", false, 1),
+            ("shopt -s execfail; exec fsh_missing_21 >missing21/out; echo next:$?", 0, "next:1\n", false, 1),
+            ("shopt -s execfail; exec false; echo bad > fallback", 1, "", false, 0),
+        ] {
+            let w = Work::new();
+            let out = support::script(&w.0, mode, code, false);
+            assert_eq!((out.status.code(), out.stdout.as_slice()), (Some(status), stdout.as_bytes()), "{mode} {code} {out:?}");
+            assert_eq!(String::from_utf8_lossy(&out.stderr).lines().count(), errors, "{mode} {code} {out:?}");
+            assert_eq!(w.0.join("fallback").exists(), marker);
+            if marker { assert_eq!(fs::read(w.0.join("fallback")).unwrap(), b"saved\n"); }
+        }
+        let w = Work::new();
+        let exe = env!("CARGO_BIN_EXE_flash-sh").replace('\\', "/");
+        let out = support::script(&w.0, mode, &format!("shopt -s execfail; exec '{exe}' -c 'exit 127'; echo bad"), false);
+        assert_eq!(out.status.code(), Some(127), "{out:?}");
+        assert!(out.stdout.is_empty() && out.stderr.is_empty(), "{out:?}");
+    }
+}
+
+#[test]
+fn s24_cdable_vars_after_directory_search() {
+    let w = Work::new();
+    w.check(&["-c", "mkdir sub; d=sub; shopt -s cdable_vars; cd d && echo ok"], 0, "sub\nok\n");
+    w.check(&["-c", r#"mkdir -p d base/d '中 文'; d=sub; shopt -s cdable_vars
+(cd d && echo "${PWD##*/}")
+(CDPATH=base; cd d >/dev/null && echo "${PWD%/d}" | sed 's|.*/||')
+v='中 文'; cd -P v; echo "${PWD##*/}"; cd ..
+bad=absent; old=$OLDPWD; here=$PWD; stack=$(dirs -l)
+cd bad 2>/dev/null || echo failed
+shopt -u cdable_vars; cd v 2>/dev/null || echo off
+[[ $PWD == "$here" && "$OLDPWD" == "$old" && $(dirs -l) == "$stack" && -d sub ]] || exit 9
+shopt -s cdable_vars; empty=; cd empty && echo empty"#], 0, "d\nbase\n中 文\n中 文\nfailed\noff\n\nempty\n");
+}
+
+#[test]
+fn s25_option_support() {
+    let w = Work::new();
+    let mut code = String::new();
+    let mut expected = String::new();
+    for line in include_str!("../docs/SHELL-OPTIONS.md").lines() {
+        if !line.starts_with("| set |") && !line.starts_with("| shopt |") { continue; }
+        let cols: Vec<_> = line.split('|').map(str::trim).collect();
+        code.push_str(&format!("help --support {} {} || exit 9\n", cols[1], cols[2].trim_matches('`')));
+        expected.push_str(match cols[5] {
+            "完整" => "full\n", "部分" => "partial\n", "仅识别" => "recognized\n",
+            "拒绝" => "rejected\n", _ => panic!("{line}"),
+        });
+    }
+    w.check(&["-c", &code], 0, &expected);
+    w.check(&["-c", "help --support set execfail"], 1, "");
+    w.check(&["-c", "help --support shopt"], 2, "");
+    for group in ["set", "shopt"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_flash-sh"))
+            .args(["-c", &format!("help {group}")]).output().unwrap();
+        assert!(String::from_utf8_lossy(&output.stdout).contains(&format!("help --support {group} NAME")));
+    }
+}

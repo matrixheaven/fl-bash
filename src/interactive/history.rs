@@ -19,6 +19,8 @@ struct Snapshot(VecDeque<(Entry, bool)>);
 pub(crate) struct History {
     entries: VecDeque<Entry>,
     pending: VecDeque<Entry>,
+    // Keep explicit deletions separate from HISTSIZE eviction.
+    deleted: Vec<std::sync::Weak<str>>,
     active: Option<Entry>,
     files: HashMap<PathBuf, Snapshot>,
     replaying: bool,
@@ -84,7 +86,8 @@ pub fn load(sh: &mut Shell) {
 
 pub fn save(sh: &mut Shell, io: &Io) {
     if let Some(p) = path(sh) {
-        file_command(sh, io, "-a", &p);
+        let append = sh.opts.shopt_enabled("histappend");
+        file_command(sh, io, if append { "-a" } else { "save" }, &p);
     }
 }
 
@@ -196,8 +199,10 @@ fn sync(sh: &mut Shell, op: &str, p: &Path) -> io::Result<()> {
             trim(&mut h.entries, capacity);
             snapshot
         }
-        "-a" | "-w" => {
-            if op == "-a" && h.pending.is_empty() {
+        "-a" | "-w" | "save" => {
+            let merge = op != "-w";
+            let delete = op == "save" && !h.deleted.is_empty();
+            if merge && !delete && h.pending.is_empty() {
                 return Ok(());
             }
             let mut options = OpenOptions::new();
@@ -209,8 +214,18 @@ fn sync(sh: &mut Shell, op: &str, p: &Path) -> io::Result<()> {
             }
             let file = options.open(p)?;
             file.lock()?;
-            let mut snapshot = if op == "-a" {
-                let mut saved = Snapshot::read(&file, h.files.get(p), erase)?;
+            let mut rewrite = !merge || erase;
+            let mut snapshot = if merge {
+                let previous = h.files.get(p);
+                let mut saved = Snapshot::read(&file, previous, erase)?;
+                // Only propagate explicit edits to an unchanged snapshot. A peer
+                // may have appended, rotated or replaced the file since -n.
+                if delete && previous.is_some_and(|old| old.0 == saved.0) {
+                    let removed: HashSet<_> = h.deleted.iter().map(std::sync::Weak::as_ptr).collect();
+                    let before = saved.0.len();
+                    saved.0.retain(|(e, _)| !removed.contains(&Arc::as_ptr(e)));
+                    rewrite |= before != saved.0.len();
+                }
                 if erase {
                     let new: HashSet<_> = h.pending.iter().collect();
                     saved.0.retain(|(entry, _)| !new.contains(entry));
@@ -220,7 +235,7 @@ fn sync(sh: &mut Shell, op: &str, p: &Path) -> io::Result<()> {
             } else {
                 Snapshot(h.entries.iter().cloned().map(|e| (e, true)).collect())
             };
-            let append_only = op == "-a" && !erase && disk.is_none_or(|n| snapshot.0.len() <= n);
+            let append_only = !rewrite && disk.is_none_or(|n| snapshot.0.len() <= n);
             trim(&mut snapshot.0, disk);
             if append_only {
                 use std::io::Read;
@@ -266,7 +281,54 @@ fn file_command(sh: &mut Shell, io: &Io, op: &str, p: &Path) -> i32 {
 
 pub fn record(sh: &mut Shell, command: &str) {
     let line = command.strip_suffix('\n').unwrap_or(command);
-    insert(sh, line, true);
+    let combined = sh.opts.shopt_enabled("cmdhist");
+    if !line.contains('\n') || combined && sh.opts.shopt_enabled("lithist") {
+        insert(sh, line, true);
+    } else if !combined {
+        // Splitting must never expose the rest of an ignored submission.
+        let flags = sh.get_str("HISTCONTROL").unwrap_or_default();
+        let control = |flag: &str| flags.split(':').any(|x| x == flag);
+        if filtered(line, &control, sh.get_str("HISTIGNORE").as_deref()) {
+            return;
+        }
+        for part in line.split('\n') {
+            insert(sh, part, true);
+        }
+    } else {
+        insert(sh, &fold_lines(line), true);
+    }
+}
+
+// Collapse simple compound commands only. Keep physical lines if joining
+// could change quotes, substitutions, comments, here-documents or escapes.
+fn fold_lines(line: &str) -> String {
+    if line.contains(['#', '\\', '`', '<', '(', ')', '{', '}', '[', ']'])
+        || line.lines().any(|s| {
+            let mut quote = None;
+            for c in s.chars() {
+                if quote == Some(c) {
+                    quote = None;
+                } else if quote.is_none() && matches!(c, '\'' | '"') {
+                    quote = Some(c);
+                }
+            }
+            quote.is_some() || s.trim().is_empty() || s.trim_start().starts_with("case ")
+        })
+    {
+        return line.to_owned();
+    }
+    let mut lines = line.split('\n');
+    let mut prev = lines.next().unwrap_or_default().trim_end();
+    let mut result = prev.to_owned();
+    for next in lines {
+        let last = prev.rsplit(';').next().unwrap_or_default().trim();
+        let space = prev.ends_with([';', '|', '&'])
+            || matches!(last, "then" | "do" | "else" | "if" | "while" | "until" | "elif");
+        result.push_str(if space { " " } else { "; " });
+        prev = next.trim();
+        result.push_str(prev);
+    }
+    result
 }
 
 fn insert(sh: &mut Shell, line: &str, automatic: bool) {
@@ -372,7 +434,8 @@ pub(crate) fn builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
     match args {
         [flag] if flag == "-c" => {
             let h = history(sh);
-            h.entries.clear();
+            h.deleted.retain(|e| e.strong_count() > 0);
+            h.deleted.extend(h.entries.drain(..).map(|entry| Arc::downgrade(&entry)));
             h.pending.clear();
             h.active = None;
         }
@@ -402,7 +465,10 @@ pub(crate) fn builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                 );
                 return 1;
             };
-            let removed: HashSet<_> = h.entries.drain(a..=b).map(|e| Arc::as_ptr(&e)).collect();
+            h.deleted.retain(|e| e.strong_count() > 0);
+            let deleted = h.deleted.len();
+            h.deleted.extend(h.entries.drain(a..=b).map(|entry| Arc::downgrade(&entry)));
+            let removed: HashSet<_> = h.deleted[deleted..].iter().map(std::sync::Weak::as_ptr).collect();
             h.pending.retain(|e| !removed.contains(&Arc::as_ptr(e)));
         }
         [op, rest @ ..] if matches!(op.as_str(), "-a" | "-n" | "-r" | "-w") && rest.len() <= 1 => {

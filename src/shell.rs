@@ -7153,8 +7153,13 @@ impl Shell {
             (None, true) => Some(format!("-{}", rest[0])),
             (None, false) => None,
         };
-        let st = self.run_external_opts(rest, &temps, io, clear_env, eff_arg0.as_deref())?;
-        Err(Flow::Exit(st))
+        // Only a launch failure returns. A child can itself exit with 126/127.
+        let failure = self.run_external_opts(rest, &temps, io, clear_env, eff_arg0.as_deref(), true)?;
+        if self.subshell == 0 && (self.opts.interactive || self.opts.shopt_enabled("execfail")) {
+            Ok(failure)
+        } else {
+            Err(Flow::Exit(failure))
+        }
     }
 
     fn with_temps(&mut self, temps: Vec<(String, String)>, f: impl FnOnce(&mut Shell) -> R<i32>) -> R<i32> {
@@ -7702,7 +7707,7 @@ impl Shell {
     }
 
     pub fn run_external(&mut self, argv: &[String], temps: &[(String, String)], io: &mut Io) -> R<i32> {
-        self.run_external_opts(argv, temps, io, false, None)
+        self.run_external_opts(argv, temps, io, false, None, false)
     }
 
     fn run_external_opts(
@@ -7712,13 +7717,14 @@ impl Shell {
         io: &mut Io,
         clear_env: bool,
         arg0_override: Option<&str>,
+        replace_shell: bool,
     ) -> R<i32> {
         let arg0_has_sep = path::is_explicit(&path::decode_path(&argv[0]));
         let resolved = self.resolve_for_execution(&argv[0], temps);
         let mut cmd = match self.build_resolved_opts(argv, temps, resolved, clear_env, arg0_override) {
             Ok(c) => c,
             Err((code, msg)) => {
-                if code == 127
+                if !replace_shell && code == 127
                     && !arg0_has_sep
                     && !self.call_frames.iter().any(|f| f.func_name() == "command_not_found_handle")
                 {
@@ -7758,7 +7764,7 @@ impl Shell {
                 if proc::has_pending_signal() {
                     self.check_pending_signals(io)?;
                 }
-                Ok(st)
+                if replace_shell { Err(Flow::Exit(st)) } else { Ok(st) }
             }
             Err(e) => {
                 if let Some(sig) = crate::jobs::cancelled() {

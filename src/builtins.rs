@@ -152,6 +152,10 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
                     }
                 },
             };
+            if sh.opts.interactive && sh.subshell == 0 && sh.opts.shopt_enabled("checkjobs")
+                && sh.jobs.check_exit(io) {
+                return Err(Flow::CmdAbort(1));
+            }
             sh.status = code;
             if sh.func_depth == 0 {
                 sh.restore_temp_redirs(0, io);
@@ -3108,38 +3112,9 @@ fn cd_logical_path(cwd: &Path, target: &str) -> Result<PathBuf, &'static str> {
     Ok(cur)
 }
 
-fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_name: &str, io: &Io) -> i32 {
-    let mut print = false;
-    let mut resolved: Option<PathBuf> = None;
-
-    if use_cdpath && cd_allows_cdpath(target) {
-        if let Some(cdpath) = sh.get_str("CDPATH") {
-            if !cdpath.is_empty() {
-                for entry in &crate::shell::split_path_list(&cdpath) {
-                    let base = if entry.is_empty() { sh.cwd.clone() } else { path::resolve(&sh.cwd, entry) };
-                    let cand = path::resolve(&base, target);
-                    let check = if physical {
-                        path::resolve_checked(&base, target).and_then(|p| canonicalize_clean(&p)).ok()
-                    } else {
-                        match cd_logical_path(&base, target) {
-                            Ok(norm) if norm.is_dir() => Some(norm),
-                            _ => canonicalize_clean(&cand).ok().filter(|d| d.is_dir()),
-                        }
-                    };
-                    if let Some(dir) = check {
-                        if dir.is_dir() && std::fs::read_dir(&dir).is_ok() {
-                            if !entry.is_empty() {
-                                print = true;
-                            }
-                            resolved = Some(dir);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-    }
-
+fn cd_target(sh: &Shell, target: &str, physical: bool, resolved: Option<std::path::PathBuf>)
+    -> Result<std::path::PathBuf, &'static str>
+{
     let mut err_why: Option<&'static str> = None;
     let p = match resolved {
         Some(dir) => dir,
@@ -3183,13 +3158,61 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
     };
     if err_why.is_some() || !p.is_dir() {
         let why = err_why.unwrap_or_else(|| if p.exists() { "Not a directory" } else { "No such file or directory" });
-        sh.errf(io, format_args!("{}: {}: {}", cmd_name, target, why));
-        return 1;
+        return Err(why);
     }
-    if std::fs::read_dir(&p).is_err() {
-        sh.err_kv2(io, cmd_name, &(target), "Permission denied");
-        return 1;
+    std::fs::read_dir(&p).map_err(|_| "Permission denied")?;
+    Ok(p)
+}
+
+fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_name: &str, io: &Io) -> i32 {
+    let mut print = false;
+    let mut resolved: Option<PathBuf> = None;
+
+    if use_cdpath && cd_allows_cdpath(target) {
+        if let Some(cdpath) = sh.get_str("CDPATH") {
+            if !cdpath.is_empty() {
+                for entry in &crate::shell::split_path_list(&cdpath) {
+                    let base = if entry.is_empty() { sh.cwd.clone() } else { path::resolve(&sh.cwd, entry) };
+                    let cand = path::resolve(&base, target);
+                    let check = if physical {
+                        path::resolve_checked(&base, target).and_then(|p| canonicalize_clean(&p)).ok()
+                    } else {
+                        match cd_logical_path(&base, target) {
+                            Ok(norm) if norm.is_dir() => Some(norm),
+                            _ => canonicalize_clean(&cand).ok().filter(|d| d.is_dir()),
+                        }
+                    };
+                    if let Some(dir) = check {
+                        if dir.is_dir() && std::fs::read_dir(&dir).is_ok() {
+                            if !entry.is_empty() {
+                                print = true;
+                            }
+                            resolved = Some(dir);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
+
+    let p = match cd_target(sh, target, physical, resolved) {
+        Ok(dir) => dir,
+        Err(why) => {
+            // A variable is a literal fallback, never a second CDPATH search.
+            if cmd_name == "cd" && use_cdpath && sh.opts.shopt_enabled("cdable_vars") {
+                if let Some(value) = sh.get_str(target) {
+                    if let Ok(dir) = cd_target(sh, &value, physical, None) {
+                        if !sh.set_cwd(dir, io) { return 1; }
+                        io.outf(format_args!("{}\n", value));
+                        return 0;
+                    }
+                }
+            }
+            sh.errf(io, format_args!("{}: {}: {}", cmd_name, target, why));
+            return 1;
+        }
+    };
     let cwd_ok = sh.set_cwd(p, io);
     if print {
         io.outf(format_args!("{}\n", path::to_posix(&sh.cwd)));

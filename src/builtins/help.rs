@@ -5,7 +5,7 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
     Some(match name {
         "help" => ("[-s] [--] [name ...]",
             "List builtins and applets, or show help for exact topic names.\n\
-             Use -s for syntax only. A missing topic returns status 1."),
+             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1."),
         "cd" => ("[-L|-P] [--] [dir]",
             "Change directory. Use HOME with no argument or cd - for OLDPWD.\n\
              -L follows the logical path. -P resolves the physical path."),
@@ -20,10 +20,10 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
              -l uses full paths, -p prints one per line, -v adds indices, -c clears the stack."),
         "set" => ("[-o name | +o name] [--] [arg ...]",
             "Set shell options or positional parameters. -o lists states, +o prints commands to restore them.\n\
-             Use -o name to enable, +o name to disable, and -- to replace positional parameters."),
+             Use -o name to enable, +o name to disable, and -- to replace positional parameters.\nUse help --support set NAME to query implementation support."),
         "shopt" => ("[-pqsu] [-o] [name ...]",
             "List options, enable (-s), disable (-u), query silently (-q), or print commands (-p).\n\
-             -o selects the set option names. Example: shopt -q interactive_comments"),
+             -o selects the set option names. Example: shopt -q interactive_comments\nUse help --support shopt NAME to query implementation support."),
         "shift" => ("[n]", "Discard the first n positional parameters (default 1).\n\
              An excessive count returns 1. Enable shift_verbose for a diagnostic."),
         "hash" => ("[-r] [-l] [-d | -t | -p path] [name ...]",
@@ -83,8 +83,46 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+// Kept in sync with the complete option inventory by s25_option_support.
+fn support(group: &str, name: &str) -> Option<&'static str> {
+    Some(match (group, name) {
+        ("set", "nolog") => "recognized",
+        ("set", "braceexpand" | "hashall" | "interactive-comments" | "noglob" | "pipefail" | "verbose")
+            => "full",
+        ("set", "privileged") => "rejected",
+        ("set", "allexport" | "emacs" | "errexit" | "errtrace" | "functrace" | "histexpand" | "history"
+            | "ignoreeof" | "keyword" | "monitor" | "noclobber" | "noexec" | "notify" | "nounset" |
+            "onecmd" | "physical" | "posix" | "vi" | "xtrace") => "partial",
+        ("shopt", "autocd" | "cdspell" | "checkwinsize" | "complete_fullquote" | "direxpand" |
+            "dirspell" | "force_fignore" | "globasciiranges" | "gnu_errfmt" | "hostcomplete" |
+            "huponexit" | "mailwarn" | "noexpand_translation") => "recognized",
+        ("shopt", "checkhash" | "dotglob" | "extquote" | "failglob" | "globskipdots" |
+            "inherit_errexit" | "interactive_comments" | "lastpipe" | "nullglob" | "patsub_replacement"
+            | "shift_verbose" | "sourcepath" | "varredir_close" | "xpg_echo") => "full",
+        ("shopt", "login_shell" | "restricted_shell") => "rejected",
+        ("shopt", "assoc_expand_once" | "cdable_vars" | "checkjobs" | "cmdhist" | "execfail" |
+            "expand_aliases" | "extdebug" | "extglob" | "globstar" | "histappend" | "histverify" |
+            "lithist" | "localvar_inherit" | "localvar_unset" | "no_empty_cmd_completion" |
+            "nocaseglob" | "nocasematch" | "progcomp" | "progcomp_alias" | "promptvars" |
+            "strict_line_endings") => "partial",
+        _ => return None,
+    })
+}
+
 #[cold]
 pub(super) fn run(sh: &Shell, mut args: &[String], io: &Io) -> i32 {
+    if args.first().is_some_and(|s| s == "--support") {
+        if args.len() != 3 || !matches!(args[1].as_str(), "set" | "shopt") {
+            sh.errmsg(io, "usage: help --support set|shopt NAME");
+            return 2;
+        }
+        let Some(level) = support(&args[1], &args[2]) else {
+            sh.errf(io, format_args!("help: unknown {} option '{}'", args[1], args[2]));
+            return 1;
+        };
+        io.outf(format_args!("{level}\n"));
+        return 0;
+    }
     let mut short = false;
     while let Some((arg, rest)) = args.split_first() {
         if arg == "--" {

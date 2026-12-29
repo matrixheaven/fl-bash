@@ -407,6 +407,36 @@ def new_syntax(fsh, reference, cwd):
         assert not (cwd / "touched").exists()
 
 
+def fallback_options(fsh, reference, cwd):
+    # Different shells prefix diagnostics differently. Compare counts and
+    # the actual fallback file as well as status and stdout.
+    cases = [
+        "exec fsh_missing_21; echo continued",
+        "shopt -s execfail; exec fsh_missing_21; echo fallback:$?; echo saved > fallback",
+        "shopt -s execfail; shopt -u execfail; exec fsh_missing_21; echo bad > fallback",
+        "set -e; shopt -s execfail; exec fsh_missing_21; echo bad > fallback",
+        "set -e; shopt -s execfail; if exec fsh_missing_21; then echo bad; else echo else:$?; fi",
+        "shopt -s execfail; (exec fsh_missing_21; echo bad); echo outer:$?",
+        "shopt -s execfail; exec fsh_missing_21 >missing21/out; echo next:$?",
+        "shopt -s execfail; exec false; echo bad > fallback",
+        f"shopt -s execfail; exec {shlex.quote(Path(reference).as_posix())} -c 'exit 127'; echo bad",
+        "mkdir sub; d=sub; shopt -s cdable_vars; cd d && echo ok",
+        "mkdir '中 文'; d='中 文'; shopt -s cdable_vars; cd -P d; echo \"$?/${PWD##*/}\"",
+        "shopt -s cdable_vars; d=; cd d; echo empty:$?",
+        "shopt -s cdable_vars; d=missing21; cd d; echo missing:$?",
+    ]
+    for script in cases:
+        results = []
+        for exe in (reference, fsh):
+            with tempfile.TemporaryDirectory(dir=cwd) as folder:
+                result = run(exe, folder, script)
+                marker = Path(folder) / "fallback"
+                results.append((result.returncode, result.stdout, len(result.stderr.splitlines()),
+                                marker.read_bytes() if marker.exists() else None))
+        assert results[0] == results[1], (script, results)
+    print(f"execfail and cdable_vars: {len(cases)} comparisons passed")
+
+
 def main():
     fsh, reference = (str(Path(value).resolve(strict=True)) for value in sys.argv[1:])
     with tempfile.TemporaryDirectory(prefix="fsh-v14-") as directory:
@@ -414,6 +444,7 @@ def main():
         expect(fsh, cwd, "echo x | (test -p /dev/stdin && echo pipe); test ! -p /dev/stdin",
                b"pipe\n")
         physical(fsh, cwd)
+        fallback_options(fsh, reference, cwd)
         options_and_language(fsh, reference, cwd)
         argument_vectors(fsh, reference, cwd)
         scopes_and_errors(fsh, reference, cwd)

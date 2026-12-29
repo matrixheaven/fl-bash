@@ -3,6 +3,7 @@
 #[derive(Default, Debug)]
 pub(super) struct Context {
     pub start: usize,
+    pub command_range: std::ops::Range<usize>,
     pub prefix: String,
     pub quote: Option<char>,
     pub words: Vec<String>,
@@ -60,6 +61,9 @@ impl Context {
                 }
                 let fd = redir && value.bytes().all(|b| b.is_ascii_digit());
                 if current || i > start && !assignment && !redirect && !fd {
+                    if ctx.words.is_empty() {
+                        ctx.command_range = start..i;
+                    }
                     ctx.words.push(std::mem::take(&mut value));
                 }
                 if i == text.len() {
