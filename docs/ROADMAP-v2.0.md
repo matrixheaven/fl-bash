@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S07**　补全以最终参数为准，覆盖引号、路径和可编程补全。
+> **下一项 S08**　多行、提示符和缩放共用编辑状态。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -87,7 +87,12 @@
 
   [选项回归](../tests/compat_regressions.rs)核对 `$-`、`SHELLOPTS`、`BASHOPTS`、`set -o` 和 `shopt`。[Windows 伪终端](../tests/windows/interactive_v16.py)核对带感叹号的中文路径、单引号和双引号跨行、反斜杠、括号粘贴、失败恢复、只打印、修改后确认、Ctrl+C 取消和关闭行编辑后的预览。通过文件落盘验证执行时机。Windows 单元测试 78 项、兼容回归 117 项通过。发布版通过交互会话、v1.4 和 v1.6 三套 Windows 回归。
 
-- [ ] **S07　补全以最终参数为准。** 统一 [候选生成](../src/interactive/completion.rs) 和 [可编程补全](../src/interactive/programmable.rs) 对引号、等号、冒号、重定向、光标后缀的处理。补上 `compgen -F`。检查 `COMP_LINE`、`COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 和 `COMPREPLY`。在 `cd`、命令参数、`>` 后分别按 Tab，用参数探针验证含空格、中文、单引号和末尾反斜杠的路径。慢目录结果过期后不得覆盖新输入。
+- [x] **S07　补全以最终参数为准。** 统一 [候选生成](../src/interactive/completion.rs) 和 [可编程补全](../src/interactive/programmable.rs) 对引号、等号、冒号、重定向、光标后缀的处理。补上 `compgen -F`。检查 `COMP_LINE`、`COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 和 `COMPREPLY`。在 `cd`、命令参数、`>` 后分别按 Tab，用参数探针验证含空格、中文、单引号和末尾反斜杠的路径。慢目录结果过期后不得覆盖新输入。
+
+  **验收记录 · 2026-12-29**　普通 Tab、菜单和可编程补全共用[光标与分词逻辑](../src/interactive/completion/context.rs)。光标右侧已有的扩展名、闭引号和后续参数保留。默认 `cd` 过滤普通文件，重定向目标直接查路径。`compgen -F` 可配合 `-V`、`-P`、`-S` 和 `-X`。[回调约定与示例](MODERN_TERMINAL.md#tab-和可编程补全)列出交互与独立调用的区别、UTF-8 字节偏移和分词限制。
+
+  [ConPTY 参数探针](../tests/windows/interactive_v14.py)用原生 Python 读取实际参数，核对空格、中文、单引号、末尾反斜杠、等号、冒号和光标后缀。进入目录后写文件核对 `cd`，两次 Tab 连续补全目录及重定向文件名，再检查文件内容。回调同时记录 `COMP_LINE`、`COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 和位置参数，以最终参数验证 `COMPREPLY`。[延迟结果测试](../src/interactive/modern.rs)控制真实目录结果的交付时机，检查请求代次、文本及光标变化。未用远程共享盘制造真实网络阻塞。Windows 单元测试 80 项、兼容回归 118 项通过。发布版通过交互会话、v1.4 和 v1.6 三套 Windows 回归。
+
 - [ ] **S08　多行、提示符和缩放共用编辑状态。** 让续行、Heredoc、历史回填、撤销和带颜色的 `PS1/PS2` 走同一套光标计算。维护字节位置、字符簇、显示列三种坐标。窄窗跨行时按左右键只移动光标，缩放或改字时只刷新受影响区域。重绘不得重跑 `PROMPT_COMMAND`，也不能改掉 `$?`。补齐 `.inputrc` 常见条件块、按键前缀与 Esc 取消，保留 Vi 模式和 `--nolineediting` 回退。
 
 **验收动作。** 在 `printf '<%s>\n' 'C:\项目 A\é🙂👨‍👩‍👧‍👦'` 中移到路径中段，剪切到行尾、粘回、撤销、重新粘回。缩窄到折行后恢复宽度，按左右键经过 Emoji。核对最终参数、字符簇边界、光标坐标和上方历史行。随后用 Ctrl+R 取回原命令并取消。这组动作在默认编辑器和开启可选增强时各做一次。

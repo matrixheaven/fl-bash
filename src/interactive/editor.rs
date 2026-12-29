@@ -644,7 +644,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             Event::Wake | Event::Resize => {
                 if let Some(session) = &mut features.session {
                     session.collect();
-                    if let Some(matches) = session.take_completion() {
+                    if let Some(matches) = session.take_completion(&line.text, line.cursor) {
                         last_edit = None;
                         if matches.candidates.len() == 1 && !matches.correction {
                             remember(&mut undo, &line);

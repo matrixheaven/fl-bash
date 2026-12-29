@@ -225,7 +225,7 @@ impl<T> Drop for Task<T> {
 }
 
 type GitResult = (u64, GitKey, Option<String>, bool);
-type CompletionResult = (u64, Option<completion::Matches>);
+type CompletionResult = (u64, Option<completion::Matches>, String, usize);
 type LookupResult = (u64, String, bool);
 
 struct CompletionRequest {
@@ -345,14 +345,17 @@ impl Session {
                     true,
                     Some(cancel),
                 ),
+                request.text,
+                request.cursor,
             )
         });
     }
 
-    pub fn take_completion(&mut self) -> Option<completion::Matches> {
+    pub fn take_completion(&mut self, text: &str, cursor: usize) -> Option<completion::Matches> {
         self.ready_completion
             .take()
-            .and_then(|(_, matches)| matches)
+            .filter(|(epoch, _, original, point)| *epoch == self.generation && original == text && *point == cursor)
+            .and_then(|(_, matches, _, _)| matches)
     }
 
     pub fn unknown_command(&mut self, sh: &Shell, name: &str) -> bool {
@@ -568,6 +571,34 @@ fn git_label(status: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_directory_result_requires_same_edit_and_cursor() {
+        let mut sh = Shell::new("fsh", Vec::new());
+        sh.cwd = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let io = Io::from_std();
+        let line = "cd sr";
+        let result = |epoch| {
+            let matches = completion::find(&sh, &io, line, line.len(), true, None).unwrap();
+            assert_eq!(matches.insert, "src/");
+            (epoch, Some(matches), line.to_owned(), line.len())
+        };
+        // Hold a real directory result until the input generation has changed.
+        let mut session = Session::default();
+        let (tx, response) = mpsc::channel();
+        session.completion = Some(Task { response, cancel: Arc::new(AtomicBool::new(false)) });
+        let old = result(session.generation);
+        session.invalidate_completion();
+        tx.send(old).ok().unwrap();
+        session.collect();
+        assert!(session.ready_completion.is_none());
+        for (text, point) in [("cd xx", line.len()), (line, 3)] {
+            session.ready_completion = Some(result(session.generation));
+            assert!(session.take_completion(text, point).is_none());
+        }
+        session.ready_completion = Some(result(session.generation));
+        assert!(session.take_completion(line, line.len()).is_some());
+    }
 
     #[test]
     fn git_status_and_control_escaping() {

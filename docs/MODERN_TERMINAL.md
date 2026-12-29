@@ -21,6 +21,28 @@ FSH_THEME=dark
 | `integration` | Windows Terminal 接收 OSC 9;9 和 OSC 133，VS Code 接收 OSC 633。标记报告当前目录和命令生命周期。路径中的控制字符经过转义。 |
 | `async-output` | Shell 内部以 UTF-8 写入原控制台的后台输出会暂时让出编辑行，之后恢复提示符和光标。重定向、管道和原生子进程仍使用原来的 I/O 路径。 |
 
+### Tab 和可编程补全
+
+普通 Tab 和 `menu` 使用同一套分词与引用规则。`cd` 默认只查目录，`>`、`>>`、`<` 的文件目标跳过命令自己的补全函数。输入 `--file="报.txt"` 后把光标移到「报」后按 Tab，若唯一候选为 `报告 O'Brien.txt`，最终参数为 `--file=报告 O'Brien.txt`。已有的 `.txt`、闭引号和后面的参数都保留。路径中使用反斜杠时，回填会按引号环境转义，屏幕上的双反斜杠可以对应参数中的一个反斜杠。
+
+```bash
+_service() {
+    compgen -V COMPREPLY -W 'start status stop' -- "$2"
+}
+complete -F _service service
+compgen -F _service -- sta
+```
+
+最后一行依次打印 `start` 和 `status`。用 `compgen -V result -F _service -- sta` 可以把结果放进数组。函数的 `COMPREPLY` 不自动按前缀过滤，示例在函数内用 `-W` 做了筛选。
+
+| 回调上下文 | 交互 Tab | 独立 `compgen -F` |
+|---|---|---|
+| `$1`、`$2`、`$3` | 命令名、光标左侧的当前前缀、前一个词 | `compgen`、指定前缀、空字符串 |
+| `COMP_LINE`、`COMP_POINT` | 完整输入行、从行首计的 UTF-8 字节偏移 | 空字符串、0 |
+| `COMP_WORDS`、`COMP_CWORD` | 当前简单命令的词数组和从 0 开始的索引，包含当前词的后缀及后续参数 | 空数组、-1 |
+
+引号外的 `=` 和 `:` 单独成词，`C:\`、`C:/` 中的盘符冒号保留。补全只分析字面文本，不执行输入中的命令替换。回调在 Shell 副本中运行，变量修改仅在副本内生效，但显式文件写入和外部程序仍有实际效果。Tab 回调的标准流指向空设备，独立调用保留标准流。当前未实现自定义 `COMP_WORDBREAKS` 和 `complete -C`。
+
 ### 宿主与限制
 
 - 默认用 `WT_SESSION` 和 `TERM_PROGRAM=vscode` 识别宿主。可设 `FSH_TERMINAL=windows-terminal`、`vscode`，或用 `none` 禁用粘贴协议和集成。只有终端实际发送了 bracketed paste 边界才有多行粘贴保护。对无法确认的宿主，先在编辑器检查多行内容再粘贴。

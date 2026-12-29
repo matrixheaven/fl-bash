@@ -1,5 +1,6 @@
 """Exercise programmable completion, editing and cooperative jobs through ConPTY."""
 
+import json
 import os
 from pathlib import Path
 import re
@@ -10,6 +11,71 @@ import time
 
 from conpty import Console
 from classic_console import until
+
+
+def completion_arguments(exe, root, env, python):
+    folder = "项目 O'Brien"
+    filename = "报告 O'Brien.txt"
+    (root / folder).mkdir()
+    (root / "项目 conflict.txt").touch()
+    (root / filename).touch()
+    (root / folder / filename).touch()
+    (root / "argv.py").write_text(
+        "import pathlib, json, sys\n"
+        "pathlib.Path('args.json').write_text(json.dumps(sys.argv[1:]))\n")
+    env = dict(env, PS1="probe> ", INPUTRC=str(root / "no-inputrc"), FSH_MODERN="")
+    with Console.open([exe, "--norc"], root, env) as c:
+        def prompt():
+            c.expect(rb"probe>", plain=True)
+
+        def submit(cmd):
+            c.keys(cmd.encode() + b"\x05; echo PROBE-DONE\r")
+            c.expect(rb"\r?\nPROBE-DONE\r?\n", plain=True)
+            prompt()
+
+        def probe(keys, *expected):
+            output = root / "args.json"
+            output.unlink(missing_ok=True)
+            submit("probe " + keys)
+            until(output.is_file, "argument probe did not run")
+            actual = json.loads(output.read_text())
+            assert actual == list(expected), (keys, actual, expected)
+
+        prompt()
+        submit('probe(){ ' + python + ' argv.py "$@"; }')
+        probe("'报告\t", filename)
+        probe('--file="报告.txt" after' + "\x02" * len('.txt" after') + "\t", "--file=" + filename, "after")
+        probe('key:报告\t', "key:" + filename)
+        probe('".\\项目 O\t', ".\\" + folder + "\\")
+        submit('complete -f probe')
+        probe('".\\项目 O\t', ".\\" + folder + "\\")
+        probe("'报告\t", filename)
+        submit(r"""_probe(){ printf '%s\n' "$COMP_LINE" "$COMP_POINT" "$COMP_CWORD" "$1" "$2" "$3" "${COMP_WORDS[@]}" > context; COMPREPLY=("报告 O'Brien.txt"); }; complete -F _probe probe""")
+        left, right = 'probe --file="报', '.txt" after'
+        probe((left + right)[6:] + "\x02" * len(right) + "\t", "--file=" + filename, "after")
+        assert (root / "context").read_text(encoding="utf-8").splitlines() == [
+            left + right, str(len(left.encode())), "3", "probe", "报", "=",
+            "probe", "--file", "=", "报.txt", "after"]
+        probe('key:报\t', "key:" + filename)
+        assert (root / "context").read_text(encoding="utf-8").splitlines()[4:] == [
+            "报", ":", "probe", "key", ":", "报"]
+        submit("complete -W wrong echo")
+        submit("echo redirected>'报告\t")
+        assert (root / filename).read_text().strip() == "redirected", c.raw_output()[-700:]
+        submit('cd "项目\t')
+        submit('echo entered > entered')
+        assert (root / folder / "entered").is_file()
+        submit("echo nested >'报告\t")
+        assert (root / folder / filename).read_text().strip() == "nested"
+        submit("cd ..")
+        submit('echo path >".\\项目 O\t报告\t')
+        assert (root / folder / filename).read_text().strip() == "path"
+        submit('cd ".\\项目 O\t')
+        submit("echo native > native")
+        assert (root / folder / "native").is_file()
+        c.keys(b"exit 0\r")
+        assert c.exit_code() == 0
+    print("native argv, cd, redirection, callback context, suffix and trailing backslash passed")
 
 
 def main():
@@ -30,6 +96,8 @@ def main():
             encoding="utf-8",
         )
         python = shlex.quote(Path(sys.executable).as_posix())
+
+        completion_arguments(exe, root, env, python)
 
         def keys(value):
             c.keys(value.encode("utf-8"))

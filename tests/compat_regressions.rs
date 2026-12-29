@@ -1863,7 +1863,7 @@ fn s03_named_help_and_diagnostics() {
     w.check(&["-c", "help -- missing"], 1, "");
     w.check(&["-c", "help -s missing cd"], 1, syntax);
     w.check(&["-c", "help -z cd"], 2, "");
-    let topics = "help cd pwd pushd popd dirs set shopt shift hash history fc jobs fg bg wait disown kill read type bind complete";
+    let topics = "help cd pwd pushd popd dirs set shopt shift hash history fc jobs fg bg wait disown kill read type bind complete compgen";
     let out = w.check(&["-ec", &format!(r#"
 for name in {topics}; do
     syntax=$(help -s "$name")
@@ -11110,6 +11110,26 @@ rm -rf srcd dstd; echo "rm_rf_dirs=$? exists=$([ -e srcd ] || [ -e dstd ] && ech
         assert!(s.contains("-> ../file"), "expected forward-slash symlink target in ls -l, got: {s}");
         assert!(!s.contains("..\\file"), "unexpected backslash in ls -l symlink target: {s}");
     }
+}
+
+#[test]
+fn s07_compgen_function_context_filters_and_isolation() {
+    let w = Work::new();
+    w.check(&["-ec", r#"
+COMPREPLY=(preserved)
+f() {
+    [[ $1 == compgen && $2 == 中 && $3 == '' && -z $COMP_LINE &&
+       $COMP_POINT == 0 && $COMP_CWORD == -1 && ${#COMP_WORDS[@]} == 0 ]] || return 1
+    COMPREPLY=('中文 file' other skip)
+    changed=yes
+}
+compgen -F f -P '<' -S '>' -X skip -- 中
+compgen -V result -F f -- 中
+printf '[%s]\n' "${result[@]}" "${COMPREPLY[@]}" "${changed-unset}"
+"#], 0, "<中文 file>\n<other>\n[中文 file]\n[other]\n[skip]\n[preserved]\n[unset]\n");
+    w.check(&["-c", "empty(){ COMPREPLY=(); }; compgen -F empty"], 1, "");
+    let out = w.check(&["-c", "compgen -F missing"], 1, "");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("missing"));
 }
 
 #[test]

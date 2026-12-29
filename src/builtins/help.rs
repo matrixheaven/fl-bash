@@ -66,6 +66,9 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
         "bind" => ("[-m keymap] [-l|-p|-P|-q function|-r keyseq|-f file|binding]",
             "Select a keymap with -m. List actions (-l), show bindings (-p or -P), or query one action (-q).\n\
              Load a file with -f or unbind a key with -r. Example: bind '\"\\C-g\": beginning-of-line'"),
+        "compgen" => ("[-abcdfjkv] [-A action] [-W words] [-G glob] [-F function] [-X filter] [-P prefix] [-S suffix] [-V array] [--] [prefix]",
+            "Print candidates or store them in an array with -V. No matches returns 1.\n\
+             -F calls a function with compgen, prefix and an empty previous word. Set COMPREPLY in the function."),
         "complete" => ("[-pr] [-DEI] [-abcdfjkv] [-A action] [-W words] [-G glob] [-F function] [-X filter] [-P prefix] [-S suffix] [-o option] [name ...]",
             "Register Tab completion. -p prints rules, -r removes them. Without names these apply to all rules.\n\
              -D selects the default, -E an empty line, -I the initial word.\n\

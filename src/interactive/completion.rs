@@ -2,78 +2,8 @@
 use crate::shell::{Io, Shell};
 use std::collections::BTreeMap;
 
-struct Word {
-    start: usize,
-    value: String,
-    quote: Option<char>,
-    command: bool,
-    previous: Vec<String>,
-}
-
-fn word(text: &str, tail: bool) -> Word {
-    let mut start = 0;
-    let mut value = String::new();
-    let mut quote = None;
-    let mut command = !tail;
-    let mut previous = Vec::new();
-    let mut chars = text.char_indices().peekable();
-    while let Some((i, c)) = chars.next() {
-        let in_path = value.as_bytes().get(1) == Some(&b':') || value.contains(['/', '\\']);
-        match (quote, c) {
-            (Some('\''), '\'') | (Some('"'), '"') => quote = None,
-            (None, '\'' | '"') => quote = Some(c),
-            (None | Some('"'), '\\') => {
-                if let Some(&(_, next)) = chars.peek() {
-                    if matches!(next, ' ' | '"' | '\'' | '$' | '\\' | '(' | ')' | '[' | ']')
-                        || (!in_path && !next.is_alphanumeric())
-                    {
-                        value.push(chars.next().unwrap().1);
-                    } else {
-                        value.push('/');
-                    }
-                } else {
-                    value.push('/');
-                }
-            }
-            (None, ' ' | '\t') => {
-                if i > start && !(command && assignment(&value)) {
-                    command = false;
-                    previous.push(std::mem::take(&mut value));
-                }
-                start = i + c.len_utf8();
-                value.clear();
-            }
-            (None, ';' | '|' | '&' | '(' | '\n') => {
-                if tail {
-                    if i > start { previous.push(value); }
-                    return Word { start: i, value: String::new(), quote: None, command: false, previous };
-                }
-                command = true;
-                previous.clear();
-                start = i + 1;
-                value.clear();
-            }
-            (None, '<' | '>') => {
-                command = false;
-                start = i + 1;
-                value.clear();
-            }
-            _ => value.push(c),
-        }
-    }
-    Word {
-        start,
-        value,
-        quote,
-        command,
-        previous,
-    }
-}
-
-fn assignment(s: &str) -> bool {
-    s.split_once('=')
-        .is_some_and(|(name, _)| crate::parser::is_name(name))
-}
+mod context;
+use context::Context;
 
 pub(super) struct Candidate {
     pub label: String,
@@ -103,35 +33,16 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     let cancelled = || cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
     if cancelled() { return None; }
     let cap = if cancel.is_some() { 256 } else { 40 };
-    let Word {
-        start,
-        value,
-        quote,
-        command,
-        mut previous,
-    } = word(&text[..cursor], false);
-    // Completing in the middle of a token can duplicate its suffix. Wait for
-    // a word boundary so insertion cannot silently change a different argument.
-    if text[cursor..]
-        .chars()
-        .next()
-        .is_some_and(|c| !c.is_whitespace() && !matches!(c, ';' | '|' | '&'))
-    {
-        return None;
-    }
-    let index = previous.len();
-    previous.push(value.clone());
-    if let Some(candidates) = command_line.then(|| {
-        let rest = &text[cursor..];
-        if !rest.is_empty() {
-            let parsed = word(rest, true);
-            previous.extend(parsed.previous);
-            if parsed.start < rest.len() && !parsed.value.is_empty() { previous.push(parsed.value); }
-        }
-        super::programmable::run(sh, io, super::programmable::Request {
-            line: text, cursor, words: previous, index,
-        })
-    }).flatten() {
+    let context = Context::parse(text, cursor);
+    let start = context.start;
+    let value = &context.prefix;
+    let cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
+    let request = || super::programmable::Request {
+        line: text, cursor, words: &context.words, index: context.index, prefix: value, cancel,
+    };
+    if let Some(candidates) = (command_line && !context.redirect)
+        .then(|| super::programmable::run(sh, io, request())).flatten() {
+        if cancelled() { return None; }
         let items: Vec<_> = candidates.items.into_iter().filter(|name| !name.is_empty() && !name.chars().any(char::is_control)).collect();
         let first = items.first()?;
         let unique = items.len() == 1;
@@ -140,28 +51,22 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             len = first[..len].char_indices().zip(item.chars()).take_while(|((_, a), b)| a == b)
                 .last().map_or(0, |((i, c), _)| i + c.len_utf8());
         }
-        let directory = unique && candidates.options.contains("filenames")
-            && crate::path::resolve(&sh.cwd, first).is_dir();
-        let mut insert = if !unique && len < value.len() { text[start..cursor].to_owned() }
-            else if candidates.options.contains("noquote") { first[..len].to_owned() }
-            else { quoted(&first[..len], quote, unique && !directory) };
-        if directory && !insert.ends_with('/') { insert.push('/'); }
-        if unique && !directory && !candidates.options.contains("nospace") { insert.push(' '); }
+        let render = |name: &str, final_match: bool| {
+            let directory = final_match && candidates.options.contains("filenames")
+                && crate::path::resolve(&sh.cwd, name).is_dir();
+            context.render(name, directory, final_match, candidates.options.contains("noquote"),
+                candidates.options.contains("nospace"))
+        };
+        let insert = if !unique && len < value.len() { text[start..cursor].to_owned() }
+            else { render(&first[..len], unique) };
         let candidates = items.into_iter().take(cap).filter_map(|name| {
             if cancelled() { return None; }
-            let directory = candidates.options.contains("filenames") &&
-                (if unique { directory } else if cancel.is_some() {
-                    crate::path::resolve(&sh.cwd, &name).is_dir()
-                } else { false });
-            let mut replacement = if candidates.options.contains("noquote") { name.clone() }
-                else { quoted(&name, quote, !directory) };
-            if directory && !replacement.ends_with('/') { replacement.push('/'); }
-            if !directory && !candidates.options.contains("nospace") { replacement.push(' '); }
-            Some(Candidate { label: name, insert: replacement })
+            let insert = if unique { insert.clone() } else { render(&name, true) };
+            Some(Candidate { label: name, insert })
         }).collect();
         return Some(Matches { start, insert, candidates, correction: false });
     }
-    let command = command && command_line;
+    let command = context.index == 0 && !context.redirect && command_line;
     let value = value.replace('\\', "/");
     let prefix = value.to_lowercase();
     let mut hits = BTreeMap::new();
@@ -218,53 +123,15 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             }
         }
     }
-    let split = value.rfind('/').map_or_else(
-        || {
-            if value.as_bytes().get(1) == Some(&b':') {
-                2
-            } else {
-                0
-            }
-        },
-        |i| i + 1,
-    );
-    let head = &value[..split];
-    let tail = &value[split..];
-    let dir = if let Some(relative) = head.strip_prefix("~/") {
-        super::home(sh).map(|p| p.join(relative))
-    } else {
-        Some(crate::path::resolve(
-            &sh.cwd,
-            if head.is_empty() { "." } else { head },
-        ))
-    };
+    let bare = !value.contains('/') && value.as_bytes().get(1) != Some(&b':');
     if cancelled() { return None; }
-    if let Some(entries) = dir.and_then(|d| std::fs::read_dir(d).ok()) {
-        for e in entries.flatten() {
-            if cancelled() { return None; }
-            let name = crate::shell::encode_os_str(&e.file_name(), false);
-            if (name.starts_with('.') && !tail.starts_with('.'))
-                || !name.to_lowercase().starts_with(&tail.to_lowercase())
-            {
-                continue;
-            }
-            let directory = e.file_type().is_ok_and(|f| f.is_dir() || f.is_symlink() && e.path().is_dir());
-            if command && head.is_empty() && !directory {
-                continue;
-            }
-            add(
-                &mut hits,
-                format!("{}{}{}", head, name, if directory { "/" } else { "" }),
-                directory,
-            );
-        }
+    for (mut name, directory) in super::programmable::paths(sh, &value, cancel) {
+        if (cd || command && bare) && !directory { continue; }
+        if directory { name.push('/'); }
+        add(&mut hits, name, directory);
     }
     if cancelled() { return None; }
-    let replacement = |name: &str, directory: bool| {
-        let mut insert = quoted(name, quote, !directory);
-        if !directory { insert.push(' '); }
-        insert
-    };
+    let replacement = |name: &str, directory: bool| context.render(name, directory, true, false, false);
     if hits.is_empty() {
         if corrections.is_empty() { return None; }
         return Some(Matches {
@@ -293,12 +160,12 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         if bytes < value.len() && cancel.is_none() { return None; }
         if bytes < value.len() { &text[start..cursor] } else { &first[..bytes] }
     };
-    let mut insert = if unique { replacement(matched, *dir) } else { quoted(matched, quote, false) };
+    let mut insert = if unique { replacement(matched, *dir) } else { context.render(matched, false, false, false, true) };
     if !unique && !matched.to_lowercase().starts_with(&prefix) { insert = text[start..cursor].into(); }
     let make = |(name, directory): &(String, bool)| Candidate {
         insert: replacement(name, *directory), label: name.clone(),
     };
-    let candidates = if cancel.is_some() && command && head.is_empty() {
+    let candidates = if cancel.is_some() && command && bare {
         // Rank command names separately from directories in the current
         // directory. Each group keeps its case-insensitive name order.
         hits.values().filter(|(_, dir)| !dir).chain(hits.values().filter(|(_, dir)| *dir))
@@ -380,20 +247,20 @@ mod tests {
 
     #[test]
     fn completion_uses_literal_input() {
-        let found = word(r#"echo "C:\Program Fi"#, false);
+        let src = r#"echo "C:\Program Fi"#;
+        let found = Context::parse(src, src.len());
         assert_eq!(
-            (&*found.value, found.quote, found.command),
-            ("C:/Program Fi", Some('"'), false)
+            (&*found.prefix, found.quote, found.index),
+            (r"C:\Program Fi", Some('"'), 1)
         );
         assert_eq!(quoted("名字 $x", None, true), r"名字\ \$x");
         assert_eq!(quoted("a'b", Some('\''), true), "'a'\\''b'");
-        assert!(word("X=1; gre", false).command);
+        assert_eq!(Context::parse("X=1; gre", 8).index, 0);
     }
 
     #[test]
     fn completion_context_includes_later_arguments_in_the_same_command() {
-        let tail = word(" 'later word' another; echo unrelated", true);
-        assert_eq!(tail.previous, ["later word", "another"]);
-        assert!(tail.value.is_empty());
+        let tail = Context::parse("cmd a 'later word' another; echo unrelated", 5);
+        assert_eq!(tail.words, ["cmd", "a", "later word", "another"]);
     }
 }
