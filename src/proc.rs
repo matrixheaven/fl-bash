@@ -29,6 +29,9 @@ static IGNORED_SIGS: AtomicU64 = AtomicU64::new(0);
 static HAS_TRAP: AtomicBool = AtomicBool::new(false);
 /// PID of the active foreground child process (used on Unix to interrupt a waited child on trapped signals).
 static FG_CHILD_PID: AtomicU32 = AtomicU32::new(0);
+// Console Ctrl+C is broadcast. A foreground REPL gets its own copy.
+#[cfg(windows)]
+static REPL_OWNS_CTRL_C: AtomicBool = AtomicBool::new(false);
 static INTERACTIVE: AtomicBool = AtomicBool::new(false);
 #[cfg(unix)]
 static UNIX_PENDING_SIGS: AtomicU64 = AtomicU64::new(0);
@@ -558,6 +561,9 @@ pub fn init() {
         // a script that never starts one does not pay for three kernel calls at startup.
         unsafe extern "system" fn handler(ctrl: u32) -> i32 {
             // CTRL_C_EVENT=0, CTRL_BREAK_EVENT=1, CLOSE=2
+            if ctrl == 0 && REPL_OWNS_CTRL_C.load(Ordering::Acquire) {
+                return 1;
+            }
             if ctrl <= 1 && INTERACTIVE.load(Ordering::Acquire) && !win_sig::event_handle().is_null() {
                 win_sig::record(2);
                 return 1;

@@ -45,7 +45,8 @@ def fixture(exe, root):
     original = mode.value
     assert original & 7 == 7
     assert k.SetConsoleCtrlHandler(None, True)
-    env = dict(os.environ, HOME=str(root), USERPROFILE=str(root), HISTFILE="", PS1="classic> ")
+    env = dict(os.environ, HOME=str(root), USERPROFILE=str(root), HISTFILE="", PS1="classic> ",
+               PYTHON_BASIC_REPL="1")
     native = shlex.join([Path(sys.executable).as_posix(), Path(__file__).resolve().as_posix()])
     (root / "nested.rc").write_text("touch nested-ready\n", encoding="utf-8")
 
@@ -110,6 +111,28 @@ def fixture(exe, root):
             until(editing, "outer shell did not return to editing")
             assert (root / "nested-status").read_text().strip() == "4"
 
+            python = shlex.quote(Path(sys.executable).as_posix())
+            type_line(f"{python} -q -s")
+            until(lambda: not editing(), "Python did not start")
+            type_line("import os,time,pathlib; saved=37; P=pathlib.Path; "
+                      "P('before').write_text(str(os.getpid())); time.sleep(30)")
+            until((root / "before").exists, "Python statement did not start")
+            assert k.GenerateConsoleCtrlEvent(0, 0)
+            type_line("P('after').write_text(f'{os.getpid()} {saved}')")
+            until(lambda: (root / "after").exists() and (root / "after").stat().st_size,
+                  "Python did not resume")
+            assert (root / "after").read_text() == (root / "before").read_text() + " 37"
+            type_line("raise SystemExit(19)")
+            until(editing, "editor did not resume after Python")
+            type_line(f'''{python} -c "import pathlib,time; pathlib.Path('once').touch(); time.sleep(30)"''')
+            until((root / "once").exists, "Python -c did not start")
+            assert k.GenerateConsoleCtrlEvent(0, 0)
+            until(editing, "Python -c did not return to the shell")
+            type_line("echo $? > once-status")
+            until(lambda: (root / "once-status").exists() and (root / "once-status").stat().st_size,
+                  "missing Python -c status")
+            assert (root / "once-status").read_text().strip() == "130"
+            until(editing, "editor did not resume after Python -c")
             type_line("x=42; printf '%s\\n' \"$$\" > pid.txt; touch ready; sleep 30")
             until((root / "ready").exists, "foreground command did not start")
             until(lambda: not editing(), "console was not handed to the foreground command")
@@ -127,7 +150,8 @@ def fixture(exe, root):
                 windows_terminal=bool(os.environ.get("WT_SESSION")),
                 terminal_program=os.environ.get("TERM_PROGRAM", ""),
                 scenarios=["read", "native console input", "alternate screen",
-                           "nested fsh", "editor recovery", "foreground Ctrl+C"])
+                           "nested fsh", "editor recovery", "foreground Ctrl+C",
+                           "Python same PID and variable after Ctrl+C", "Python -c status 130"])
 
 
 def native_fixture(name):

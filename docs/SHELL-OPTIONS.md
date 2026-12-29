@@ -34,7 +34,7 @@
 | set | `noexec` | off | `-n/+n` | 部分 | `shell.rs/noexec` | `fsh -n -c 'echo hi'` 仅检查语法，无输出 |
 | set | `noglob` | off | `-f/+f` | 完整 | `expand.rs/noglob` | 存在 a.txt 时 `echo *.txt` 仍输出字面模式 |
 | set | `nolog` | off | `-o/+o` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -o nolog; shopt -qo nolog` 仍返回 1，无行为开关 |
-| set | `notify` | off | `-b/+b` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -b; shopt -qo notify` 仍返回 1，即时作业通知留给 S17 |
+| set | `notify` | off | `-b/+b` | 部分 | `interactive/editor.rs/read、jobs.rs/notify_completed` | `set -mb; sleep 2 &` 在 Windows 行编辑期间报告完成。用 `set -m +b` 延至下次主提示符，`set +m +b` 关闭自动通知。系统行输入回退只在提示符前检查。 |
 | set | `nounset` | off | `-u/+u` | 部分 | `expand.rs/nounset` | `unset x; echo "$x"` 报未绑定变量，数组边界另测 |
 | set | `onecmd` | off | `-t/+t` | 部分 | `shell.rs/onecmd` | 两行脚本用 `fsh -t file` 启动，只执行首个顶层输入单元 |
 | set | `physical` | off | `-P/+P` | 部分 | `builtins.rs/physical` | `cd link; pwd` 显示物理目录，需有目录符号链接 |

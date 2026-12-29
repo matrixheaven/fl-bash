@@ -25,6 +25,27 @@ pub(crate) struct Child {
     pub(super) process: OwnedHandle,
     pub(super) tree: Option<CommandTree>,
     pid: u32,
+    pub(crate) detached_input: bool,
+    console_repl: bool,
+}
+
+struct ReplWait;
+impl Drop for ReplWait {
+    fn drop(&mut self) {
+        super::REPL_OWNS_CTRL_C.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+// Restrict handoff to known interactive invocations. In particular, neither
+// scripts nor -c/-m workers should swallow the shell's foreground interrupt.
+fn python_repl(cmd: &Command) -> bool {
+    let Some(stem) = std::path::Path::new(cmd.get_program()).file_stem().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    let name = stem.to_ascii_lowercase();
+    let Some(version) = name.strip_prefix("python") else { return false };
+    version.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+        && cmd.get_args().all(|a| matches!(a.to_str(), Some("-q" | "-s" | "-S" | "-E" | "-I" | "-B" | "-u" | "-i")))
 }
 
 impl Child {
@@ -33,6 +54,10 @@ impl Child {
     }
 
     pub(crate) fn wait(&mut self) -> io::Result<ExitStatus> {
+        let _guard = self.console_repl.then(|| {
+            super::REPL_OWNS_CTRL_C.store(true, std::sync::atomic::Ordering::Release);
+            ReplWait
+        });
         self.wait_inner(true)
     }
 
@@ -304,7 +329,17 @@ pub(crate) fn spawn(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option
     if background && launch.is_self {
         launch.append_env("FLASH_SH_BACKGROUND_CONSOLE", "1");
     }
-    create(&launch, &streams, tree, false, background)
+    let mut child = create(&launch, &streams, tree, false, background)?;
+    child.detached_input = detach_input;
+    if detach_input {
+        if let Some(job) = crate::jobs::current() {
+            job.detached_input.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+    child.console_repl = !background && super::interactive_foreground()
+        && (0..3).all(|i| io.get_fd(i).is_some_and(|f| std::io::IsTerminal::is_terminal(f.as_ref())))
+        && python_repl(cmd);
+    Ok(child)
 }
 
 fn create(
@@ -397,6 +432,8 @@ fn create(
             process,
             tree,
             pid: pi.dwProcessId,
+            detached_input: false,
+            console_repl: false,
         });
     }
 }

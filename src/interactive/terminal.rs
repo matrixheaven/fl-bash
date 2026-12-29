@@ -69,7 +69,7 @@ impl Terminal {
         }
     }
 
-    pub fn read(&mut self, prompt: &Prompt, _continued: bool, _edit: bool, _sh: &Shell, io: &Io, initial: Option<&str>) -> Input {
+    pub fn read(&mut self, prompt: &Prompt, _continued: bool, _edit: bool, _sh: &mut Shell, io: &Io, initial: Option<&str>) -> Input {
         #[cfg(windows)]
         {
             self.integration = None;
@@ -112,7 +112,7 @@ impl Terminal {
 }
 
 #[cfg(windows)]
-pub(crate) fn edited_read(sh: &Shell, io: &Io, fd: usize, prompt: &str, initial: &str, programmable: bool) -> Option<Result<String, i32>> {
+pub(crate) fn edited_read(sh: &mut Shell, io: &Io, fd: usize, prompt: &str, initial: &str, programmable: bool) -> Option<Result<String, i32>> {
     let mut input_io = io.clone();
     input_io.set_fd(0, io.get_fd(fd).cloned());
     let console = win::Console::new(&input_io)?;

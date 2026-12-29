@@ -573,6 +573,88 @@ def git_status(exe, root):
     print("Git real repository, detached HEAD, limits, cwd rollover and timeout")
 
 
+def notifications(exe, root):
+    env = environment(root, "menu")
+    with Console.open([exe, "--norc"], root, env) as c:
+        prompt(c)
+
+        def launch(code):
+            send(c, f"{{ until test -f go{code}; do sleep .02; done; exit {code}; }} & p=$!")
+            prompt(c)
+
+        def release(code):
+            (root / f"go{code}").touch()
+            c.expect(fr"\[\d+\] +Exit {code} ".encode(), plain=True)
+
+        send(c, "set -mb; echo history-needle")
+        line(c, "history-needle")
+        prompt(c)
+        launch(31)
+        c.keys("echo 中文éZ".encode() + b"\x02")
+        c.expect("中文".encode(), plain=True)
+        release(31)
+        c.keys(b"X\r")
+        line(c, "中文éXZ")
+        prompt(c)
+        send(c, 'jobs -n; wait -np got "$p"; echo "saved=$?:$((got==p))"; wait -np got; echo "again=$?:$got"')
+        line(c, "saved=31:1")
+        line(c, "again=127:")
+        prompt(c)
+        launch(32)
+        c.keys(b"\x12needle")
+        c.expect(rb"reverse-i-search.*needle", plain=True)
+        release(32)
+        c.expect(rb"reverse-i-search", plain=True)
+        c.keys(b"\r")
+        line(c, "history-needle")
+        prompt(c)
+        send(c, "complete -W 'aa ab ac ad ae af ag ah' echo")
+        prompt(c)
+        launch(33)
+        c.keys(b"echo a\t")
+        c.expect(rb"1-5 / 8", plain=True)
+        release(33)
+        c.expect(rb"1-5 / 8", plain=True)
+        c.keys(b"\x1b[B\r\r")
+        line(c, "ab")
+        prompt(c)
+        send(c, "set +b; wait")
+        prompt(c)
+        launch(34)
+        c.keys(b"echo half")
+        (root / "go34").touch()
+        time.sleep(.25)
+        assert "Exit 34 " not in c.transcript()
+        send(c, "-line")
+        line(c, "half-line")
+        c.expect(rb"\[\d+\] +Exit 34 ", plain=True)
+        prompt(c)
+        send(c, 'wait "$p"; echo rc=$?')
+        line(c, "rc=34")
+        prompt(c)
+        # A native writer bypasses Output::route. Check the submitted buffer
+        # independently of the terminal's placement of the native text.
+        (root / "writer.py").write_text(
+            "from pathlib import Path\nimport time\n"
+            "while not Path('native-go').exists(): time.sleep(.02)\n"
+            "print('DIRECT-NATIVE', flush=True)\nraise SystemExit(35)\n", encoding="utf-8")
+        send(c, "set -b; " + shlex.quote(Path(sys.executable).as_posix()) + " writer.py & p=$!")
+        prompt(c)
+        c.keys(b"echo direct-Z\x02")
+        c.expect(rb"direct-Z", plain=True)
+        (root / "native-go").touch()
+        c.expect(rb"DIRECT-NATIVE", plain=True)
+        c.expect(rb"\[\d+\] +Exit 35 ", plain=True)
+        send(c, "X")
+        line(c, "direct-XZ")
+        prompt(c)
+        send(c, "exit 0")
+        assert c.exit_code() == 0
+        for code in range(31, 36):
+            assert len(re.findall(fr"\[\d+\] +Exit {code} ", c.transcript())) == 1
+    print("immediate and deferred notifications, saved status, Unicode, search and menu")
+
+
 def output(exe, root):
     env = environment(root, "async-output")
     with Console.open([exe, "--norc"], root, env, columns=29) as c:
@@ -600,7 +682,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestions, menu, git_status, output)}
+    tests = {test.__name__: test for test in (semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestions, menu, git_status, notifications, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))

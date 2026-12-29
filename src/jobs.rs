@@ -27,6 +27,8 @@ pub struct JobCtl {
     pub foreground: Option<Arc<AtomicBool>>,
     pub wait_for_foreground_input: bool,
     pub cooperative: bool,
+    #[cfg(windows)]
+    pub detached_input: AtomicBool,
     // Positive signal requests a pause. Its negative value means parked.
     pub(crate) pause: AtomicI32,
 }
@@ -135,6 +137,12 @@ pub struct Entry {
 }
 
 impl Entry {
+    #[cfg(windows)]
+    pub fn input_detached(&self) -> bool {
+        matches!(&self.kind, Kind::Child(child) if child.detached_input)
+            || self.ctl.detached_input.load(Ordering::Acquire)
+    }
+
     pub fn stopped(&self) -> bool {
         self.stop_status().is_some()
     }
@@ -211,8 +219,14 @@ impl Entry {
 #[derive(Default)]
 pub struct Table {
     pub list: Vec<Entry>,
-    // Only PID and status survive a wait, never handles, commands or controls.
-    done: Vec<(u32, i32)>,
+    // A notification releases handles but does not consume wait -n.
+    done: Vec<Completion>,
+}
+
+struct Completion {
+    pid: u32,
+    status: i32,
+    pending: bool,
 }
 
 // A cloned shell (substitution, pipeline or background job) has no children
@@ -249,7 +263,7 @@ impl Table {
                     else { format!("Exit {}", e.status.unwrap_or(1)) };
                 io.errf(format_args!("[{}]  {:<24}{}\n", e.num, state, e.cmd.trim_end_matches(" &")));
             }
-            self.reap(i);
+            self.report(i);
         }
         if !monitor {
             let completed = self.list.iter().filter(|e| !e.procsub && e.status.is_some()).count();
@@ -283,22 +297,43 @@ impl Table {
         }
     }
 
+    pub fn report(&mut self, i: usize) {
+        self.collect(i, true);
+    }
+
     pub fn reap(&mut self, i: usize) -> (u32, i32) {
+        self.collect(i, false)
+    }
+
+    fn collect(&mut self, i: usize, reported: bool) -> (u32, i32) {
         let mut entry = self.list.remove(i);
         let result = (entry.pid, entry.finish());
         if matches!(entry.kind, Kind::Inherited) { return result; }
         if self.done.len() == 4096 { self.done.remove(0); }
-        self.done.push(result);
+        self.done.push(Completion { pid: result.0, status: result.1, pending: reported && !entry.procsub });
         result
     }
 
     pub fn completed(&self, spec: &str) -> Option<(u32, i32)> {
         let pid = spec.parse::<u32>().ok()?;
-        self.done.iter().rev().find(|e| e.0 == pid).copied()
+        self.done.iter().rev().find(|e| e.pid == pid).map(|e| (pid, e.status))
+    }
+
+    pub fn take_reported(&mut self, args: &[String]) -> Option<(u32, i32)> {
+        let e = self.done.iter_mut().find(|e| e.pending &&
+            (args.is_empty() || args.iter().any(|arg| arg.parse::<u32>() == Ok(e.pid))))?;
+        e.pending = false;
+        Some((e.pid, e.status))
+    }
+
+    pub fn mark_waited(&mut self, pid: u32) {
+        if let Some(e) = self.done.iter_mut().rev().find(|e| e.pid == pid) {
+            e.pending = false;
+        }
     }
 
     pub fn forget(&mut self, pid: u32) {
-        self.done.retain(|e| e.0 != pid);
+        self.done.retain(|e| e.pid != pid);
     }
 
     pub fn clear_done(&mut self) {
@@ -335,7 +370,7 @@ impl Table {
         self.own_jobs();
         // Process IDs can be reused after the OS child has been reaped.
         if matches!(kind, Kind::Child(_)) {
-            self.done.retain(|e| e.0 != pid);
+            self.done.retain(|e| e.pid != pid);
             self.list.retain(|e| e.pid != pid || e.status.is_none());
         }
         let num = if procsub.is_some() { 0 } else { self.list.iter().map(|e| e.num).max().unwrap_or(0) + 1 };

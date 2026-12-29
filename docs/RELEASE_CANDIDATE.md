@@ -39,7 +39,7 @@ if ((Get-FileHash ./install.ps1).Hash -ne $manifest.files['install.ps1'].sha256)
 5. 使用 `bench/interactive_windows.py` 对照首屏、按键、空闲 CPU 和内存。候选还需复查[已知兼容差异](ROADMAP-v1.0.md#v14)和[安全边界](../SECURITY.md)。`--check=read-only` 与 `--inspect` 都只解析脚本。`--standby` 仅接收一个请求帧，命令读取的 stdin 为 EOF。
 6. 只推广已经通过验收的原始候选文件及对应清单。发布过程不重编译或重新签署同一候选。若更改候选字节，重新记录哈希并跑验收。测试失败或缺少证据时保留候选标记。
 
-Windows 的 Ctrl+C 会中断并清理正在等待的前台原生进程树。因此 Python 等使用普通控制台输入的程序可能随本次中断退出，fsh 提示符会恢复，退出状态为 130。全屏程序和使用原始输入模式的程序可自行消费按键。
+Windows 下，直接运行交互式 Python 时，按 Ctrl+C 可让 Python 自行处理 `KeyboardInterrupt`，保留进程和变量。仅对标准输入、输出和错误都接在控制台的前台 `python.exe` 或带数字版本的同名解释器启用，支持无参数及独立的 `-q -s -S -E -I -B -u -i` 开关。`python -c`、脚本、管道及其他普通前台命令仍按原中断策略回到 fsh，状态为 130。全屏程序和使用原始输入模式的程序可自行消费按键。Ctrl+Break 仍由 fsh 处理。
 
 ## English quick start
 

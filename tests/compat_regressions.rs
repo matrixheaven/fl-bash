@@ -550,6 +550,34 @@ fn functions_restore_flags_and_target_the_correct_binding() {
 }
 
 #[test]
+fn notifications_and_concurrent_waiters() {
+    let w = Work::new();
+    w.check(&["-c", r#"
+        set -b
+        [[ $- == *b* && :$SHELLOPTS: == *:notify:* ]] && shopt -qo notify || exit 11
+        set +o notify
+        [[ $- != *b* && :$SHELLOPTS: != *:notify:* ]] && ! shopt -qo notify || exit 12
+        (exit 21) & p=$!
+        (exit 22) & q=$!
+        jobs -p %+ >newer
+        jobs -p %- >older
+        [[ $(cat newer) == "$q" && $(cat older) == "$p" ]] || exit 13
+        for ((i=0;i<100;i++)); do jobs -rp >active; [[ -s active ]] || break; sleep .01; done
+        jobs -np >changed
+        jobs -np >again
+        [[ ! -s again && $(wc -l <changed) -eq 2 ]] || exit 14
+        wait -np got "$q"; rc=$?
+        [[ $got == "$q" && $rc == 22 ]] || exit 15
+        wait -np got; rc=$?
+        [[ $got == "$p" && $rc == 21 ]] || exit 16
+        wait -np got; echo "$?:$got"
+        wait "$p"; echo "$?"
+        (exit 42) & d=$!
+        disown "$d"; wait "$d" 2>/dev/null; echo "$?"
+    "#], 0, "127:\n21\n127\n");
+}
+
+#[test]
 fn wait_consumes_a_job_once_but_remembers_its_status() {
     let w = Work::new();
     w.check(&["-c", r#"(exit 7) & p=$!; wait -np who "$p"; rc=$?; [[ $who == "$p" ]]; echo "$rc:$?"; wait "$p"; echo $?; wait -np who; echo "$?:${who-none}"; jobs; wait; wait "$p""#], 127, "7:0\n7\n127:none\n");

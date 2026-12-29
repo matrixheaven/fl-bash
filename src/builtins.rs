@@ -3834,7 +3834,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 27] {
         ("noexec", sh.opts.noexec),
         ("noglob", sh.opts.noglob),
         ("nolog", false),
-        ("notify", false),
+        ("notify", sh.opts.notify),
         ("nounset", sh.opts.nounset),
         ("onecmd", sh.opts.onecmd),
         ("physical", sh.opts.physical),
@@ -3897,7 +3897,7 @@ pub fn option_error(name: &str) -> &'static str {
 
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
     use crate::interactive::EditMode;
-    const IGNORED: &str = "notify b nolog";
+    const IGNORED: &str = "nolog";
     match name {
         "interactive-comments" => sh.opts.no_interactive_comments = !on,
         "privileged" | "p" if !on => {}
@@ -3907,6 +3907,7 @@ pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
         "errtrace" | "E" => sh.opts.errtrace = on,
         "functrace" | "T" => sh.opts.functrace = on,
         "nounset" | "u" => sh.opts.nounset = on,
+        "notify" | "b" => sh.opts.notify = on,
         "monitor" | "m" => sh.opts.monitor = on,
         "physical" | "P" => sh.opts.physical = on,
         "keyword" | "k" => sh.opts.keyword = on,
@@ -4455,6 +4456,7 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             "verbose" => sh.opts.verbose,
             "onecmd" => sh.opts.onecmd,
             "monitor" => sh.opts.monitor,
+            "notify" => sh.opts.notify,
             "physical" => sh.opts.physical,
             "noclobber" => sh.opts.noclobber,
             "noexec" => sh.opts.noexec,
@@ -7988,8 +7990,9 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
                 sh.errf(io, format_args!("wait: '{}': not a pid or valid job spec", id));
             }
         }
-        if sh.jobs.list.is_empty() || (!args.is_empty() && indices.is_empty()) { return Ok(127); }
-        loop {
+        result = sh.jobs.take_reported(args);
+        if result.is_none() && (sh.jobs.list.is_empty() || (!args.is_empty() && indices.is_empty())) { return Ok(127); }
+        while result.is_none() {
             let ready = if args.is_empty() {
                 sh.jobs.list.iter_mut().position(crate::jobs::Entry::poll)
             } else {
@@ -7997,7 +8000,6 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
             };
             if let Some(i) = ready {
                 let res = sh.jobs.reap(i);
-                if sh.opts.posix { sh.jobs.forget(res.0); }
                 result = Some(res);
                 break;
             }
@@ -8055,7 +8057,7 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
             };
             if let Some((pid, _)) = result {
                 sh.close_coprocs_after_wait(io, Some(pid));
-                if sh.opts.posix { sh.jobs.forget(pid); }
+                if sh.opts.posix { sh.jobs.forget(pid); } else { sh.jobs.mark_waited(pid); }
             } else if id.starts_with('%') {
                 sh.err_kv2(io, "wait", &(id), "no such job");
             } else if id.parse::<u32>().is_ok() {
@@ -8066,6 +8068,7 @@ fn wait_builtin(sh: &mut Shell, mut args: &[String], io: &mut Io) -> R<i32> {
         }
     }
     let Some((pid, status)) = result else { return Ok(127) };
+    if any && sh.opts.posix { sh.jobs.forget(pid); }
     sh.close_coprocs_after_wait(io, Some(pid));
     if let Some(t) = dest_target {
         let r = match t {
@@ -8092,6 +8095,10 @@ fn foreground_job(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
         return Ok(1);
     };
     let job = &sh.jobs.list[index];
+    #[cfg(windows)]
+    if job.input_detached() {
+        io.err("fg: native job started with closed console input; waiting only (stdin cannot be reattached)\n");
+    }
     let _terminal_input = job.ctl.foreground.as_ref().map(|flag| {
         flag.store(true, std::sync::atomic::Ordering::Release);
         crate::jobs::ForegroundPipe(std::sync::Arc::clone(flag))
@@ -8102,6 +8109,17 @@ fn foreground_job(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
     loop {
         if let Some(sig) = crate::proc::peek_unignored_signal() {
             crate::jobs::signal_entry(&sh.jobs.list[index], sig);
+            // A delivered interrupt is not an exit acknowledgment. Reap a
+            // prompt exit before returning the editor to the user, but keep
+            // a job that ignores the signal visible and controllable.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_millis(250);
+            while !sh.jobs.list[index].poll() && std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(4));
+            }
+            if sh.jobs.list[index].status.is_some() {
+                let (pid, _) = sh.jobs.reap(index);
+                sh.close_coprocs_after_wait(io, Some(pid));
+            }
             return Ok(128 + sig);
         }
         if sh.jobs.list[index].poll() {
@@ -8184,6 +8202,9 @@ fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         if only_pid {
             use std::fmt::Write as _;
             let _ = writeln!(out, "{}", e.pid);
+            if changed_only {
+                if finished { done.push(i); } else { j.list[i].reported_stopped = Some(stopped); }
+            }
             continue;
         }
         let mark = if newest == Some(i) { '+' } else if previous == Some(i) { '-' } else { ' ' };
@@ -8215,7 +8236,7 @@ fn jobs_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
     }
     // Hide reported jobs, but keep their status for an explicit wait PID.
     for i in done.into_iter().rev() {
-        j.reap(i);
+        j.report(i);
     }
     io.out(&out);
     0

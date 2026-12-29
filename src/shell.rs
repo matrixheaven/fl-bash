@@ -825,6 +825,7 @@ pub struct SetOpts {
     pub histexpand: bool,
     pub no_interactive_comments: bool,
     pub monitor: bool,
+    pub notify: bool,
     pub physical: bool,
     pub ignoreeof: bool,
     pub history: Option<bool>,
@@ -2066,6 +2067,7 @@ impl Shell {
             s.push('B');
         }
         if self.opts.histexpand { s.push('H'); }
+        if self.opts.notify { s.push('b'); }
         if self.opts.monitor {
             s.push('m');
         }

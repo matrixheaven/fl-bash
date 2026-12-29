@@ -4,6 +4,7 @@ No image-name kills. Each case uses a fresh cwd and holds handles to its own
 processes. Failed assertions are made before teardown; cleanup is not an EOF.
 """
 import ctypes
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,21 @@ def handle_count(process):
     return n.value
 
 
+@contextmanager
+def sentinel():
+    # Separate from every console and Job Object created by the shell under test.
+    with subprocess.Popen([sys.executable, "-I", "-S", "-c", "import time; time.sleep(120)"],
+                          creationflags=subprocess.CREATE_NO_WINDOW, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as peer:
+        try:
+            yield peer
+            assert peer.poll() is None, f"unrelated sentinel {peer.pid} exited"
+        finally:
+            if peer.poll() is None:
+                peer.terminate()
+            peer.wait(timeout=5)
+
+
 def close_process(handle):
     try:
         if not signalled(handle, 250):
@@ -129,7 +145,15 @@ class WindowsJobs(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.cwd = Path(tmp.name)
         self.env = environment(self.cwd)
+        self.env.update(TEMP=str(self.cwd), TMP=str(self.cwd), TMPDIR=str(self.cwd))
+        guard = sentinel()
+        self.peer = guard.__enter__()
+        self.addCleanup(guard.__exit__, None, None, None)
+        self.addCleanup(self.check_scratch)
         self.env['PATH'] = str(Path(sys.executable).parent) + os.pathsep + self.env['PATH']
+
+    def check_scratch(self):
+        self.assertEqual(list(self.cwd.glob("flash-sh-*.ps")), [])
 
     def start(self, script, *, options=(), standby=None, env=None, argv=None, **kwargs):
         args = ['--standby'] if standby is not None else [*options, '-c', script]
@@ -387,6 +411,7 @@ class WindowsJobs(unittest.TestCase):
             run.p.stdin.flush()
         self.assertEqual(run.result(), (0, b'', b''))
         self.assertLessEqual(counts[1] - counts[0], 2, f'handle counts: {counts}')
+        print(f"failed launches: handles {counts[0]} -> {counts[1]}")
 
     def test_native_args_env_cwd(self):
         args = ['', '空 格', 'a"b', 'tail \\', 'x=y', 'a&b', 'a\tb', '🪟', r'a\\"b', 'two \\\\', '']
@@ -435,6 +460,19 @@ class WindowsJobs(unittest.TestCase):
         self.assertEqual((rc, out), (124, b'leaf-out\nroot-out\n'))
         self.assertIn(b'timed out', err)
         self.assertTrue(all(signalled(h, 1000) for h in handles))
+        print(f"timeout: survivors=0 sentinel={self.peer.pid} scratch={list(self.cwd.glob('*.ps'))}")
+
+    def test_timeout_nested_background(self):
+        inner = shlex.join([FLASH, '-c', child('root', 'out-err') + ' & wait'])
+        run = self.start(inner, options=['--timeout', '1.5'])
+        handles = self.actors(run)
+        rc, _, err = run.result()
+        self.assertEqual(rc, 124)
+        self.assertIn(b'timed out', err)
+        survivors = [h for h in handles if not signalled(h, 1500)]
+        self.assertEqual(survivors, [])
+        self.assertIsNone(self.peer.poll())
+        print(f"nested timeout: survivors={len(survivors)} sentinel={self.peer.pid}")
 
     def test_explicit_124(self):
         self.assertEqual(self.start('exit 124', options=['--timeout', '3']).result(),

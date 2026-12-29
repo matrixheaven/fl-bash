@@ -606,15 +606,16 @@ fn remember(undo: &mut Vec<Buffer>, line: &Buffer) {
     undo.push(line.clone());
 }
 
-pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, initial: &str,
+pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, initial: &str,
     command_line: bool, settings: Settings, mut session: Option<&mut Session>, continued: bool, kills: &mut KillRing,
 ) -> Option<Input> {
     let _editing = console.edit(settings.paste)?;
-    let wake = if settings.needs_event() {
+    let notify = sh.opts.notify && session.is_some() && !sh.jobs.list.is_empty();
+    let wake = if settings.needs_event() || notify {
         session.as_mut().and_then(|s| s.wake()).cloned()
     } else { None };
     if let Some(s) = &mut session { s.begin_edit(); s.collect(); }
-    let capture = if settings.async_output {
+    let capture = if settings.async_output || notify {
         console.output_fds().zip(wake.clone()).map(|((err, out), wake)| Capture::new(err, out, wake))
     } else { None };
     let git = (settings.git && !continued && wake.is_some()).then(|| GitKey::new(sh));
@@ -656,10 +657,20 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
     }
     if let Some(host) = settings.integration { console.write(&host.prompt(&sh.cwd, continued)); }
     features.draw(&mut screen, prompt, &line, sh, false, true);
+    let mut poll = notify && capture.is_some();
+    let mut last_poll = std::time::Instant::now();
     loop {
         let (key, c, count) = if let Some(key) = replay.pop_front() { key } else {
-        let (key, unit, count) = match console.input(wake.as_ref().map(|w| w.handle()),
-            if settings.paste { paste.timeout() } else { u32::MAX })
+        // Only arm a timer while visible jobs exist. Route notices through the
+        // same wake/redraw path as asynchronous shell output, including search.
+        if poll && last_poll.elapsed().as_millis() >= 80 {
+            sh.jobs.notify_completed(io, true);
+            poll = sh.jobs.list.iter().any(|e| !e.procsub);
+            last_poll = std::time::Instant::now();
+        }
+        let paste_ms = if settings.paste { paste.timeout() } else { u32::MAX };
+        let timeout = if poll { paste_ms.min(80) } else { paste_ms };
+        let (key, unit, count) = match console.input(wake.as_ref().map(|w| w.handle()), timeout)
         {
             Event::Key(k, ch, n) => (k, ch, n),
             Event::Interrupt => {
@@ -692,6 +703,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 }
                 continue;
             }
+            Event::Timeout if timeout < paste_ms => continue,
             Event::Timeout => {
                 if let Action::Key(key) = paste.expire() { replay.push_back(key); }
                 continue;

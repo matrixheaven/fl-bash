@@ -78,6 +78,34 @@ def completion_arguments(exe, root, env, python):
     print("native argv, cd, redirection, callback context, suffix and trailing backslash passed")
 
 
+def isolated_native_input(exe, root, env):
+    # Prototype only: the native process must have its own terminal at launch.
+    # The driver connects its input later, without borrowing fsh's input queue.
+    script = root / "private_console.py"
+    script.write_text(
+        "import os,time\n"
+        "print('PARKED',flush=True)\n"
+        "value=input()\n"
+        "print('GOT',value,*os.get_terminal_size(),flush=True)\n"
+        "try: time.sleep(30)\n"
+        "except KeyboardInterrupt: raise SystemExit(27)\n", encoding="utf-8")
+    with Console.open([exe, "--norc"], root, dict(env, PS1="owner> ")) as owner:
+        owner.expect(rb"owner>", plain=True)
+        with Console.open([sys.executable, str(script)], root, env) as worker:
+            worker.expect(rb"PARKED", plain=True)
+            owner.keys(b"echo owner-only > owner.txt\r")
+            owner.expect(rb"owner>", plain=True)
+            assert (root / "owner.txt").read_bytes().strip() == b"owner-only"
+            worker.resize(73, 19)
+            worker.keys(b"attached\r")
+            worker.expect(rb"GOT attached 73 19", plain=True)
+            worker.interrupt()
+            assert worker.exit_code() == 27
+        owner.keys(b"exit 7\r")
+        assert owner.exit_code() == 7
+    print("Private ConPTY prototype: isolated input, resize, interrupt and exit")
+
+
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
     with tempfile.TemporaryDirectory(prefix="fsh-v14-pty-") as directory:
@@ -98,6 +126,7 @@ def main():
         python = shlex.quote(Path(sys.executable).as_posix())
 
         completion_arguments(exe, root, env, python)
+        isolated_native_input(exe, root, env)
 
         def keys(value):
             c.keys(value.encode("utf-8"))
@@ -225,6 +254,23 @@ def main():
                 line("fg-status=130")
                 line("wait=143,pid")
                 prompt()
+                send('read -r value && echo input-consumed && sleep 30 & reader=$!; kill -STOP "$reader"; wait "$reader"; jobs -s')
+                expect(rb"Stopped")
+                prompt()
+                send("bg %+")
+                prompt()
+                send("echo editor-owns-stdin")
+                line("editor-owns-stdin")
+                prompt()
+                send("fg %+")
+                expect(rb"sleep 30\r?\n")
+                send("foreground-input")
+                line("input-consumed")
+                c.interrupt()
+                prompt()
+                send("echo resumed-status=$?")
+                line("resumed-status=130")
+                prompt()
                 send(python + " input_probe.py & wait $!")
                 line("NATIVE-READY")
                 prompt()
@@ -241,6 +287,17 @@ def main():
                 line("native-alive")
                 prompt()
 
+                log.unlink()
+                send(python + " input_probe.py hold > native.log & np=$!")
+                prompt()
+                until(lambda: log.exists() and "NATIVE-READY" in log.read_text(), "native job startup")
+                send("fg %+")
+                expect(rb"stdin cannot be reattached")
+                c.interrupt()
+                prompt()
+                send("echo fg-native=$?")
+                line("fg-native=130")
+                prompt()
                 send("wait \"$p\" || :; sleep 30 & disown %+; jobs -p > detached; "
                      "[[ ! -s detached ]] && printf 'detached-%s\\n' ok")
                 line("detached-ok")

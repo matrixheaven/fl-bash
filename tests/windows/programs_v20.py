@@ -44,10 +44,27 @@ def python_repl(session, path, _root, _env):
     session.expect(rb"release-ready>", plain=True)
     send(session, r"""printf 'PYTHON-EXIT=%s\n' "$?" """)
     session.expect(rb"PYTHON-EXIT=23\r*\n", plain=True)
-    session.expect(rb"release-ready>", plain=True)
+    return 0
+
+
+def python_interrupt(session, path, _root, _env):
     send(session, executable(path, "-s", "-q"))
     session.expect(rb">>>", seconds=12, plain=True)
-    # The shell's foreground Ctrl+C policy terminates a cooked native process tree.
+    send(session, "import os,time; saved=37; print('BEFORE',os.getpid(),flush=True); time.sleep(30)")
+    pid = session.expect(rb"BEFORE (\d+)\r*\n", plain=True).group(1)
+    session.interrupt()
+    session.expect(rb"KeyboardInterrupt", plain=True)
+    session.expect(rb">>>", plain=True)
+    send(session, "print('AFTER',os.getpid(),saved)")
+    session.expect(rb"AFTER " + pid + rb" 37\r*\n", plain=True)
+    session.expect(rb">>>", plain=True)
+    send(session, "raise SystemExit(19)")
+    return 19
+
+
+def python_once(session, path, _root, _env):
+    send(session, executable(path, "-c", "import time; print('ONCE-'+'READY',flush=True); time.sleep(30)"))
+    session.expect(rb"ONCE-READY\r*\n", seconds=12, plain=True)
     session.interrupt()
     return 130
 
@@ -158,6 +175,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("flash", type=Path)
     parser.add_argument("--json", type=Path, required=True)
+    parser.add_argument("--python-only", action="store_true")
     args = parser.parse_args()
     exe = args.flash.resolve(strict=True)
     system = Path(os.environ["SystemRoot"]) / "System32"
@@ -166,6 +184,8 @@ def main():
     vim_path = related(git, "vim.exe")
     tools = {
         "python": (locate("python.exe"), python_repl, ["--version"]),
+        "python_interrupt": (locate("python.exe"), python_interrupt, ["--version"]),
+        "python_once": (locate("python.exe"), python_once, ["--version"]),
         "node": (locate("node.exe"), node_repl, ["--version"]),
         "git_pager": (git if less else None, git_pager, ["--version"]),
         "vim": (vim_path, vim, ["--version"]),
@@ -182,6 +202,8 @@ def main():
                   terminal="ConPTY with native process console input", cases={})
     with tempfile.TemporaryDirectory(prefix="fsh-programs-") as directory:
         for name, (path, callback, flags) in tools.items():
+            if args.python_only and not name.startswith("python"):
+                continue
             if not path:
                 report["cases"][name] = dict(status="untested", reason="required executable unavailable")
                 continue
@@ -189,8 +211,10 @@ def main():
                                               timeout=15, stderr=subprocess.STDOUT).decode("utf-8", "replace").strip()
             result = run_case(name, callback, path, exe, Path(directory), base)
             result.update(version=version.splitlines()[0], executable=str(path))
-            if name == "python":
-                result["ctrl_c_policy"] = "The shell returns with status 130; the Python process terminates."
+            if name == "python_interrupt":
+                result["requirement"] = "KeyboardInterrupt, same Python PID and saved variable"
+            if name == "python_once":
+                result["requirement"] = "fsh prompt with status 130"
             if name == "git_pager":
                 output = subprocess.check_output([str(less), "--version"], env=base, timeout=10)
                 result["pager_version"] = output.decode("utf-8", "replace").splitlines()[0]

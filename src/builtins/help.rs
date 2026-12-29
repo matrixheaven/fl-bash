@@ -40,9 +40,10 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
              On Windows use fc.exe for file comparison or disable this builtin with enable -n fc."),
         "jobs" => ("[-lnprs] [jobspec ...]",
             "List jobs. -l includes IDs, -p prints IDs alone, -n shows changes,\n\
-             -r selects running jobs and -s selects stopped jobs."),
+             -r selects running jobs and -s selects stopped jobs.\n\
+             set -b reports completion during Windows line editing. With set -m +b, reports wait for the prompt."),
         "fg" => ("[jobspec]", "Bring a job to the foreground and wait for it. Defaults to the current job (%+).\n\
-             Requires interactive job control."),
+             Requires interactive job control. On Windows fg cannot reconnect a native job's detached stdin."),
         "bg" => ("[jobspec ...]", "Resume cooperatively stopped jobs in the background. Defaults to %+.\n\
              Requires interactive job control."),
         "wait" => ("[-fn] [-p var] [id ...]",
