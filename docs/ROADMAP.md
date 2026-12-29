@@ -2,7 +2,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| **[路线图 v2.1 · 脚本回退与日常会话](ROADMAP-v2.1.md)** | 当前计划。查看[复现与首批修复](ROADMAP-v2.1.md#first)和[同一构建验收](ROADMAP-v2.1.md#verify) |
+| **[路线图 v2.1 · 脚本回退与日常会话](ROADMAP-v2.1.md)** | [S23–S29 已完成](ROADMAP-v2.1.md#results)。下一项是[同一构建验收](ROADMAP-v2.1.md#verify) |
 | [路线图 v2.0 · Shell 核心与日常交互](ROADMAP-v2.0.md) | S01–S22 已完成。查看[第一批任务](ROADMAP-v2.0.md#first)、[复现与验证](ROADMAP-v2.0.md#verify)和[候选验收](ROADMAP-v2.0.md#release) |
 | [路线图 v1.0 · Windows 原生交互式 Shell](ROADMAP-v1.0.md) | 历史归档。查看[交互验收](ROADMAP-v1.0.md#v13-acceptance)、[兼容矩阵](ROADMAP-v1.0.md#v14)、[Windows 支持范围](ROADMAP-v1.0.md#v15)和[性能记录](ROADMAP-v1.0.md#performance) |
 
