@@ -821,6 +821,7 @@ pub struct SetOpts {
     pub noclobber: bool,
     pub allexport: bool,
     pub nobraceexpand: bool,
+    pub nohash: bool,
     pub monitor: bool,
     pub physical: bool,
     pub ignoreeof: bool,
@@ -934,7 +935,6 @@ pub struct RareShell {
     pub from_stdin: bool,
     pub disabled_builtins: Vec<String>,
     pub test_v: Vec<(String, bool)>,
-    pub hash_tbl: HashMap<String, String>,
     pub aliases: HashMap<String, String>,
     coprocs: HashMap<String, CoprocFds>,
     pub(crate) completion: crate::interactive::CompletionState,
@@ -1028,6 +1028,7 @@ pub struct Shell {
     pub bare_exec_persisted: bool,
     /// Infrequently used state ($BASH_COMMAND, saved temp fds), boxed so `Shell::clone()` stays small & fast.
     pub rare: Option<Box<RareShell>>,
+    command_cache: Option<Arc<CmdCache>>,
 }
 
 
@@ -1145,6 +1146,7 @@ impl Shell {
             pipestatus_zero: false,
             bare_exec_persisted: false,
             rare: None,
+            command_cache: None,
         };
         let inherited_encoded = INHERITED_ENCODED.load(std::sync::atomic::Ordering::Relaxed);
         for (k, v) in std::env::vars_os() {
@@ -1486,8 +1488,8 @@ impl Shell {
                 self.getopts_sub = 1;
                 None
             }
-            "PATH" => {
-                if let Some(r) = self.rare.as_deref_mut() { r.hash_tbl.clear(); }
+            "PATH" | "PATHEXT" if name == "PATH" || path::IS_WIN => {
+                self.clear_command_hash();
                 None
             }
             "PIPESTATUS" => {
@@ -1626,7 +1628,7 @@ impl Shell {
     pub fn set_var_str(&mut self, name: &str, val: &str) -> Result<(), String> {
         let is_special = name.len() >= 4
             && matches!(name.as_bytes()[0], b'B' | b'F' | b'O' | b'P' | b'R' | b'S')
-            && matches!(name, "PATH" | "PIPESTATUS" | "RANDOM" | "OPTIND" | "SECONDS" | "SHELLOPTS" | "BASHOPTS" | "FUNCNEST");
+            && matches!(name, "PATH" | "PATHEXT" | "PIPESTATUS" | "RANDOM" | "OPTIND" | "SECONDS" | "SHELLOPTS" | "BASHOPTS" | "FUNCNEST");
         if !is_special && !self.has_nref {
             let allexport = self.opts.allexport;
             if let Some(Var { val: Value::Str(s), readonly: false, integer: false, case: 0, unset, exported, .. }) = self.lookup_mut(name) {
@@ -1794,8 +1796,8 @@ impl Shell {
         if self.lookup_raw(name).is_some_and(|v| v.readonly) {
             return Err(format!("{}: cannot unset: readonly variable", name));
         }
-        if name == "PATH" {
-            if let Some(r) = self.rare.as_deref_mut() { r.hash_tbl.clear(); }
+        if name == "PATH" || (path::IS_WIN && name == "PATHEXT") {
+            self.clear_command_hash();
         }
         if name == "PIPESTATUS" {
             self.pipestatus_zero = false;
@@ -2034,7 +2036,7 @@ impl Shell {
         if self.opts.errexit {
             s.push('e');
         }
-        s.push('h');
+        if !self.opts.nohash { s.push('h'); }
         if self.opts.interactive {
             s.push('i');
         }
@@ -5406,7 +5408,7 @@ impl Shell {
             || !(vb[0].is_ascii_alphabetic() || vb[0] == b'_')
             || !vb[1..].iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
             || may_be_special_read(var)
-            || matches!(var, "OPTIND" | "PATH" | "RANDOM" | "SECONDS" | "FUNCNEST" | "SHELLOPTS" | "BASHOPTS")
+            || matches!(var, "OPTIND" | "PATH" | "PATHEXT" | "RANDOM" | "SECONDS" | "FUNCNEST" | "SHELLOPTS" | "BASHOPTS")
         {
             return None;
         }
@@ -6929,7 +6931,7 @@ impl Shell {
                 win_unix_bin_cmd(&name_dec).filter(|c| applets::has(c))
             };
             if let Some(c) = cand {
-                if matches!(self.resolve_for_command(name, temp_path(temps), temps, false), Resolved::Applet) {
+                if matches!(self.resolve_for_execution(name, temps), Resolved::Applet) {
                     Some(c.to_string())
                 } else {
                     None
@@ -7357,6 +7359,40 @@ impl Shell {
             .or_else(|| (!clear_env).then(|| self.get_str(key)).flatten())
     }
 
+    fn can_hash(&self, temps: &[(String, String)]) -> bool {
+        !self.opts.nohash && temp_path(temps).is_none()
+            && (!path::IS_WIN || temp_var(temps, "PATHEXT").is_none())
+            && temp_var(temps, "FLASH_SH_SELF_SH").is_none()
+            && temp_var(temps, "FLASH_SH_NO_APPLETS").is_none()
+            && temp_var(temps, "FLASH_SH_JQ").is_none()
+    }
+
+    // Inspection (type, command -v, completion) may read a hit but never warms
+    // the table. Only execution records a search or evicts a stale checkhash hit.
+    fn resolve_for_execution(&mut self, name: &str, temps: &[(String, String)]) -> Resolved {
+        let mut update = false;
+        let resolved = self.lookup_command(name, temp_path(temps), temps, false, &mut update);
+        if update {
+            if let Resolved::Path(p) = &resolved {
+                self.record_command(name, p.clone());
+            } else {
+                if self.command_hash().is_some_and(|tbl| tbl.contains_key(name)) {
+                    self.command_hash_mut().remove(name);
+                }
+                if matches!(resolved, Resolved::Applet) && temps.is_empty() {
+                    self.cache_mut().fallback.push(name.to_owned());
+                }
+            }
+        }
+        resolved
+    }
+
+    pub fn record_command(&mut self, name: &str, path: PathBuf) {
+        let cache = self.cache_mut();
+        cache.fallback.retain(|n| n != name);
+        cache.paths.insert(name.to_owned(), path);
+    }
+
     fn resolve_for_command(
         &self,
         name: &str,
@@ -7364,13 +7400,24 @@ impl Shell {
         temps: &[(String, String)],
         clear_env: bool,
     ) -> Resolved {
+        self.lookup_command(name, path_override, temps, clear_env, &mut false)
+    }
+
+    fn lookup_command(
+        &self,
+        name: &str,
+        path_override: Option<&str>,
+        temps: &[(String, String)],
+        clear_env: bool,
+        update: &mut bool,
+    ) -> Resolved {
         let name_dec = path::decode_path(name);
         let has_sep = path::is_explicit(&name_dec);
         let lookup_ext = || if path::IS_WIN { self.lookup_var("PATHEXT", temps, clear_env) } else { None };
         let skip_applets = || self.lookup_var("FLASH_SH_NO_APPLETS", temps, clear_env).is_some();
         let path_first = |name| name == "jq"
             && self.lookup_var("FLASH_SH_JQ", temps, clear_env).as_deref() != Some("builtin");
-        let cache = !clear_env && path_override.is_none() && temps.is_empty();
+        let cache = !clear_env && path_override.is_none() && self.can_hash(temps);
         let lookup_name: &str = if has_sep {
             let p = path::resolve(&self.cwd, name);
             if let Some(f) = find_exe(&p, exe_extensions(lookup_ext().as_deref())) {
@@ -7384,22 +7431,21 @@ impl Shell {
         } else {
             name
         };
-        if cache && !has_sep {
-            if let Some(p) = self.rare.as_deref().and_then(|r| r.hash_tbl.get(lookup_name)) {
-                let pb = PathBuf::from(p);
-                if !crate::builtins::shopt_is_enabled(&self.opts, "checkhash")
-                    || find_exe(&pb, exe_extensions(lookup_ext().as_deref())).is_some()
-                {
-                    return Resolved::Path(pb);
-                }
+        let table = if cache && !has_sep { self.current_cache() } else { None };
+        if let Some(p) = table.and_then(|c| c.paths.get(lookup_name)) {
+            let pb = if p.is_absolute() { p.clone() } else { path::resolve(&self.cwd, &p.to_string_lossy()) };
+            if !self.opts.shopt_enabled("checkhash") || find_exe_variant(&pb, self).is_some() {
+                return Resolved::Path(pb);
             }
+            *update = true; // stale checkhash entry
         }
         let applet = applets::has(lookup_name);
         let prefer_external = applet && skip_applets();
         // The shell can fall back to its tools after searching PATH. env's explicit
         // environment can disable the embedded tools outright.
         let use_applet = applet && !(clear_env && prefer_external);
-        if use_applet && !prefer_external && !path_first(lookup_name) {
+        if use_applet && ((!prefer_external && !path_first(lookup_name))
+            || table.is_some_and(|c| c.fallback.iter().any(|n| n == lookup_name))) {
             return Resolved::Applet;
         }
         let self_setting = matches!(lookup_name, "sh" | "bash")
@@ -7407,6 +7453,7 @@ impl Shell {
         if self_shell_with(lookup_name, self_setting.as_deref()) {
             return Resolved::SelfShell;
         }
+        *update = cache && !has_sep;
         let owned_path;
         let pathv: &str = match path_override {
             Some(p) => p,
@@ -7417,32 +7464,16 @@ impl Shell {
         };
         let ext = lookup_ext();
         let exts = exe_extensions(ext.as_deref());
-        // Remembered lookups (like bash's `hash`): a PATH search costs one file-system probe per
-        // directory and per PATHEXT extension, hundreds on Windows. A hit is re-checked with a
-        // single probe; the table is dropped when PATH (or, for relative entries, the cwd) changes.
-        if cache {
-            match cmd_cache_get(pathv, ext.as_deref(), &self.cwd, lookup_name) {
-                Some(Some(cached)) => return Resolved::Path(cached),
-                Some(None) if use_applet => return Resolved::Applet,
-                _ => {}
-            }
-        }
         for dir in split_path_list(pathv) {
             if dir.is_empty() {
                 continue;
             }
             let d = path::resolve(&self.cwd, &dir);
             if let Some(f) = find_exe(&path::join_raw(&d, lookup_name), exts) {
-                if cache {
-                    cmd_cache_put(pathv, ext.as_deref(), &self.cwd, lookup_name, Some(&f));
-                }
                 return Resolved::Path(f);
             }
         }
         if use_applet {
-            if cache {
-                cmd_cache_put(pathv, ext.as_deref(), &self.cwd, lookup_name, None);
-            }
             return Resolved::Applet;
         }
         if !clear_env && matches!(lookup_name, "sh" | "bash") && self_setting.as_deref() != Some("0") {
@@ -7662,32 +7693,8 @@ impl Shell {
         clear_env: bool,
         arg0_override: Option<&str>,
     ) -> R<i32> {
-        let path_override = temp_path(temps);
-        let arg0_dec = path::decode_path(&argv[0]);
-        let arg0_has_sep = path::is_explicit(&arg0_dec);
-        let checkhash = crate::builtins::shopt_is_enabled(&self.opts, "checkhash");
-        let stale_hash = path_override.is_none()
-            && checkhash
-            && !arg0_has_sep
-            && self
-                .rare
-                .as_deref()
-                .and_then(|r| r.hash_tbl.get(&argv[0]))
-                .map_or(false, |p| find_exe_variant(std::path::Path::new(p), self).is_none());
-        if stale_hash {
-            if let Some(r) = self.rare.as_deref_mut() {
-                r.hash_tbl.remove(&argv[0]);
-            }
-        }
-        let resolved = self.resolve_for_command(&argv[0], path_override, temps, false);
-        if stale_hash {
-            if let Resolved::Path(ref p) = resolved {
-                self.rare
-                    .get_or_insert_with(Default::default)
-                    .hash_tbl
-                    .insert(argv[0].clone(), p.to_string_lossy().into_owned());
-            }
-        }
+        let arg0_has_sep = path::is_explicit(&path::decode_path(&argv[0]));
+        let resolved = self.resolve_for_execution(&argv[0], temps);
         let mut cmd = match self.build_resolved_opts(argv, temps, resolved, clear_env, arg0_override) {
             Ok(c) => c,
             Err((code, msg)) => {
@@ -8592,7 +8599,7 @@ impl Shell {
                             && matches!(a.name.as_bytes()[0], b'B' | b'F' | b'O' | b'P' | b'R' | b'S')
                             && matches!(
                                 a.name.as_str(),
-                                "OPTIND" | "PATH" | "RANDOM" | "SECONDS" | "FUNCNEST" | "SHELLOPTS" | "BASHOPTS"
+                                "OPTIND" | "PATH" | "PATHEXT" | "RANDOM" | "SECONDS" | "FUNCNEST" | "SHELLOPTS" | "BASHOPTS"
                             );
                         if !is_special && !self.has_nref {
                             let allexport = self.opts.allexport;
@@ -9377,7 +9384,7 @@ fn is_plain_reg_ident(name: &str) -> bool {
         "RANDOM" | "SRANDOM" | "EPOCHSECONDS" | "EPOCHREALTIME" | "_" | "SECONDS" | "LINENO"
         | "BASHPID" | "BASH_SUBSHELL" | "FUNCNAME" | "BASH_SOURCE" | "BASH_LINENO"
         | "SHELLOPTS" | "BASHOPTS" | "DIRSTACK" | "BASH_EXECUTION_STRING"
-        | "OPTIND" | "PATH" | "IFS" | "FUNCNEST" | "PIPESTATUS"
+        | "OPTIND" | "PATH" | "PATHEXT" | "IFS" | "FUNCNEST" | "PIPESTATUS"
     )
 }
 
@@ -10061,55 +10068,55 @@ pub(crate) fn win_unix_bin_cmd(name: &str) -> Option<&str> {
     None
 }
 
+// A subshell inherits the current locations but must not modify its parent's table.
+// Keep the search context with the table: local variables can change it without
+// going through a global PATH assignment.
+#[derive(Clone)]
 struct CmdCache {
-    path: String,
-    cwd: PathBuf,
+    path: Option<String>,
     extensions: Option<String>,
-    // None caches an applet reached after searching PATH.
-    map: Vec<(String, Option<PathBuf>)>,
+    relative_cwd: Option<PathBuf>,
+    paths: HashMap<String, PathBuf>,
+    fallback: Vec<String>,
 }
 
-static CMD_CACHE: Mutex<Option<CmdCache>> = Mutex::new(None);
-
-fn path_has_relative(pathv: &str) -> bool {
-    split_path_list(pathv).iter().any(|d| !std::path::Path::new(d).is_absolute())
-}
-
-fn cmd_cache_get(pathv: &str, ext: Option<&str>, cwd: &std::path::Path, name: &str) -> Option<Option<PathBuf>> {
-    let g = CMD_CACHE.lock().ok()?;
-    let c = g.as_ref()?;
-    if c.path != pathv || c.extensions.as_deref() != ext || (c.cwd != cwd && path_has_relative(pathv)) {
-        return None;
+impl Shell {
+    pub fn clear_command_hash(&mut self) {
+        self.command_cache = None;
     }
-    let (_, p) = c.map.iter().find(|(k, _)| k == name)?;
-    match p {
-        Some(p) => p.is_file().then(|| Some(p.clone())),
-        None => Some(None),
-    }
-}
 
-fn cmd_cache_put(pathv: &str, ext: Option<&str>, cwd: &std::path::Path, name: &str, p: Option<&std::path::Path>) {
-    if let Ok(mut g) = CMD_CACHE.lock() {
-        let fresh = g.as_ref().is_none_or(|c| c.path != pathv || c.extensions.as_deref() != ext || c.cwd != cwd);
-        if fresh {
-            *g = Some(CmdCache {
-                path: pathv.to_owned(), extensions: ext.map(str::to_owned), cwd: cwd.to_path_buf(), map: Vec::new(),
-            });
+    fn current_cache(&self) -> Option<&CmdCache> {
+        let c = self.command_cache.as_deref()?;
+        let matches_var = |name: &str, expected: Option<&str>| match self.lookup(name) {
+            Some(Var { val: Value::Str(value), unset: false, .. }) => Some(value.as_str()) == expected,
+            v => v.and_then(Var::scalar).as_deref() == expected,
+        };
+        (c.relative_cwd.as_ref().is_none_or(|cwd| *cwd == self.cwd)
+            && matches_var("PATH", c.path.as_deref())
+            && (!path::IS_WIN || matches_var("PATHEXT", c.extensions.as_deref()))).then_some(c)
+    }
+
+    pub fn command_hash(&self) -> Option<&HashMap<String, PathBuf>> {
+        self.current_cache().map(|c| &c.paths)
+    }
+
+    fn cache_mut(&mut self) -> &mut CmdCache {
+        if self.current_cache().is_none() {
+            let path = self.get_str("PATH");
+            let relative = split_path_list(path.as_deref().unwrap_or_default()).iter().any(|d| !std::path::Path::new(&path::to_native(d)).is_absolute());
+            self.command_cache = Some(Arc::new(CmdCache {
+                path,
+                extensions: if path::IS_WIN { self.get_str("PATHEXT") } else { None },
+                relative_cwd: relative.then(|| self.cwd.clone()),
+                paths: HashMap::default(),
+                fallback: Vec::new(),
+            }));
         }
-        if let Some(c) = g.as_mut() {
-            if let Some(slot) = c.map.iter_mut().find(|(k, _)| k == name) {
-                slot.1 = p.map(std::path::Path::to_path_buf);
-            } else {
-                c.map.push((name.to_owned(), p.map(std::path::Path::to_path_buf)));
-            }
-        }
+        Arc::make_mut(self.command_cache.as_mut().unwrap())
     }
-}
 
-/// `hash -r`: forget remembered command locations.
-pub fn cmd_cache_clear() {
-    if let Ok(mut g) = CMD_CACHE.lock() {
-        *g = None;
+    pub fn command_hash_mut(&mut self) -> &mut HashMap<String, PathBuf> {
+        &mut self.cache_mut().paths
     }
 }
 

@@ -197,7 +197,14 @@ test ! -e work
     assert out[2].lower().endswith("/second bin/argprobe.exe") and out[3] == "argprobe", out
     checked(sh("argprobe; PATHEXT=.CMD; argprobe; echo $?; argprobe.exe; PATHEXT=.EXE; argprobe"),
             out=b"argprobe\nbatch\r\n19\nargprobe\nargprobe\n")
+    checked(sh("argprobe; PATHEXT=.CMD; PATHEXT='.EXE;.CMD;.BAT'; "
+               "hash -t argprobe 2>/dev/null || echo cold"), out=b"argprobe\ncold\n")
     checked(sh("PATHEXT=.CMD argprobe"), 19, b"batch\r\n")
+    hits = checked(sh("argprobe; hash -t argprobe; PATHEXT=.CMD argprobe; hash -t argprobe; "
+                      "PATHEXT='.CMD;.EXE'; argprobe; hash -t argprobe; "
+                      "PATHEXT='.EXE;.CMD'; argprobe; hash -t argprobe")).decode().lower().splitlines()
+    assert hits[::2] == ["argprobe", "batch", "batch", "argprobe"], hits
+    assert [Path(p).suffix for p in hits[1::2]] == [".exe", ".exe", ".cmd", ".exe"], hits
     checked(sh(f"env -i PATH={quoted(first)} PATHEXT=.CMD argprobe"), 19, b"batch\r\n")
     checked(sh("env -i PATH= argprobe"), 127, b"", b"command not found")
     checked(sh("printf '\\n' | xargs argprobe; find data -exec argprobe {} \\;"),

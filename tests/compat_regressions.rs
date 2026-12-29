@@ -1812,6 +1812,96 @@ shopt -s nocasematch; [[ abc =~ ^ABC$ ]]; echo "re1=$?"
 }
 
 #[test]
+fn hashall_option_state_and_disabled_builtins() {
+    let w = Work::new();
+    let script = r#"
+state() {
+    case $- in *h*) printf h;; *) printf x;; esac
+    case :$SHELLOPTS: in *:hashall:*) printf h;; *) printf x;; esac
+    [[ -o hashall ]] && printf h || printf x
+    shopt -qo hashall && printf h || printf x
+    set -o | awk '$1 == "hashall" {print $2}'
+}
+state
+hash -p /old demo
+set +h
+state
+hash -p /new demo; echo $?
+hash -t demo; echo $?
+hash -r; echo $?
+set -o hashall
+state
+hash -t demo
+f() { local -; set +o hashall; state; }
+f
+state
+"#;
+    let out = w.check(&["-c", script], 0,
+        "hhhhon\nxxxxoff\n1\n1\n1\nhhhhon\n/old\nxxxxoff\nhhhhon\n");
+    assert_eq!(String::from_utf8_lossy(&out.stderr).matches("hashing disabled").count(), 3);
+    w.check(&["+h", "-c", "shopt -qo hashall"], 1, "");
+    w.check(&["-h", "-c", "shopt -qo hashall"], 0, "");
+}
+
+#[test]
+fn hashall_execution_and_subshell_isolation() {
+    let w = Work::new();
+    for (dir, label) in [("early", "A"), ("late", "B")] {
+        fs::create_dir(w.0.join(dir)).unwrap();
+        let name = if label == "A" { "early/new" } else { "late/probe" };
+        w.write(name, &format!("#!/bin/sh\necho {label}\n"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(w.0.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    let out = w.check(&["-c", r#"
+PATH="$PWD/early:$PWD/late"
+command -v probe >/dev/null
+hash -t probe 2>/dev/null || echo cold
+probe
+hash -t probe | sed 's@.*/\([^/]*/probe\)$@\1@'
+mv early/new early/probe
+(set +h; probe; set -h; hash -p early/probe probe; probe; hash -t probe)
+probe
+PATH=early probe
+probe
+(hash -r; probe; hash -t probe | sed 's@.*/\([^/]*/probe\)$@\1@')
+probe
+set +h
+probe
+set -h
+probe
+hash -d probe
+probe
+hash -p "$PWD/late/probe" probe
+probe
+hash -r
+probe
+mv early/probe early/new
+probe 2>/dev/null || echo stale
+shopt -s checkhash
+probe
+hash -t probe | sed 's@.*/\([^/]*/probe\)$@\1@'
+PATH="$PATH"
+hash -t probe 2>/dev/null || echo cleared
+set +h
+probe
+set -h
+hash -t probe 2>/dev/null || echo cold
+mv early/new early/probe
+shopt -u checkhash
+PATH=.
+cd late
+probe
+cd ../early
+probe
+"#], 0, "cold\nB\nlate/probe\nA\nA\nearly/probe\nB\nA\nB\nA\nearly/probe\nB\nA\nB\nA\nB\nA\nstale\nB\nlate/probe\ncleared\nB\ncold\nB\nA\n");
+    assert!(out.stderr.is_empty(), "{out:?}");
+}
+
+#[test]
 fn v109_post_audit_regressions() {
     let w = Work::new();
 

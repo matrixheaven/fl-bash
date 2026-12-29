@@ -172,7 +172,7 @@ fn main() {
                 println!("flash-sh {} (bash-compatible subset)", env!("CARGO_PKG_VERSION"));
                 return;
             }
-            "--help" | "-h" => {
+            "--help" | "-h" if a == "--help" || args.len() == 0 => {
                 print!("{}", HELP);
                 return;
             }

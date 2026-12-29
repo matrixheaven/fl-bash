@@ -3819,7 +3819,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 27] {
         ("errexit", sh.opts.errexit),
         ("errtrace", sh.opts.errtrace),
         ("functrace", sh.opts.functrace),
-        ("hashall", true),
+        ("hashall", !sh.opts.nohash),
         ("histexpand", false),
         ("history", sh.opts.history_enabled()),
         ("ignoreeof", sh.opts.ignoreeof),
@@ -3884,8 +3884,9 @@ pub fn bashopts_string(sh: &Shell) -> String {
 
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
     use crate::interactive::EditMode;
-    const IGNORED: &str = "hashall h notify b interactive-comments histexpand H nolog privileged p";
+    const IGNORED: &str = "notify b interactive-comments histexpand H nolog privileged p";
     match name {
+        "hashall" | "h" => sh.opts.nohash = !on,
         "errexit" | "e" => sh.opts.errexit = on,
         "errtrace" | "E" => sh.opts.errtrace = on,
         "functrace" | "T" => sh.opts.functrace = on,
@@ -4416,7 +4417,8 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             "errtrace" => sh.opts.errtrace,
             "posix" => sh.opts.posix,
             "functrace" => sh.opts.functrace,
-            "hashall" | "interactive-comments" => true,
+            "hashall" => !sh.opts.nohash,
+            "interactive-comments" => true,
             "history" => sh.opts.history_enabled(),
             "ignoreeof" => sh.opts.ignoreeof,
             "emacs" => sh.opts.edit_mode.emacs(sh.opts.interactive),
@@ -7232,6 +7234,10 @@ fn describe_cmd_ex(sh: &Shell, n: &str, skip_funcs: bool, check_aliases: bool) -
 
 #[inline(never)]
 fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
+    if sh.opts.nohash {
+        sh.err_kv(io, "hash", "hashing disabled");
+        return 1;
+    }
     let (mut clear, mut delete, mut list, mut print_t) = (false, false, false, false);
     let mut set_path: Option<String> = None;
     let mut names: Vec<&str> = Vec::new();
@@ -7271,22 +7277,18 @@ fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         i += 1;
     }
     if clear {
-        crate::shell::cmd_cache_clear();
-        if let Some(r) = sh.rare.as_deref_mut() {
-            r.hash_tbl.clear();
-        }
+        sh.clear_command_hash();
     }
     let mut st = 0;
     if let Some(p) = set_path {
-        let tbl = &mut sh.rare.get_or_insert_with(Default::default).hash_tbl;
         for n in names {
-            tbl.insert(n.to_string(), p.to_string());
+            sh.record_command(n, PathBuf::from(&p));
         }
         return 0;
     }
     if delete {
         for n in names {
-            let removed = sh.rare.as_deref_mut().and_then(|r| r.hash_tbl.remove(n)).is_some();
+            let removed = sh.command_hash_mut().remove(n).is_some();
             if !removed {
                 sh.err_kv2(io, "hash", &(n), "not found");
                 st = 1;
@@ -7300,7 +7302,7 @@ fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         }
         let multi = names.len() > 1;
         for n in names {
-            match sh.rare.as_deref().and_then(|r| r.hash_tbl.get(n)) {
+            match sh.command_hash().and_then(|tbl| tbl.get(n)) {
                 Some(p) => {
                     let ps = path::to_posix(Path::new(p));
                     if multi {
@@ -7320,9 +7322,8 @@ fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
     if names.is_empty() {
         if !clear {
             let mut entries: Vec<(String, String)> = sh
-                .rare
-                .as_deref()
-                .map(|r| r.hash_tbl.iter().map(|(k, v)| (k.clone(), path::to_posix(Path::new(v)))).collect())
+                .command_hash()
+                .map(|tbl| tbl.iter().map(|(k, v)| (k.clone(), path::to_posix(v))).collect())
                 .unwrap_or_default();
             if entries.is_empty() {
                 if !list {
@@ -7346,7 +7347,7 @@ fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
             continue;
         }
         if let Some(p) = sh.all_path_hits(n).into_iter().next() {
-            sh.rare.get_or_insert_with(Default::default).hash_tbl.insert(n.to_string(), p.to_string_lossy().into_owned());
+            sh.record_command(n, p);
         } else if crate::applets::has(n) {
             // Built-in applet with no PATH executable (e.g. Windows without coreutils on PATH)
         } else {
