@@ -1,6 +1,6 @@
 # fsh 路线图 v2.2 · 让选项真正影响行为
 
-> **下一项 [S35](#second)**　第一批 S30–S34 已完成，见[验收记录](#results)。接下来检查 `complete_fullquote` 与路径展开的组合。有真实终端时可并行预检 [V01–V03](#release)。
+> **下一项 [S40](#third)**　已完成[第一批 S30–S34](#results)和[第二批 S35–S39](#results2)。接下来验证 `hostcomplete` 的本地候选。有真实终端时可并行预检 [V01–V03](#release)。
 >
 > 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，勾选项表示该阶段已验收，不改变现有程序版本和选项默认值。
 
@@ -67,13 +67,31 @@ Windows x64，提交 `282f05d`，`cargo build --release --locked -j 2`，本地 
 
 ## 第二批 · 候选、匹配、诊断与退出
 
-- [ ] **S35　`complete_fullquote`（默认开）**　以 `$HOME/报告 1`、含字面美元符号的文件名、单引号和反斜杠区分变量与真实文件名。测未引用、单双引号、光标中段、`compopt -o noquote` 和 S33 的组合。核对编辑文本、COMP_LINE 和最终 argv，防止重复转义和意外执行。
-- [ ] **S36　`force_fignore`（默认开）**　先实现冒号分隔的 `FIGNORE` 后缀过滤。用 `.o:.tmp` 覆盖有正常候选、只剩忽略项、无匹配、重复后缀及目录。仅剩忽略项时，开应过滤，关可恢复候选。单独测默认文件补全、`-f` 和回调结果，避免错误过滤自定义候选。
-- [ ] **S37　`globasciiranges`（默认开）**　在[模式匹配](../src/pattern.rs)区分 ASCII 范围与区域排序。对 `[a-z]`、`[A-Z]`、否定集合、重音字符和字面连字符，在 C 与可用的非 C 区域下对照文件展开、case、双方括号和大小写开关。找不到能区分两种规则的区域时记录未验证。
-- [ ] **S38　`gnu_errfmt`（默认关）**　统一可定位的诊断前缀。先固定上表缺失命令，再测带空格和中文盘符路径的脚本、source、函数、语法错误、重定向和内建参数错误。比较文件名、真实行号、次数和状态。保留默认格式和外部程序原始 stderr。
-- [ ] **S39　`huponexit`（默认关）**　仅在交互式登录 Shell 正常退出时验证额外挂断通知。Unix 用 HUP trap 写标记，对照普通会话、运行及暂停作业、脱离的作业和 S28 的首次退出提醒。Windows 分开验证协作作业与原生进程。Job Object 收尾不能作为收到 HUP 的证据，独立哨兵必须存活。
+- [x] **S35　`complete_fullquote`（默认开）**　以 `$HOME/报告 1`、含字面美元符号的文件名、单引号和反斜杠区分变量与真实文件名。测未引用、单双引号、光标中段、`compopt -o noquote` 和 S33 的组合。核对编辑文本、COMP_LINE 和最终 argv，防止重复转义和意外执行。
+- [x] **S36　`force_fignore`（默认开）**　先实现冒号分隔的 `FIGNORE` 后缀过滤。用 `.o:.tmp` 覆盖有正常候选、只剩忽略项、无匹配、重复后缀及目录。仅剩忽略项时，开应过滤，关可恢复候选。单独测默认文件补全、`-f` 和回调结果，避免错误过滤自定义候选。
+- [x] **S37　`globasciiranges`（默认开）**　在[模式匹配](../src/pattern.rs)区分 ASCII 范围与区域排序。对 `[a-z]`、`[A-Z]`、否定集合、重音字符和字面连字符，在 C 与可用的非 C 区域下对照文件展开、case、双方括号和大小写开关。找不到能区分两种规则的区域时记录未验证。
+- [x] **S38　`gnu_errfmt`（默认关）**　统一可定位的诊断前缀。先固定上表缺失命令，再测带空格和中文盘符路径的脚本、source、函数、语法错误、重定向和内建参数错误。比较文件名、真实行号、次数和状态。保留默认格式和外部程序原始 stderr。
+- [x] **S39　`huponexit`（默认关）**　仅在交互式登录 Shell 正常退出时验证额外挂断通知。Unix 用 HUP trap 写标记，对照普通会话、运行及暂停作业、脱离的作业和 S28 的首次退出提醒。Windows 分开验证协作作业与原生进程。Job Object 收尾不能作为收到 HUP 的证据，独立哨兵必须存活。
 
 **验证入口**　复用[语义差分](../tests/conformance/semantics_v14.py)、[黑盒回归](../tests/compat_regressions.rs)、[作业与哨兵](../tests/windows/job_control.py)。涉及环境的用例记录文件系统、区域设置和宿主版本。
+
+<a id="results2"></a>
+
+### 第二批验收 · 2026-12-30
+
+Windows x64，NTFS，系统区域 zh-CN，Git Bash 5.3.20。提交 `1f920fc`，`cargo build --release --locked -j 2`，本地 `flash-sh.exe` 为 4,410,880 字节，SHA-256 为 `9baa42896d6955c7cf9fbf77c32f0e5d7cc70725ecdb27d057555f09f82af0a9`。五项均为 `partial`，默认值保持不变。当前完整 20、部分 50、仅识别 4、拒绝 3，合计 77。详见[选项清单和迁移说明](SHELL-OPTIONS.md#升级与迁移)。
+
+| 项目 | 实测结果及边界 |
+|---|---|
+| S35 | 设置 `VAR=expanded`，补全 `cash$VAR one.txt`。默认传入字面文件名，关闭后传入 `cashexpanded one.txt`。对照编辑历史、COMP_LINE 和原生 argv，覆盖单双引号、显式转义、词中光标、direxpand 两态、fullquote 和 noquote。含命令替换外观的文件名未创建哨兵文件。关闭引用只放宽简单变量名。 |
+| S36 | `FIGNORE=.o:.tmp::.o` 时默认补全和 `complete -f` 均只留下 mixed.txt。只剩 alone.o 时，开启保留原输入，关闭可补全，再开恢复。folder.tmp 目录、无匹配输入和回调结果 answer.o 均保留。 |
+| S37 | C 和 en_US.UTF-8 下对照 Git Bash 的文件展开、case 和双方括号，覆盖两种大小写开关、否定集合和字面连字符。后者关闭范围限制后 `[a-z]` 匹配 B 和 é。C 下单个 `[!a-z]` 无法匹配两字节的 é。其余区域取决于宿主排序库。 |
+| S38 | 缺失命令返回 127，stdout 为空，stderr 一条，打开后位置为 `:1:`。中文带空格路径的 source 和函数定义定位到第 3 行，重定向第 4 行，错误选项第 5 行，另一个源文件的语法错误第 2 行，最终返回 2。fsh 共 5 行诊断，Git Bash 共 7 行，后者对 cd 仍用 line 并附用法，语法错误另附源行。外部 stderr 原样保留。 |
+| S39 | 交互登录会话开启后，首次 exit 提醒期间没有 HUP 标记，再次退出返回 17，运行和暂停的线程作业各写出一次标记。普通交互、非交互登录、关闭和 disown 均无标记。Windows 原生进程随 Job Object 清理，独立哨兵存活。原生清理不计作信号送达。 |
+
+[黑盒回归](../tests/compat_regressions.rs)随 `cargo test --locked -j 2 -- --test-threads=1` 通过 82 + 129 + 3 项。[ConPTY](../tests/windows/interactive_v22.py) 默认与 `FSH_MODERN=all` 共 8 组通过。另通过 [Git Bash 语义对照](../tests/conformance/semantics_v14.py)、[启动测试](../tests/interactive/startup.py)、interactive_v14、v16、v21、interactive_session（100 次中断）和 job_control（36 项）。
+
+**未验证**　本机没有 WSL 发行版。Linux 原生运行与暂停进程的 SIGHUP 标记测试已接入启动测试，Unix 排序与信号路径待 Linux CI 验证。本轮未执行正式发布验收。
 
 <a id="third"></a>
 
