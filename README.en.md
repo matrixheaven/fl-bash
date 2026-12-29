@@ -11,18 +11,18 @@ A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) wr
 
 This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
-The source version is **2.0.0-rc.1**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP-v1.0.md#v14) for interactive and Bash semantics.
+The source version is **2.0.0**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP-v1.0.md#v14) for interactive and Bash semantics.
 
 Set `FSH_MODERN=all` in `~/.fshrc` to enable the optional Windows editor features. Highlighting, history suggestions, completion menus, Git status, bracketed paste, terminal integration, and background output redraw can also be enabled individually. See the [configuration guide](docs/MODERN_TERMINAL.md) for host profiles and limits.
 
-Use the [v2.0 candidate guide](docs/RELEASE_CANDIDATE.md) to try, upgrade, or roll back the standalone `fsh.exe`. The Windows candidate uses MSVC x64 and leaves existing Bash entries in place.
+Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0). Use the [installation guide](docs/RELEASE_CANDIDATE.md) to try, upgrade, or roll back the standalone `fsh.exe`. The Windows release uses MSVC x64 and leaves existing Bash entries in place.
 
 ---
 
 ## Highlights
 
 - **Single static binary** with **19** permissively licensed Rust crate dependencies on `x86_64-pc-windows-gnu`. It requires no uutils, ICU4X, MinGW runtime DLLs, or network DLLs.
-  - The v2.0 candidate uses the standard MSVC x64 build (`cargo build --release --locked`) and statically links the Visual C++ runtime.
+  - The v2.0 release uses the standard MSVC x64 build (`cargo build --release --locked`) and statically links the Visual C++ runtime.
   - Nightly `build-std` size-optimized build (`BUILD_STD=1 ./build-dist.sh`): **3.12 MiB** (`3,276,800 B` in `v1.2.3`)
 - **Bash-compatible subset**: incremental line-by-line parsing, pipelines, redirections, heredocs & here-strings, process substitution `<(cmd)`, command substitution `$(...)`, parameter expansion (`${var:-x}`, `${#v}`, `${v%x}`, `${v//a/b}`, `${v:1:2}`, `${v@a}`), arithmetic `$((...))`, indexed & associative arrays, functions & `local` / `readonly -f` / `export -f`, `alias` / `unalias` / `BASH_ALIASES`, `[[ ]]` with `=~`, `trap`, `set -euo pipefail`, `shopt`, `read` (peek + deferred-drain without over-reading pipes/files), `mapfile` / `readarray`, `eval`, `source`, `getopts`, `time`, and streaming `-s` stdin.
 - **All-in-process built-in applets** (zero subprocess overhead for standard text/file pipelines, including in-process fast paths for `xargs` / `find -exec`):

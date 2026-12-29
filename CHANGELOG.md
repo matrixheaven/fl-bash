@@ -2,6 +2,15 @@
 
 All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
 
+## [2.0.0] - 2026-12-29
+
+- Publish the standalone Windows x64 MSVC build as `fsh.exe`. Existing Git Bash installations keep their own command name.
+- Add topic help, word editing, history merging and expansion, programmable completion, and improved Unicode redraw.
+- Improve argument boundaries, current-shell command substitution, error propagation, redirection, and streaming I/O.
+- Preserve interactive Python sessions on Ctrl+C in supported console configurations and improve job notifications.
+- Fix stale command lookup after switching `FLASH_SH_SELF_SH`, reject oversized Windows command lines before launch, and preserve directory state after failed changes.
+- Known limits include cooperative job control, CMD quoting rules, and partial Bash compatibility. Cross-host IME and extended soak checks were not repeated for this binary.
+
 ## [2.0.0-rc.1]
 
 - Added checksummed CI candidate packages for Windows MSVC x64 and Linux x64. Windows builds statically link the Visual C++ runtime.

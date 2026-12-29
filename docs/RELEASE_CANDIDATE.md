@@ -1,10 +1,10 @@
-# fl-bash 2.0 发布候选
+# fl-bash 2.0 安装与发布指南
 
-`2.0.0-rc.1` 用于验收。Windows 候选为 MSVC x64 的 `fsh.exe`，静态链接 Visual C++ 运行库，启动时只依赖 Windows 系统组件。Linux x64 的 `flash-sh` 继续用于原生回归和 Bash 5.3 差分。Windows GNU 精简构建仍可实验，本次候选清单不包含这一构建。
+正式版 `2.0.0` 提供 Windows x64 压缩包。Windows 版为 MSVC x64 的 `fsh.exe`，静态链接 Visual C++ 运行库，启动时只依赖 Windows 系统组件。Linux x64 的 `flash-sh` 继续用于原生回归和 Bash 5.3 差分。Windows GNU 精简构建仍可实验，本次候选清单不包含这一构建。
 
 ## 下载、校验和安装
 
-从 [CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) 对应提交的成功运行下载 `flash-sh-windows-msvc-candidate`，解压到空目录。先在 `manifest.json` 核对提交、目标架构、版本和文件哈希。校验记录应来自可信的 CI 运行或项目维护者。PowerShell 7 只用于运行安装脚本。
+从 [v2.0.0 发布页](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) 下载 `fl-bash-v2.0.0-windows-x64.zip`，用 `Get-FileHash` 对照发布页的 SHA-256，再解压到空目录。先在 `manifest.json` 核对提交、目标架构、版本和文件哈希。校验记录应来自可信的 CI 运行或项目维护者。PowerShell 7 只用于运行安装脚本。
 
 ```powershell
 $manifest = Get-Content ./manifest.json -Raw | ConvertFrom-Json -AsHashtable
@@ -27,10 +27,12 @@ if ((Get-FileHash ./install.ps1).Hash -ne $manifest.files['install.ps1'].sha256)
 
 - 保留 `~/.fshrc` 与 `~/.fsh_history`。原来使用 Bash 配置时，先用 `fsh --rcfile <文件>` 检查它所依赖的外部工具和脚本，再决定是否逐项迁移。也可以用 `fsh --norc` 对照。
 - 可选终端增强保持原有默认值。Windows Terminal 或 VS Code 的手动设置见[终端指南](MODERN_TERMINAL.md)。
-- 从候选解压目录运行 `./install.ps1 -Action Rollback`，原位交换当前与上一份已验证过的程序。运行 `./install.ps1 -Action Uninstall` 可移除安装器管理的程序和集成。自行创建或修改的配置片段、原有 PATH 项、启动文件和历史不随卸载删除。
+- 从安装包解压目录运行 `./install.ps1 -Action Rollback`，原位交换当前与上一份已验证过的程序。运行 `./install.ps1 -Action Uninstall` 可移除安装器管理的程序和集成。自行创建或修改的配置片段、原有 PATH 项、启动文件和历史不随卸载删除。
 - Windows 若报告文件占用，先退出对应会话再重试。升级在替换前被打断时保留旧文件。替换后被打断时，下一次运行安装器会根据记录完成其余步骤。安装器保留一个回退版本和少量事务状态。
 
-## 验收与推广
+## 候选验收流程
+
+以下为完整验收流程。2.0.0 正式版更新了内嵌版本号并重新编译，仅做发布校验。此前候选的跨宿主与长时测试记录不能作为本次二进制的验收结果。
 
 1. 每个平台运行 [CI](../.github/workflows/ci.yml) 里的回归，以暂存后的最终文件为被测程序。测试与候选包分开保存，报告也保留身份清单。对比相同 SHA-256，避免把其他构建的结果算入候选。
 2. Windows 使用 `python tests/windows/install_v20.py <fsh.exe> --previous <上一版 fsh.exe> --json installer.json` 做真实文件回退。CI 没有上一版文件时用独立的可执行测试夹具演练安装器，报告会区分两者。
@@ -43,6 +45,6 @@ Windows 下，直接运行交互式 Python 时，按 Ctrl+C 可让 Python 自行
 
 ## English quick start
 
-Download the Windows MSVC candidate from the CI run for the desired commit. Compare the version and SHA-256 values in `manifest.json` with the extracted executable and installer. Use PowerShell 7 to run the commands above. Omit both integration flags for an executable-only installation. The installer leaves existing Bash entries and default terminal profiles in place.
+Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) and verify its SHA-256 before extracting it. Compare the version and SHA-256 values in `manifest.json` with the extracted executable and installer. Use PowerShell 7 to run the commands above. Omit both integration flags for an executable-only installation. The installer leaves existing Bash entries and default terminal profiles in place.
 
 Keep your `.fshrc` and `.fsh_history`. To upgrade an existing manual installation, verify its SHA-256 and pass it as `-AdoptExistingSha256`. Close running copies before replacing the executable. `-Action Rollback` switches to the previous verified executable. `-Action Uninstall` removes the installer-managed files and integrations while preserving user changes. The optional `-EnableBash` entry lives in a separate directory and refuses existing PATH conflicts.
