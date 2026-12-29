@@ -44,6 +44,8 @@ pub struct Parser {
     eof_is_incomplete: bool,
     /// True when `skip_blanks` just consumed a `\\\n` line continuation at end of buffer.
     trailing_cont: bool,
+    /// Recognize # at the start of a word as a comment.
+    pub(crate) comments: bool,
     keyword_assignments: bool,
     pub(crate) keep_empty_lines: bool,
 }
@@ -95,9 +97,10 @@ pub(crate) enum Preview {
 /// Best-effort lexical spans for the editor. Positions refer to the original
 /// UTF-8 input. Neither alias expansion nor any shell evaluation runs here.
 #[cfg(windows)]
-pub(crate) fn preview(src: &str) -> Vec<(std::ops::Range<usize>, Preview)> {
+pub(crate) fn preview(src: &str, comments: bool) -> Vec<(std::ops::Range<usize>, Preview)> {
     let bytes: Vec<_> = src.char_indices().map(|(i, _)| i).chain([src.len()]).collect();
     let mut p = Parser::new(src);
+    p.comments = comments;
     let mut spans = Vec::new();
     let mut add = |a, b, kind| spans.push((bytes[a]..bytes[b], kind));
     let mut command = true;
@@ -106,7 +109,7 @@ pub(crate) fn preview(src: &str) -> Vec<(std::ops::Range<usize>, Preview)> {
         let start = p.pos;
         match c {
             ' ' | '\t' | '\r' => { p.pos += 1; continue; }
-            '#' => {
+            '#' if comments => {
                 while !matches!(p.peek(), None | Some('\n')) { p.pos += 1; }
                 add(start, p.pos, Preview::Comment);
                 continue;
@@ -218,7 +221,7 @@ pub(crate) fn preview(src: &str) -> Vec<(std::ops::Range<usize>, Preview)> {
 #[test]
 fn preview_reports_utf8_spans_from_partial_input() {
     let input = "if true; then echo 中 \"$HOME 2>text; # note";
-    let spans = preview(input);
+    let spans = preview(input, true);
     let has = |token, text| spans.iter().any(|(r, kind)| *kind == token && &input[r.clone()] == text);
     assert!(has(Preview::Keyword, "if"));
     assert!(has(Preview::Keyword, "then"));
@@ -226,7 +229,8 @@ fn preview_reports_utf8_spans_from_partial_input() {
     assert!(has(Preview::Quote, "\""));
     assert!(has(Preview::Variable, "$HOME"));
     let scanned = "echo '中' 2>file # comment";
-    let spans = preview(scanned);
+    assert!(!preview(scanned, false).iter().any(|(_, t)| *t == Preview::Comment));
+    let spans = preview(scanned, true);
     assert!(spans.iter().any(|(r, t)| *t == Preview::Redirect && &scanned[r.clone()] == "2>"));
     assert!(spans.iter().any(|(r, t)| *t == Preview::Comment && &scanned[r.clone()] == "# comment"));
 }
@@ -287,6 +291,7 @@ impl Parser {
             aliases: None,
             active_aliases: vec![],
             eof_is_incomplete: false,
+            comments: true,
             trailing_cont: false,
             keyword_assignments: false,
             keep_empty_lines: false,
@@ -684,7 +689,7 @@ impl Parser {
                         self.trailing_cont = true;
                     }
                 }
-                Some('#') => {
+                Some('#') if self.comments => {
                     while let Some(c) = self.peek() {
                         if c == '\n' {
                             break;
@@ -768,6 +773,7 @@ impl Parser {
                 Word { parts: vec![WordPart::SQ(body)] }
             } else {
                 let mut sub = Parser::new(&body);
+                sub.comments = self.comments;
                 let parts = sub.parse_parts(Mode::Heredoc, &|_| false)?;
                 Word { parts }
             };
@@ -944,7 +950,7 @@ impl Parser {
                 if self.starts_with("-p")
                     && self
                         .peek_at(2)
-                        .is_none_or(|c| matches!(c, ' ' | '\t' | '\n' | ';' | '&' | '#' | '}'))
+                        .is_none_or(|c| matches!(c, ' ' | '\t' | '\n' | ';' | '&' | '}') || (self.comments && c == '#'))
                 {
                     self.pos += 2;
                     posix = true;
@@ -964,7 +970,8 @@ impl Parser {
         }
         if time.is_some() {
             let bare_time = match self.peek() {
-                None | Some('\n') | Some('#') | Some(';') => true,
+                None | Some('\n') | Some(';') => true,
+                Some('#') if self.comments => true,
                 Some('&') => self.peek_op_at1() != Some('&'),
                 Some('}') => self.at_keyword("}"),
                 _ => false,

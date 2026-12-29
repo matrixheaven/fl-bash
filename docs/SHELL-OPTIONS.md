@@ -1,0 +1,108 @@
+# fsh 选项清单 · S02
+
+对应 [路线图 v2.0](ROADMAP-v2.0.md)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
+
+- **完整** 表示已有执行路径，覆盖表内描述的开关语义。此清单不保证所有 GNU Bash 边界都兼容。
+- **部分** 表示有行为，但只覆盖部分场景，或有平台、交互、嵌套等限制。
+- **仅识别** 表示没有控制目标行为的读取点。标为 `misc_shopt` 的行均可用 `shopt -s NAME; shopt -q NAME; echo $?; shopt -u NAME; shopt -q NAME; echo $?` 观察状态从 0 到 1。最后一列指出仍然不变的行为。`IGNORED` 连状态都不保存。
+- **拒绝** 表示不允许用该接口开启。`login_shell` 属于启动状态，另外两项涉及尚未提供的运行模式。
+
+## 入口与定位
+
+`set` 表中的短选项用 `set -字母` 开、`set +字母` 关。所有名字也能用 `set -o NAME`、`set +o NAME` 或 `shopt -so NAME`、`shopt -uo NAME`。`shopt` 表用 `shopt -s NAME`、`shopt -u NAME`。启动参数对应 `-o/+o` 和 `-O/+O`。只读和拒绝项以表内说明为准。
+
+[选项登记和查询](../src/builtins.rs)见 `set_opt_entries`、`set_opt`、`shopt_is_enabled`、`shopt`。表中读取点以 `src/` 为根，斜线后列出函数、字段或搜索词。常用入口有 [执行器](../src/shell.rs)、[展开](../src/expand.rs)、[解析器](../src/parser.rs)、[交互循环](../src/interactive/mod.rs) 和 [启动参数](../src/main.rs)。
+
+## set
+
+| 类别 | 名称 | 默认 | 入口 | 状态 | 读取点 | 行为对照 |
+|---|---|---|---|---|---|---|
+| set | `allexport` | off | `-a/+a` | 部分 | `shell.rs/set_scalar_mode` | 赋值 `X=abc` 后，`env` 出现 X。数组和属性组合另测 |
+| set | `braceexpand` | on | `-B/+B` | 完整 | `expand.rs/nobraceexpand` | `echo a{1,2}` 开时输出 a1 a2，关时保留花括号 |
+| set | `emacs` | off/on | `-o/+o` | 部分 | `interactive/mod.rs、editor.rs/edit_mode` | 交互输入 abc 后按 Ctrl+A 回行首，关闭编辑后不走该键位 |
+| set | `errexit` | off | `-e/+e` | 部分 | `shell.rs/errexit` | `false; echo after` 跳过 after。条件和复合命令另测 |
+| set | `errtrace` | off | `-E/+E` | 部分 | `shell.rs/run_func_with_traps` | `trap 'echo hit' ERR; f(){ false; :; }; f` 在函数内打印 hit |
+| set | `functrace` | off | `-T/+T` | 部分 | `shell.rs/finish_func_traps` | `trap 'echo hit' RETURN; f(){ :; }; f` 在函数返回时打印 hit |
+| set | `hashall` | on | `-h/+h` | 完整 | `shell.rs/resolve_for_execution` | 运行外部程序后 `hash -t 名称` 可查，关闭时返回 1 |
+| set | `histexpand` | off | `-H/+H` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -H; shopt -qo histexpand` 仍返回 1，`!!` 展开留给 S06 |
+| set | `history` | off/on | `-o/+o` | 部分 | `interactive/mod.rs/history_enabled` | 交互执行 `echo marker` 后用上箭头回看，关闭后不再收录新行 |
+| set | `ignoreeof` | off | `-o/+o` | 部分 | `interactive/mod.rs/ignoreeof` | 真终端空行 Ctrl+D 后继续提示，未承诺 Bash 的次数策略 |
+| set | `interactive-comments` | on | `-o/+o` | 完整 | `parser.rs/skip_blanks` | 交互下下一行 `echo a # b` 开时输出 a，关时输出 a # b |
+| set | `keyword` | off | `-k/+k` | 部分 | `parser.rs/keyword_assignments` | `env X=abc` 的尾部赋值交给 Shell 处理，可用 `echo X=abc` 对照参数消失 |
+| set | `monitor` | off | `-m/+m` | 部分 | `shell.rs/run_multi_pipeline` | 开启 lastpipe 后执行 `echo ok \| read x`，monitor 开时 x 不留在当前 Shell |
+| set | `noclobber` | off | `-C/+C` | 部分 | `shell.rs/noclobber` | 已有普通文件时 `echo x >file` 失败，`>\|file` 可覆盖 |
+| set | `noexec` | off | `-n/+n` | 部分 | `shell.rs/noexec` | `fsh -n -c 'echo hi'` 仅检查语法，无输出 |
+| set | `noglob` | off | `-f/+f` | 完整 | `expand.rs/noglob` | 存在 a.txt 时 `echo *.txt` 仍输出字面模式 |
+| set | `nolog` | off | `-o/+o` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -o nolog; shopt -qo nolog` 仍返回 1，无行为开关 |
+| set | `notify` | off | `-b/+b` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -b; shopt -qo notify` 仍返回 1，即时作业通知留给 S17 |
+| set | `nounset` | off | `-u/+u` | 部分 | `expand.rs/nounset` | `unset x; echo "$x"` 报未绑定变量，数组边界另测 |
+| set | `onecmd` | off | `-t/+t` | 部分 | `shell.rs/onecmd` | 两行脚本用 `fsh -t file` 启动，只执行首个顶层输入单元 |
+| set | `physical` | off | `-P/+P` | 部分 | `builtins.rs/physical` | `cd link; pwd` 显示物理目录，需有目录符号链接 |
+| set | `pipefail` | off | `-o/+o` | 完整 | `shell.rs/run_multi_pipeline` | `false \| true; echo $?` 从 0 变为 1 |
+| set | `posix` | off | `-o/+o` | 部分 | `builtins.rs/set_opt、source` | `set -o posix; shopt -q inherit_errexit` 返回 0，仅实现部分 POSIX 规则 |
+| set | `privileged` | off | `-p/+p` | 拒绝 | `builtins.rs/set_opt、main.rs` | `set -p` 报不支持并返回 2，状态保持关闭 |
+| set | `verbose` | off | `-v/+v` | 完整 | `shell.rs/trace_input_line` | `fsh -v -c 'echo hi'` 把输入行写到 stderr |
+| set | `vi` | off | `-o/+o` | 部分 | `interactive/editor.rs/edit_mode` | 输入 abc 后按 Esc、0、x 删除首字符，只提供部分 vi 操作 |
+| set | `xtrace` | off | `-x/+x` | 部分 | `shell.rs/trace` | `echo hi` 额外向 stderr 写执行轨迹，格式和嵌套另测 |
+
+## shopt
+
+| 类别 | 名称 | 默认 | 入口 | 状态 | 读取点 | 行为对照 |
+|---|---|---|---|---|---|---|
+| shopt | `assoc_expand_once` | off | `-s/-u` | 部分 | `shell.rs/assoc_expand_once` | `declare -A a=([x]=1); k=x; [[ -v 'a[$k]' ]]` 开时按字面键检查，范围限于相应下标路径 |
+| shopt | `autocd` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 直接输入目录名仍不切换目录 |
+| shopt | `cdable_vars` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | `d=/; cd d` 不按变量值跳转 |
+| shopt | `cdspell` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 拼错目录名时不会自动纠错 |
+| shopt | `checkhash` | off | `-s/-u` | 完整 | `shell.rs/lookup_command` | 已缓存程序被移走后，重新搜索 PATH 并执行下一份 |
+| shopt | `checkjobs` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 退出前不会因切换此项而增加作业检查 |
+| shopt | `checkwinsize` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 调整窗口后，切换此项不控制尺寸刷新 |
+| shopt | `cmdhist` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 多行 for 循环的历史合并策略不变 |
+| shopt | `complete_fullquote` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 补全含空格的路径时引用策略不变 |
+| shopt | `direxpand` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 补全 `$HOME/` 时不切换为展开目录模式 |
+| shopt | `dirspell` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | Tab 补全拼错的目录时不增加纠错 |
+| shopt | `dotglob` | off | `-s/-u` | 完整 | `expand.rs/dotglob` | 有 .hidden 时 `echo *` 包含它 |
+| shopt | `execfail` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | `exec missing_s02` 失败后的退出策略不变 |
+| shopt | `expand_aliases` | off/on | `-s/-u` | 部分 | `shell.rs/aliases_for_parser` | 定义 `alias hi='echo ok'` 后，在下一行调用 hi 会展开。交互启动默认开启 |
+| shopt | `extdebug` | off | `-s/-u` | 部分 | `shell.rs/run_func_with_traps` | DEBUG trap 返回非零时可跳过命令，未实现全套调试器行为 |
+| shopt | `extglob` | off | `-s/-u` | 部分 | `parser.rs/EXTGLOB、expand.rs/extglob` | 在下一行 `echo @(a\|b)` 匹配文件 a 和 b。解析开关仍有进程级状态 |
+| shopt | `extquote` | on | `-s/-u` | 完整 | `expand.rs/expand_parts` | x 未设置时，`echo "${x:-$'a\tb'}"` 开时解码制表符 |
+| shopt | `failglob` | off | `-s/-u` | 完整 | `expand.rs/failglob` | 无匹配时 `echo absent_s02*` 报错并阻止命令执行 |
+| shopt | `force_fignore` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 设置 FIGNORE 后，补全只剩被忽略项时策略不变 |
+| shopt | `globasciiranges` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | `echo [a-z]*` 的范围规则不随开关变化 |
+| shopt | `globskipdots` | on | `-s/-u` | 完整 | `expand.rs/globskipdots` | 关闭后 `echo .*` 可包含 . 和 ..，需未设置 GLOBIGNORE |
+| shopt | `globstar` | off | `-s/-u` | 部分 | `expand.rs/globstar` | `echo **/a.txt` 可跨多层目录匹配，链接与深度边界另测 |
+| shopt | `gnu_errfmt` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 执行不存在的命令时错误格式不变 |
+| shopt | `histappend` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 切换后退出会话，历史文件写入策略不变 |
+| shopt | `hostcomplete` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 输入 `@host` 按 Tab 不增加主机名来源 |
+| shopt | `huponexit` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 退出登录 Shell 时不增加挂断信号 |
+| shopt | `inherit_errexit` | off | `-s/-u` | 完整 | `expand.rs/inherit_errexit` | `set -e; x=$(false; echo ok)` 的子 Shell 在 false 处退出 |
+| shopt | `interactive_comments` | on | `-s/-u` | 完整 | `parser.rs/skip_blanks、interactive/editor.rs/draw` | 交互关闭后 `echo a # b` 保留 # b，编辑器也不标为注释 |
+| shopt | `lastpipe` | off | `-s/-u` | 完整 | `shell.rs/run_multi_pipeline` | 关闭 monitor 时 `echo ok \| read x` 让当前 Shell 的 x 为 ok |
+| shopt | `lithist` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 多行历史记录的换行保留策略不变 |
+| shopt | `localvar_inherit` | off | `-s/-u` | 部分 | `builtins.rs/declare、shell.rs/localvar_inherit` | `x=out; f(){ local x; echo "$x"; }; f` 输出 out |
+| shopt | `localvar_unset` | off | `-s/-u` | 部分 | `shell.rs/unset_raw` | `x=global; f(){ local x=local; g; echo "${x-unset}"; }; g(){ unset x; }; f` 关时输出 global，开时输出 unset |
+| shopt | `login_shell` | off | `-s/-u` | 拒绝 | `main.rs/startup.login、builtins.rs/shopt` | `shopt -s login_shell` 返回 1，`fsh -l` 启动时才置位 |
+| shopt | `mailwarn` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 读取邮箱后不增加邮件已读通知 |
+| shopt | `no_empty_cmd_completion` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 空行按 Tab 的候选策略不变 |
+| shopt | `nocaseglob` | off | `-s/-u` | 部分 | `expand.rs/nocaseglob` | 仅有 A.txt 时 `echo a*.txt` 可匹配它，大小写敏感文件系统上对照 |
+| shopt | `nocasematch` | off | `-s/-u` | 部分 | `shell.rs/eval_cond、expand.rs/nocasematch` | `[[ A == a ]]` 返回 0，替换模式也读取此项 |
+| shopt | `noexpand_translation` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | `echo $"abc"` 的翻译与引用处理不变 |
+| shopt | `nullglob` | off | `-s/-u` | 完整 | `expand.rs/nullglob` | 无匹配时 `set -- absent_s02*; echo $#` 从 1 变为 0 |
+| shopt | `patsub_replacement` | on | `-s/-u` | 完整 | `expand.rs/patsub_replacement` | `x=abc; echo "${x/b/[&]}"` 开时打印 a[b]c，关时打印 a[&]c |
+| shopt | `progcomp` | on | `-s/-u` | 部分 | `interactive/programmable.rs/progcomp` | 注册 `complete -W 'a b' demo` 后输入 demo 和空格，Tab 出现自定义候选 |
+| shopt | `progcomp_alias` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 通过别名调用时不会因开关而继承原命令补全 |
+| shopt | `promptvars` | on | `-s/-u` | 部分 | `interactive/prompt.rs/promptvars` | `PS1='$USER> '` 开时展开变量，受提示符实现范围限制 |
+| shopt | `restricted_shell` | off | `-s/-u` | 拒绝 | `builtins.rs/shopt、main.rs` | `shopt -s restricted_shell` 返回 1，再查仍关闭 |
+| shopt | `shift_verbose` | off | `-s/-u` | 完整 | `builtins.rs/shift` | `set -- a; shift 3` 仍返回 1，新增越界诊断，参数不变 |
+| shopt | `sourcepath` | on | `-s/-u` | 完整 | `builtins.rs/source` | 当前目录无脚本时 `source demo` 开时能找到 PATH 中的 demo |
+| shopt | `strict_line_endings` | off | `-s/-u` | 部分 | `shell.rs/strip_data_cr、expand.rs` | Windows 上 `x=$(printf 'a\r\n')` 开时保留 CR，非 Windows 无此转换 |
+| shopt | `varredir_close` | off | `-s/-u` | 完整 | `shell.rs/varredir_close` | `: {fd}>file; echo ok >&"$fd"` 第二条因描述符已关闭而失败 |
+| shopt | `xpg_echo` | off | `-s/-u` | 完整 | `builtins.rs/echo_impl` | `echo 'a\tb'` 不加 -e 也输出制表符 |
+
+## 升级与迁移
+
+- `shift_verbose` 默认关闭。启用后如有脚本靠 stderr 为空判成功，改为检查返回值，或在可预期的越界前先检查 `$#`。省略计数时诊断不带数字。负数仍单独报错。
+- `interactive-comments` 和 `interactive_comments` 共享状态，同时反映到 `SHELLOPTS` 和 `BASHOPTS`。曾关闭该选项又依赖行尾注释的交互配置应恢复 `shopt -s interactive_comments`。要传字面井号请引用 `'#'`。已解析的同一行不追溯修改，非交互脚本始终识别注释。
+- 以前 `set -p` 会静默成功，`shopt -s restricted_shell` 可能显示已受限。现在启动参数 `-p`、`-r`、`--restricted`、`-o privileged`、`-O restricted_shell` 和以 rbash 文件名启动都在运行用户命令前返回 2。运行中 `set` 拒绝时返回 2，`shopt` 返回 1。脚本如需隔离必须使用宿主权限控制并在失败时停止。仅为复原关闭状态可用 `set +p` 和 `shopt -u restricted_shell`。
+
+[黑盒回归](../tests/compat_regressions.rs)中 `s02_option_inventory_matches_both_startup_modes` 核对两种启动方式的完整选项列表和默认值。`s02_option_round_trips` 逐项核对可写入口及仅识别项，noexec 通过启动时切换验证。行为例子来自源码审计与针对性探针，未逐项自动执行所有终端和文件系统场景。

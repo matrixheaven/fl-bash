@@ -822,6 +822,7 @@ pub struct SetOpts {
     pub allexport: bool,
     pub nobraceexpand: bool,
     pub nohash: bool,
+    pub no_interactive_comments: bool,
     pub monitor: bool,
     pub physical: bool,
     pub ignoreeof: bool,
@@ -864,6 +865,10 @@ impl std::ops::DerefMut for Opts {
 impl Opts {
     pub fn strip_data_cr(&self) -> bool {
         path::IS_WIN && !self.strict_line_endings
+    }
+
+    pub fn comments_enabled(&self) -> bool {
+        !self.interactive || !self.no_interactive_comments
     }
 
     pub fn history_enabled(&self) -> bool {
@@ -2238,6 +2243,7 @@ impl Shell {
             loop {
                 parser.set_aliases(self.aliases_for_parser());
                 parser.set_keyword_assignments(self.opts.keyword);
+                parser.comments = self.opts.comments_enabled();
                 parser.keep_empty_lines = self.opts.onecmd && file_top && self.source_depth == 0;
                 let before = self.opts.verbose.then(|| parser.source_line());
                 let parsed = parser.parse_next_line();
@@ -2340,6 +2346,7 @@ impl Shell {
                 let mut parser = crate::parser::Parser::new_with_line(&pending, start_line);
                 parser.set_aliases(self.aliases_for_parser());
                 parser.set_keyword_assignments(self.opts.keyword);
+                parser.comments = self.opts.comments_enabled();
                 parser.keep_empty_lines = self.opts.onecmd;
                 parser.set_eof_is_incomplete(!eof);
                 let mut parsed_items: Vec<Vec<ListItem>> = vec![];

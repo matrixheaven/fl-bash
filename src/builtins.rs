@@ -111,6 +111,13 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
                 },
             };
             if n > sh.pos.len() {
+                if sh.opts.shopt_enabled("shift_verbose") {
+                    if let Some(arg) = args.first() {
+                        sh.err_kv2(io, "shift", arg, "shift count out of range");
+                    } else {
+                        sh.err_kv(io, "shift", "shift count out of range");
+                    }
+                }
                 1
             } else {
                 sh.pos.drain(..n);
@@ -3791,6 +3798,7 @@ const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend +extquote +progcomp
 pub fn shopt_is_enabled(opts: &crate::shell::Opts, name: &str) -> bool {
     match name {
         "login_shell" => opts.login_shell,
+        "interactive_comments" => !opts.no_interactive_comments,
         "strict_line_endings" => opts.strict_line_endings,
         "nullglob" => opts.nullglob,
         "dotglob" => opts.dotglob,
@@ -3823,7 +3831,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 27] {
         ("histexpand", false),
         ("history", sh.opts.history_enabled()),
         ("ignoreeof", sh.opts.ignoreeof),
-        ("interactive-comments", true),
+        ("interactive-comments", !sh.opts.no_interactive_comments),
         ("keyword", sh.opts.keyword),
         ("monitor", sh.opts.monitor),
         ("noclobber", sh.opts.noclobber),
@@ -3882,10 +3890,21 @@ pub fn bashopts_string(sh: &Shell) -> String {
     names.join(":")
 }
 
+pub fn option_error(name: &str) -> &'static str {
+    match name {
+        "r" | "restricted" | "restricted_shell" => "restricted mode is not supported",
+        "p" | "privileged" => "privileged mode is not supported",
+        _ if name.len() == 1 => "invalid option",
+        _ => "invalid option name",
+    }
+}
+
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
     use crate::interactive::EditMode;
-    const IGNORED: &str = "notify b interactive-comments histexpand H nolog privileged p";
+    const IGNORED: &str = "notify b histexpand H nolog";
     match name {
+        "interactive-comments" => sh.opts.no_interactive_comments = !on,
+        "privileged" | "p" if !on => {}
         "hashall" | "h" => sh.opts.nohash = !on,
         "errexit" | "e" => sh.opts.errexit = on,
         "errtrace" | "E" => sh.opts.errtrace = on,
@@ -3953,7 +3972,7 @@ fn set_builtin(sh: &mut Shell, args: &[String], io: &Io) -> R<i32> {
                     match args.get(i) {
                         Some(name) => {
                             if !set_opt(sh, name, on) {
-                                sh.err_kv2(io, "set", &(name), "invalid option name");
+                                sh.err_kv2(io, "set", name, option_error(name));
                                 return Ok(2);
                             }
                         }
@@ -3968,7 +3987,7 @@ fn set_builtin(sh: &mut Shell, args: &[String], io: &Io) -> R<i32> {
                         }
                     }
                 } else if !set_opt(sh, c.encode_utf8(&mut [0; 4]), on) {
-                    sh.errf(io, format_args!("set: -{}: invalid option", c));
+                    sh.errf(io, format_args!("set: -{}: {}", c, option_error(c.encode_utf8(&mut [0; 4]))));
                     return Ok(2);
                 }
             }
@@ -4043,7 +4062,7 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         for n in names {
             if let Some(v) = on {
                 if !set_opt(sh, n, v) {
-                    sh.err_kv2(io, "shopt", &(n), "invalid option name");
+                    sh.err_kv2(io, "shopt", &n, option_error(n));
                     st = 1;
                 }
                 continue;
@@ -4057,7 +4076,7 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                     if !v { st = 1; }
                 }
                 None => {
-                    sh.err_kv2(io, "shopt", &(n), "invalid option name");
+                    sh.err_kv2(io, "shopt", &n, option_error(n));
                     st = 1;
                 }
             }
@@ -4126,6 +4145,17 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                 continue;
             }
             if let Some(v) = on {
+                if n == "interactive_comments" {
+                    sh.opts.no_interactive_comments = !v;
+                    continue;
+                }
+                if n == "restricted_shell" {
+                    if v {
+                        sh.err_kv2(io, "shopt", &n, option_error(n));
+                        st = 1;
+                    }
+                    continue;
+                }
                 if n == "extglob" {
                     crate::parser::EXTGLOB.store(v, std::sync::atomic::Ordering::Relaxed);
                 }
@@ -4418,7 +4448,7 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             "posix" => sh.opts.posix,
             "functrace" => sh.opts.functrace,
             "hashall" => !sh.opts.nohash,
-            "interactive-comments" => true,
+            "interactive-comments" => !sh.opts.no_interactive_comments,
             "history" => sh.opts.history_enabled(),
             "ignoreeof" => sh.opts.ignoreeof,
             "emacs" => sh.opts.edit_mode.emacs(sh.opts.interactive),

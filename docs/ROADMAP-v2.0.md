@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S02**　先实现 `shift_verbose` 和 `interactive_comments`，再逐项核对选项的可观察行为。
+> **下一项 S03**　按名称查帮助，先覆盖 `help -s cd`、`help clear` 和未知主题的退出状态。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -50,7 +50,13 @@
 
   **缓存性能**　Windows Ryzen 7 9850X3D，PowerShell 下非交互运行，`cargo build --release --locked -j 2`。PATH 前放 48 个空目录，最后放 System32，每轮在同一 Shell 执行 40 次 `cmd /d /c echo ok`，核对全部输出。三组轮换顺序各测 6 轮，中位数为旧版默认 351.3 ms、新版默认 345.5 ms、新版关闭 786.6 ms。默认性能未见明显退化。SHA-256 前缀 `565330caf730ae27` → `7a419978abf77f2d`，体积增加 1,536 字节。本地原始记录在 `target/s01-bench.txt`、`target/s01-final.log`、`target/s01-native.json`。
 
-- [ ] **S02　逐项清点只存状态的选项。** 先实现 `shift_verbose` 和 `interactive_comments`。给 `set`、`shopt` 每一项记录默认值、开关入口、读取状态的位置和一个改变可观察行为的例子。区分完整、部分、仅识别、拒绝四种状态。`notify`、`histexpand` 分别跟 S17、S06。对未提供的限制模式明确诊断，不能让脚本误以为已经受限。兼容行为有变动时列出迁移方式。
+- [x] **S02　逐项清点只存状态的选项。** 先实现 `shift_verbose` 和 `interactive_comments`。给 `set`、`shopt` 每一项记录默认值、开关入口、读取状态的位置和一个改变可观察行为的例子。区分完整、部分、仅识别、拒绝四种状态。`notify`、`histexpand` 分别跟 S17、S06。对未提供的限制模式明确诊断，不能让脚本误以为已经受限。兼容行为有变动时列出迁移方式。
+  **验收记录 · 2026-12-29**　[选项清单与迁移说明](SHELL-OPTIONS.md)覆盖 `set` 27 项和 `shopt` 49 项，按入口计完整 20、部分 29、仅识别 24、拒绝 3。拒绝项包括启动时才能确定的 `login_shell`。仅识别项中的 `notify` 归 S17、`histexpand` 归 S06。
+
+  `shift_verbose` 启用后越界返回 1、保留参数并报告计数。交互模式用 `shopt -u interactive_comments` 后，下一行 `echo a # b` 输出 `a # b`，用 `set -o interactive-comments` 恢复后输出 `a`。非交互脚本始终输出 `a`。未实现的受限和特权模式在启动时拒绝，在运行时返回失败，不能用作隔离措施。
+
+  [黑盒回归](../tests/compat_regressions.rs)的 `s02_` 用例逐项核对两种启动方式的默认值、开关与查询，并覆盖交互标准输入、越界和拒绝路径。Windows 本地单元测试 75 项、兼容回归 106 项和 Git Bash 语义对照通过。未跑 Linux 或真实终端逐项手测。
+
 - [ ] **S03　按名称查帮助。** 保留无参数 `help` 列表。`help -s cd` 只显示实际支持的语法，`help clear` 说明 `-x` 和 Ctrl+L，未知主题经 stderr 报错并返回 1。首批覆盖目录、选项、历史、作业、`read`、`type`、`bind`、`complete` 和 Windows 清屏命令。帮助列出的选项逐条执行验证。`type -a` 继续区分别名、函数、内建命令、内置工具和外部程序。
 
 **第一批完成条件。** 前四行差异有自动化回归，核对输出、退出码和实际副作用。同名程序测试仅修改子进程的 PATH。默认开启缓存时，在同一台机器上对比改动前后重复启动外部程序的延迟。

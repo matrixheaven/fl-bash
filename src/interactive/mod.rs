@@ -291,6 +291,7 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         parser.set_eof_is_incomplete(!eof);
         parser.set_aliases(sh.aliases_for_parser());
         parser.set_keyword_assignments(sh.opts.keyword);
+        parser.comments = sh.opts.comments_enabled();
         parser.keep_empty_lines = sh.opts.onecmd;
         let mut groups = Vec::new();
         let error = loop {

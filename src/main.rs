@@ -71,6 +71,11 @@ fn main() {
     let mut args = std::env::args_os().map(|os| shell::encode_os_str(&os, inherited_encoded));
     let argv0 = args.next().unwrap_or_default();
     let base = argv0.rsplit(['/', '\\']).next().unwrap_or("").trim_end_matches(".exe");
+    let invocation = base.trim_start_matches('-');
+    if invocation.eq_ignore_ascii_case("rbash") || invocation.eq_ignore_ascii_case("rbash.exe") {
+        eprintln!("flash-sh: rbash: {}", builtins::option_error("restricted"));
+        std::process::exit(2);
+    }
     // Multi-call mode: FLASH_SH_APPLET passes the name as the first argument.
     if applet || (base != "flash-sh" && applets::has(base)) {
         std::env::remove_var("FLASH_SH_APPLET");
@@ -195,6 +200,10 @@ fn main() {
                     std::process::exit(2);
                 }));
             }
+            "--restricted" | "--privileged" => {
+                eprintln!("flash-sh: {}: {}", a, builtins::option_error(&a[2..]));
+                std::process::exit(2);
+            }
             "--posix" => { builtins::set_opt(&mut sh, "posix", true); }
             s if s.starts_with(['-', '+']) && s.len() > 1 => {
                 let on = s.starts_with('-');
@@ -216,12 +225,12 @@ fn main() {
                                     std::process::exit(2);
                                 }
                             } else if c == 'O' || !builtins::set_opt(&mut sh, &name, on) {
-                                eprintln!("flash-sh: {}: invalid option name", name);
+                                eprintln!("flash-sh: {}: {}", name, builtins::option_error(&name));
                                 std::process::exit(2);
                             }
                         }
                         _ if !builtins::set_opt(&mut sh, c.encode_utf8(&mut [0; 4]), on) => {
-                            eprintln!("flash-sh: {}: invalid option", a);
+                            eprintln!("flash-sh: {}: {}", a, builtins::option_error(c.encode_utf8(&mut [0; 4])));
                             std::process::exit(2);
                         }
                         _ => {}

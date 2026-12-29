@@ -200,7 +200,7 @@ impl Features<'_> {
             }
             if self.settings.highlight && line.text.len() <= 8192 {
                 let mut commands = 0;
-                decor.spans = crate::parser::preview(&line.text).into_iter().map(|(range, token)| {
+                decor.spans = crate::parser::preview(&line.text, sh.opts.comments_enabled()).into_iter().map(|(range, token)| {
                     let invalid = if token == Preview::Command && commands < 16 {
                         commands += 1;
                         self.session.as_mut().is_some_and(|s| s.unknown_command(sh, &line.text[range.clone()]))

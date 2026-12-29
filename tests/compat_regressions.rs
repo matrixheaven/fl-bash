@@ -1812,6 +1812,139 @@ shopt -s nocasematch; [[ abc =~ ^ABC$ ]]; echo "re1=$?"
 }
 
 #[test]
+fn s02_option_inventory_matches_both_startup_modes() {
+    let w = Work::new();
+    let doc = include_str!("../docs/SHELL-OPTIONS.md");
+    for interactive in [false, true] {
+        for (group, cmd) in [("set", "set -o"), ("shopt", "shopt")] {
+            let mut expected = String::new();
+            let prefix = format!("| {group} |");
+            for line in doc.lines().filter(|line| line.starts_with(&prefix)) {
+                let cols: Vec<_> = line.split('|').map(str::trim).collect();
+                let name = cols[2].trim_matches('`');
+                let state = if interactive { cols[3].split('/').next_back() } else { cols[3].split('/').next() }.unwrap();
+                assert!(matches!(cols[5], "完整" | "部分" | "仅识别" | "拒绝"), "{line}");
+                assert!(!cols[4].is_empty() && !cols[6].is_empty() && !cols[7].is_empty(), "{line}");
+                expected.push_str(&format!("{name:<15}\t{state}\n"));
+            }
+            let flag = if interactive { "-ic" } else { "-c" };
+            w.check(&["--noprofile", "--norc", flag, cmd], 0, &expected);
+        }
+    }
+}
+
+#[test]
+fn s02_option_round_trips() {
+    let w = Work::new();
+    for line in include_str!("../docs/SHELL-OPTIONS.md").lines() {
+        let cols: Vec<_> = line.split('|').map(str::trim).collect();
+        if !matches!(cols.get(1), Some(&"set" | &"shopt")) || cols[5] == "拒绝" {
+            continue;
+        }
+        let name = cols[2].trim_matches('`');
+        if name == "noexec" {
+            // Once enabled, the shell cannot run a query.
+            w.check(&["-o", name, "-c", "echo unexpected"], 0, "");
+            w.check(&["-o", name, "+o", name, "-c", "echo executed"], 0, "executed\n");
+            continue;
+        }
+        let (enable, disable, query) = if cols[1] == "set" {
+            ("set -o", "set +o", "shopt -qo")
+        } else {
+            ("shopt -s", "shopt -u", "shopt -q")
+        };
+        let script = format!(
+            "{enable} {name} || exit 2; if {query} {name}; then echo on; else echo off; fi; \
+             {disable} {name} || exit 2; if {query} {name}; then echo on; else echo off; fi"
+        );
+        let ignored = cols[1] == "set" && cols[5] == "仅识别";
+        w.check(&["-c", &script], 0, if ignored { "off\noff\n" } else { "on\noff\n" });
+    }
+}
+
+#[test]
+fn s02_shift_verbose_preserves_parameters() {
+    let w = Work::new();
+    let out = w.check(&["-c", r#"
+set -- foo
+shift 2; echo "$? $1"
+shopt -s shift_verbose
+shift 03; echo "$? $1"
+shift -- 1; echo "$? $#"
+shift; echo $?
+shopt -u shift_verbose
+shift; echo $?
+"#], 0, "1 foo\n1 foo\n0 0\n1\n1\n");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(err.matches("shift count out of range").count(), 2, "{err}");
+    assert!(err.contains("shift: 03: shift count out of range"), "{err}");
+    assert!(err.contains("shift: shift count out of range"), "{err}");
+}
+
+#[test]
+fn s02_interactive_comments_shared_state() {
+    let w = Work::new();
+    let script = r#"
+echo start # hidden
+shopt -u interactive_comments
+echo a # visible
+[[ -o interactive-comments ]] || echo off
+shopt -qo interactive-comments || echo off
+case :$SHELLOPTS:$BASHOPTS: in *:interactive-comments:*|*:interactive_comments:*) echo leak;; esac
+eval 'echo nested # literal'
+set -o interactive-comments
+shopt -q interactive_comments && echo b # hidden
+set +o interactive-comments
+echo c#d '#' \# # visible
+shopt -so interactive-comments
+echo end # hidden
+"#;
+    w.check(&["--noprofile", "--norc", "-ic", script], 0,
+        "start\na # visible\noff\noff\nnested # literal\nb\nc#d # # # visible\nend\n");
+    w.check(&["-c", script], 0, "start\na\noff\noff\nnested\nb\nc#d # #\nend\n");
+    // The incremental stdin reader configures its own parser for each input.
+    w.write("input", "shopt -u interactive_comments\necho hello # literal\nset -o interactive-comments\necho ok # hidden\n");
+    let piped = Command::new(env!("CARGO_BIN_EXE_flash-sh"))
+        .args(["--noprofile", "--norc", "-i"])
+        .env_remove("FLASH_SH_APPLET")
+        .env("HISTFILE", w.0.join("history"))
+        .current_dir(&w.0)
+        .stdin(fs::File::open(w.0.join("input")).unwrap())
+        .output().unwrap();
+    assert!(piped.status.success(), "{piped:?}");
+    assert_eq!(piped.stdout, b"hello # literal\nok\n");
+    w.check(&["--norc", "+O", "interactive_comments", "-ic", "echo # ok"], 0, "# ok\n");
+}
+
+#[test]
+fn s02_unsupported_modes_never_claim_protection() {
+    let w = Work::new();
+    let rbash = w.0.join(if cfg!(windows) { "RBASH.EXE" } else { "rbash" });
+    fs::copy(env!("CARGO_BIN_EXE_flash-sh"), &rbash).unwrap();
+    let out = Command::new(rbash).args(["-c", "echo unexpected"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("restricted mode is not supported"));
+    for flags in [&["-r"][..], &["--restricted"], &["-p"], &["-o", "privileged"], &["-O", "restricted_shell"]] {
+        let mut args = flags.to_vec();
+        args.extend(["-c", "echo unexpected"]);
+        let out = w.check(&args, 2, "");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("mode is not supported"), "{out:?}");
+    }
+    let out = w.check(&["-c", r#"
+set -p; echo $?
+set -o privileged; echo $?
+set -r; echo $?
+shopt -so privileged; echo $?
+shopt -s restricted_shell; echo $?
+shopt -q restricted_shell || echo unrestricted
+[[ -o privileged ]] || echo unprivileged
+set +p && shopt -u restricted_shell
+"#], 0, "2\n2\n2\n1\n1\nunrestricted\nunprivileged\n");
+    assert_eq!(String::from_utf8_lossy(&out.stderr).matches("mode is not supported").count(), 5);
+}
+
+#[test]
 fn hashall_option_state_and_disabled_builtins() {
     let w = Work::new();
     let script = r#"
