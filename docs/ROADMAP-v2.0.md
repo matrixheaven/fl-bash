@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S20**　命令解析和实际执行一致。
+> **下一项 I09**　在同一候选构建上复核三种宿主的中文输入与宽字符。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -170,9 +170,34 @@ REPLY=old; y=${| REPLY=new; }; echo "$REPLY/$y"
 
 ## 第六批 · Windows 路径和原生程序可预测
 
-- [ ] **S20　命令解析和实际执行一致。** 临时目录内构造同名函数、内建命令、内置工具、`.exe`、`.cmd` 和 `.ps1`。分别检查 `type -a`、`command -v`、`command`、`env`、`xargs` 和 `find -exec` 各自应跳过的层。显式路径必须命中所指文件。覆盖 PATH 与 PATHEXT 顺序、空项、当前目录变化及 `FLASH_SH_SELF_SH` 开关。保留 `fsh.exe` 独立安装名。
-- [ ] **S21　参数传递可逐项核对。** 扩展 [argv 探针](../tests/windows/argv_v15.rs)。原生程序、批处理和 PowerShell 脚本分别验证空参数、双引号、末尾反斜杠、中文、Emoji、`%`、`!`、`&`、长参数和超长命令行。路径转换只应用到明确匹配的参数。URL、正则和看起来像盘符的普通文本都要有反例。无法无损传递的组合要说明限制，超长输入不得静默截断。
-- [ ] **S22　目录状态一致。** 测试 `cd -`、`CDPATH`、`pushd/popd/dirs`、`pwd -L/-P`、驱动器相对路径、联接、UNC 与已删除目录。成功后对比 `PWD`、`OLDPWD`、提示符、补全根目录和原生子程序得到的工作目录。失败时目录栈与先前状态不变。没有可用共享时，UNC 实际访问记为未测。
+- [x] **S20　命令解析和实际执行一致。** 临时目录内构造同名函数、内建命令、内置工具、`.exe`、`.cmd` 和 `.ps1`。分别检查 `type -a`、`command -v`、`command`、`env`、`xargs` 和 `find -exec` 各自应跳过的层。显式路径必须命中所指文件。覆盖 PATH 与 PATHEXT 顺序、空项、当前目录变化及 `FLASH_SH_SELF_SH` 开关。保留 `fsh.exe` 独立安装名。
+- [x] **S21　参数传递可逐项核对。** 扩展 [argv 探针](../tests/windows/argv_v15.rs)。原生程序、批处理和 PowerShell 脚本分别验证空参数、双引号、末尾反斜杠、中文、Emoji、`%`、`!`、`&`、长参数和超长命令行。路径转换只应用到明确匹配的参数。URL、正则和看起来像盘符的普通文本都要有反例。无法无损传递的组合要说明限制，超长输入不得静默截断。
+- [x] **S22　目录状态一致。** 测试 `cd -`、`CDPATH`、`pushd/popd/dirs`、`pwd -L/-P`、驱动器相对路径、联接、UNC 与已删除目录。成功后对比 `PWD`、`OLDPWD`、提示符、补全根目录和原生子程序得到的工作目录。失败时目录栈与先前状态不变。没有可用共享时，UNC 实际访问记为未测。
+
+### S20–S22 验证记录
+
+实现与测试见 `712d341`。本地发布构建 SHA-256 为 `70C56BC9EE252E560B411ADBD415BE7C6338B7EEB7C5206558BE23F8F8081BCF`。[原生工作流](../tests/windows/native_v15.py)在默认模式和 `FLASH_SH_NO_INPROC=1` 下均通过，含真实 PowerShell 7 和 ConPTY。另通过启动配置测试及 6 项 Rust 定向回归。复跑命令如下。
+
+```powershell
+python tests/windows/native_v15.py target/release/flash-sh.exe --pwsh "$PSHOME\pwsh.exe" --json target/s20-s22.json
+python tests/interactive/startup.py target/release/flash-sh.exe
+cargo test -j 2 --test compat_regressions -- hashall v106_f938ce1 s03_directories windows_walks_parent windows_directory_operands --test-threads=1
+```
+
+**S20**　原来关闭自托管并运行外部 bash 后，再开启仍会命中旧路径。命令缓存现在核对 `FLASH_SH_SELF_SH`，切换 0 → 1 → 0 实测依次执行外部探针、当前 fsh、外部探针。`fsh.exe` 保留独立名称。普通 PATH 与精简 PATH 均验证了临时安装，未修改系统 Bash。Windows 跳过空 PATH 项，用 `.` 显式搜索当前目录。先按目录，再按 PATHEXT 选择，`type -a` 每个目录列首个命中。
+
+| 入口 | 同名 echo | 同名 cat |
+|---|---|---|
+| 直接运行、`command -v` | 函数 | 函数 |
+| `command`、`xargs`、`find -exec` | 内建命令 | 内置工具 |
+| `env` | PATH 中的程序 | 内置工具 |
+| 显式指定文件 | 直接执行指定的 .exe、.cmd 或 .ps1 | 同左 |
+
+**S21**　修复前超长批处理交给 CMD 报错，超长 PowerShell 命令只给系统错误 206。现在按最终引号和转义后的 UTF-16 单元数检查，批处理保守限制为整条命令 8191，其他进程为含结尾 NUL 的 32767。超限在启动前报错并返回 126。原生和 PowerShell 逐项比对数量与 UTF-8 字节，覆盖首尾空参数和 4096 字符长参数。批处理的 `%1` 保留外层引号，内嵌双引号会双写，带空格的尾反斜杠会加倍。`%*` 转发测试覆盖空值、中文、Emoji、尾反斜杠、百分号、感叹号和与号。脚本自行启用延迟展开、再次解析或剥离引号时不能保证无损。URL、正则与盘符样式文本反例保持原样。与真实路径同形的文本可用 `MSYS2_ARG_CONV_EXCL` 排除。
+
+**S22**　原来无参数 `pushd` 失败会丢栈顶，`OLDPWD` 只读时可能报错却已切换目录。现在先检查目录变量，切换成功才更新栈。只读、循环引用、整数或强制大小写的目录变量会阻止相应写入。CDPATH 识别 Windows 盘符和分号。实测 `cd -`、驱动器相对路径、联接的逻辑与物理路径以及原生子进程 cwd 和环境变量。ConPTY 验证进栈、失败和出栈后的提示符与 Tab 补全。当前目录被删除后，`pwd -L` 保留逻辑路径，`pwd -P` 和对应命令替换报错返回 1，默认逻辑模式可用 `cd ..` 恢复。
+
+**未测范围**　无可用共享，真实 UNC 访问未测。可给原生工作流追加 `--unc-root` 和已有可写共享路径。主机未授予符号链接创建权限，跳过符号链接，目录联接已通过。
 
 <a id="verify"></a>
 
