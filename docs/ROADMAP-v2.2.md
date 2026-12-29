@@ -1,6 +1,6 @@
 # fsh 路线图 v2.2 · 让选项真正影响行为
 
-> **下一项 [S40](#third)**　已完成[第一批 S30–S34](#results)和[第二批 S35–S39](#results2)。接下来验证 `hostcomplete` 的本地候选。有真实终端时可并行预检 [V01–V03](#release)。
+> **下一项 [S44](#partial)**　已完成[第一批](#results)、[第二批](#results2)和[第三批](#results3)。起点 14 项中 13 项已有行为，`nolog` 仅做状态兼容。有真实终端时可并行预检 [V01–V03](#release)。
 >
 > 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，勾选项表示该阶段已验收，不改变现有程序版本和选项默认值。
 
@@ -97,10 +97,29 @@ Windows x64，NTFS，系统区域 zh-CN，Git Bash 5.3.20。提交 `1f920fc`，`
 
 ## 第三批 · 依赖能力与兼容占位
 
-- [ ] **S40　`hostcomplete`（默认开）**　从临时 `HOSTFILE` 读取本地主机名和别名，覆盖注释、重复、切换文件、缺失文件、`user@` 和普通含 @ 文件名。关闭后不注入主机候选，其他文件与可编程补全仍可用。测试不发起网络请求。
-- [ ] **S41　`noexpand_translation`（默认关）**　先核对 `$"..."`、TEXTDOMAIN、TEXTDOMAINDIR 和 LC_MESSAGES。构造离线消息目录，译文含 `$name` 和空格。翻译命中时验证开启后按单引号语义保留字面量，关闭时对照双引号语义。无译文、C 区域、普通双引号各做反例。缺少翻译后端时先评估单文件体积和依赖。
-- [ ] **S42　`mailwarn`（默认关）**　用显式配置的临时 MAIL 或 MAILPATH 文件验证 MAILCHECK 周期、已读提醒和去重。区分新邮件与已访问事件，核对关闭、轮换、不可读和访问时间不更新的文件系统。用可控时间戳复现，避免常驻线程和空闲扫描。
-- [ ] **S43　`set -o nolog`（默认关）**　补齐状态兼容。将忽略路径改成可读写状态，对照 `set -o`、`set +o`、`shopt -qo`、`SHELLOPTS`、启动参数和子 Shell。上表应得到 1 → 0 → 1。切换前后 `history`、HISTFILE 和执行跟踪保持不变。帮助中明确它不提供隐私保护，单独统计状态验收。
+- [x] **S40　`hostcomplete`（默认开）**　从临时 `HOSTFILE` 读取本地主机名和别名，覆盖注释、重复、切换文件、缺失文件、`user@` 和普通含 @ 文件名。关闭后不注入主机候选，其他文件与可编程补全仍可用。测试不发起网络请求。
+- [x] **S41　`noexpand_translation`（默认关）**　先核对 `$"..."`、TEXTDOMAIN、TEXTDOMAINDIR 和 LC_MESSAGES。构造离线消息目录，译文含 `$name` 和空格。翻译命中时验证开启后按单引号语义保留字面量，关闭时对照双引号语义。无译文、C 区域、普通双引号各做反例。缺少翻译后端时先评估单文件体积和依赖。
+- [x] **S42　`mailwarn`（默认关）**　用显式配置的临时 MAIL 或 MAILPATH 文件验证 MAILCHECK 周期、已读提醒和去重。区分新邮件与已访问事件，核对关闭、轮换、不可读和访问时间不更新的文件系统。用可控时间戳复现，避免常驻线程和空闲扫描。
+- [x] **S43　`set -o nolog`（默认关）**　补齐状态兼容。将忽略路径改成可读写状态，对照 `set -o`、`set +o`、`shopt -qo`、`SHELLOPTS`、启动参数和子 Shell。上表应得到 1 → 0 → 1。切换前后 `history`、HISTFILE 和执行跟踪保持不变。帮助中明确它不提供隐私保护，单独统计状态验收。
+
+<a id="results3"></a>
+
+### 第三批验收 · 2026-12-30
+
+Windows x64、NTFS、Git Bash 5.3.20。提交 `7b74b67`，`cargo build --release --locked -j 2`。本地 `flash-sh.exe` 为 4,424,704 字节，较第二批增加 13,824 字节，SHA-256 为 `73d5a67fa18fca36dc6d354fbc5442d6ee62b5dda1fba35a519c76fb681fdb66`。未增加 Cargo 依赖。程序版本及四项默认值保持不变。
+
+[选项清单](SHELL-OPTIONS.md)的 77 个入口中，完整 20、部分 54、仅识别 0、拒绝 3。部分支持中有 53 项可改变行为，另有 1 项只保存兼容状态。第四批的 40 项指起点清单，新增部分支持项的范围见[迁移说明](SHELL-OPTIONS.md#升级与迁移)。
+
+| 项目 | 输入与观察结果 |
+|---|---|
+| S40 | 临时 HOSTFILE 中重复别名只补全一次，IPv6 主机、`user@`、切换文件、注释和缺失文件均符合预期。关闭后 `notes@local.txt` 和注册补全仍有效。仅用本地文件，无 DNS 请求。 |
+| S41 | 使用本地 UTF-8 MO 文件对照 Git Bash。变量 name 为“世界”时，默认输出“你好 世界”，开启后输出“你好 $name”。退出 0，stderr 为空。大、小端目录经脚本文件、`-c` 和 standby 验证，未命中、C 区域和损坏目录回退到双引号。复杂译文按字面保留，未创建命令替换标记文件。 |
+| S42 | 两种编辑模式下用固定时间戳控制 MAIL、MAILPATH 的写入和访问。新邮件和已读提示各只出现一次，关闭后不提示已读。检查了 MAILCHECK 为 0、600、取消设置、时间戳不变、重复路径、缺失文件、独占锁拒绝读取和同名文件轮换。没有空闲轮询。 |
+| S43 | Git Bash 与 fsh 的 `shopt -qo nolog` 均返回 1 → 0 → 1。检查了 `set -o`、`set +o`、SHELLOPTS、启动参数和子 Shell 隔离。切换前、中、后的命令在 history、HISTFILE 和 xtrace 中均可见。帮助明确说明无隐私保护。 |
+
+[黑盒回归](../tests/compat_regressions.rs)随 `cargo test --locked -j 2 -- --test-threads=1` 通过 82 + 131 + 3 项。[ConPTY](../tests/windows/interactive_v22.py) 默认和 `FSH_MODERN=all` 共 14 组通过。另通过[语义对照](../tests/conformance/semantics_v14.py)、启动测试、interactive_v14、v16、v21、100 次中断及 36 项作业控制测试。
+
+**边界**　本轮未在 Linux 执行。未验证真实禁用访问时间更新的文件系统，以固定时间戳模拟。MO 仅支持单数消息及简单变量，不包含完整 gettext 运行时。正式发布验收仍待执行。
 
 <a id="partial"></a>
 
