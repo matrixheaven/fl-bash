@@ -111,6 +111,95 @@ def highlight(exe, root):
     print("preview, light/dark, NO_COLOR and unclosed quoting without execution")
 
 
+def expansion(exe, root):
+    env = environment(root, "paste")
+    env.update(PS2="cont> ", HISTCONTROL="ignorespace")
+    with Console.open([exe, "--norc"], root, env) as c:
+        prompt(c)
+
+        def check(cmd, expected):
+            send(c, cmd)
+            line(c, expected)
+            prompt(c)
+
+        literal = r'C:\项目!build\file'
+        check(f'echo "{literal}" !! !$ !echo', literal + " !! !$ !echo")
+        check("set -H; echo enabled", "enabled")
+        check("echo source", "source")
+        check("!!", "source")
+        check("printf '%s\\n' '中文 words'", "中文 words")
+        check("printf '<%s>\\n' !$", "<中文 words>")
+        check("!echo", "source")
+        check('echo "!!"', "echo source")
+        check(r"echo '!!' \!echo", "!! !echo")
+        send(c, "echo 'first")
+        c.expect(rb"cont>", plain=True)
+        send(c, "!!' > quoted")
+        file_text(root / "quoted", "first\n!!\n")
+        prompt(c)
+        check(" history -s 'echo tail'; echo ready", "ready")
+        send(c, 'echo "first')
+        c.expect(rb"cont>", plain=True)
+        send(c, '!$" > continued')
+        file_text(root / "continued", "first\ntail\n")
+        prompt(c)
+        send(c, "echo bad > leaked; !missing")
+        c.expect(rb"event not found", plain=True)
+        prompt(c)
+        check("echo status-$?", "status-1")
+        assert not (root / "leaked").exists()
+
+        check(" history -s 'echo guarded > marker'; echo ready", "ready")
+        send(c, "!!:p")
+        line(c, "echo guarded > marker")
+        prompt(c)
+        assert not (root / "marker").exists()
+        check(" shopt -s histverify; echo verify", "verify")
+        send(c, "!!")
+        c.expect(rb"guarded > marker", plain=True)
+        assert not (root / "marker").exists()
+        send(c, "-edited")
+        file_text(root / "marker-edited", "guarded\n")
+        assert not (root / "marker").exists()
+        prompt(c)
+        check(" history -s 'echo cancelled > cancelled'; echo ready", "ready")
+        send(c, "!!")
+        c.expect(rb"cancelled > cancelled", plain=True)
+        c.keys(b"\x03")
+        prompt(c)
+        check("echo alive", "alive")
+        assert not (root / "cancelled").exists()
+        send(c, 'read -r -p "raw> " value; echo "data=$value"')
+        c.expect(rb"raw>", plain=True)
+        send(c, "!! !$ !echo")
+        line(c, "data=!! !$ !echo")
+        prompt(c)
+        check(" history -s 'echo pasted'; echo ready", "ready")
+        c.keys(START + b"!! > first\r\necho '!!' > second" + END)
+        c.expect(rb"second", plain=True)
+        assert not (root / "first").exists()
+        c.keys(b"\r")
+        c.expect(rb"pasted > first", plain=True)
+        assert not (root / "first").exists()
+        c.keys(b"\r")
+        file_text(root / "first", "pasted\n")
+        file_text(root / "second", "!!\n")
+        prompt(c)
+        check("set +H; echo disabled", "disabled")
+        check(f'echo "{literal}" !! !$ !echo', literal + " !! !$ !echo")
+    with Console.open([exe, "--norc", "--nolineediting", "-H", "-O", "histverify"], root, env) as c:
+        prompt(c)
+        send(c, " history -s 'echo unsafe > cooked'; echo ready")
+        line(c, "ready")
+        prompt(c)
+        for _ in range(2):
+            send(c, "!!")
+            line(c, "echo unsafe > cooked")
+            prompt(c)
+            assert not (root / "cooked").exists()
+    print("history switches, quoting, failure, print-only, verification and multiline paste passed")
+
+
 def history(exe, root):
     env = environment(root, "")
     env.update(HISTCONTROL="ignorespace", HISTSIZE="4", HISTFILESIZE="4")
@@ -446,7 +535,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (semantics, words, history, highlight, paste_and_integration, suggestions, menu, git_status, output)}
+    tests = {test.__name__: test for test in (semantics, words, history, expansion, highlight, paste_and_integration, suggestions, menu, git_status, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))

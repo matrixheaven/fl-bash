@@ -3,6 +3,7 @@ use crate::shell::{Fd, Io, Shell};
 
 pub(super) enum Input {
     Line(String),
+    PreviewOnly,
     Interrupt,
     Signal,
     Eof,
@@ -68,14 +69,14 @@ impl Terminal {
         }
     }
 
-    pub fn read(&mut self, prompt: &Prompt, _continued: bool, _edit: bool, _sh: &Shell, io: &Io) -> Input {
+    pub fn read(&mut self, prompt: &Prompt, _continued: bool, _edit: bool, _sh: &Shell, io: &Io, initial: Option<&str>) -> Input {
         #[cfg(windows)]
         {
             self.integration = None;
             if let Some(console) = &self.console {
                 if _edit && console.matches(io) {
                     let settings = super::modern::Settings::read(_sh);
-                    if let Some(input) = super::editor::read(console, prompt, _sh, io, "", true,
+                    if let Some(input) = super::editor::read(console, prompt, _sh, io, initial.unwrap_or_default(), true,
                         settings, Some(&mut self.modern), _continued, &mut self.kills)
                     {
                         self.integration = settings.integration;
@@ -83,6 +84,11 @@ impl Terminal {
                     }
                 }
             }
+        }
+        // Cooked input cannot preload an editable buffer. Never auto-run it.
+        if let Some(text) = initial {
+            io.errf(format_args!("{text}\n"));
+            return Input::PreviewOnly;
         }
         if !prompt.plain.is_empty() {
             io.err(&prompt.plain);
@@ -120,7 +126,7 @@ pub(crate) fn edited_read(sh: &Shell, io: &Io, fd: usize, prompt: &str, initial:
             Err(130)
         }
         Input::Signal => Err(128 + crate::proc::peek_unignored_signal().unwrap_or(2)),
-        Input::Eof => Err(1),
+        Input::Eof | Input::PreviewOnly => Err(1),
     })
 }
 

@@ -24,7 +24,7 @@
 | set | `errtrace` | off | `-E/+E` | 部分 | `shell.rs/run_func_with_traps` | `trap 'echo hit' ERR; f(){ false; :; }; f` 在函数内打印 hit |
 | set | `functrace` | off | `-T/+T` | 部分 | `shell.rs/finish_func_traps` | `trap 'echo hit' RETURN; f(){ :; }; f` 在函数返回时打印 hit |
 | set | `hashall` | on | `-h/+h` | 完整 | `shell.rs/resolve_for_execution` | 运行外部程序后 `hash -t 名称` 可查，关闭时返回 1 |
-| set | `histexpand` | off | `-H/+H` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -H; shopt -qo histexpand` 仍返回 1，`!!` 展开留给 S06 |
+| set | `histexpand` | off | `-H/+H` | 部分 | `interactive/history/expansion.rs/scan` | 交互输入 `set -H` 后另起一行输入 `echo hello`，再输入 `!!` 重放 |
 | set | `history` | off/on | `-o/+o` | 部分 | `interactive/mod.rs/history_enabled` | 交互执行 `echo marker` 后用上箭头回看，关闭后不再收录新行 |
 | set | `ignoreeof` | off | `-o/+o` | 部分 | `interactive/mod.rs/ignoreeof` | 真终端空行 Ctrl+D 后继续提示，未承诺 Bash 的次数策略 |
 | set | `interactive-comments` | on | `-o/+o` | 完整 | `parser.rs/skip_blanks` | 交互下下一行 `echo a # b` 开时输出 a，关时输出 a # b |
@@ -73,6 +73,7 @@
 | shopt | `globstar` | off | `-s/-u` | 部分 | `expand.rs/globstar` | `echo **/a.txt` 可跨多层目录匹配，链接与深度边界另测 |
 | shopt | `gnu_errfmt` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 执行不存在的命令时错误格式不变 |
 | shopt | `histappend` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 切换后退出会话，历史文件写入策略不变 |
+| shopt | `histverify` | off | `-s/-u` | 部分 | `interactive/mod.rs/loop_commands` | 开启历史展开后输入 `!!`，Windows 编辑器回填并等待确认，系统行输入仅预览 |
 | shopt | `hostcomplete` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 输入 `@host` 按 Tab 不增加主机名来源 |
 | shopt | `huponexit` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 退出登录 Shell 时不增加挂断信号 |
 | shopt | `inherit_errexit` | off | `-s/-u` | 完整 | `expand.rs/inherit_errexit` | `set -e; x=$(false; echo ok)` 的子 Shell 在 false 处退出 |
@@ -100,6 +101,8 @@
 | shopt | `xpg_echo` | off | `-s/-u` | 完整 | `builtins.rs/echo_impl` | `echo 'a\tb'` 不加 -e 也输出制表符 |
 
 ## 升级与迁移
+
+- `set -H` 现在会在交互终端启用历史展开。默认仍关闭。以前在启动文件里设置过它、且路径含感叹号时，删除该设置或改用 `set +H`。开启后用单引号保护字面量。脚本、`-c` 和 `read` 数据不经过这一步。
 
 - `shift_verbose` 默认关闭。启用后如有脚本靠 stderr 为空判成功，改为检查返回值，或在可预期的越界前先检查 `$#`。省略计数时诊断不带数字。负数仍单独报错。
 - `interactive-comments` 和 `interactive_comments` 共享状态，同时反映到 `SHELLOPTS` 和 `BASHOPTS`。曾关闭该选项又依赖行尾注释的交互配置应恢复 `shopt -s interactive_comments`。要传字面井号请引用 `'#'`。已解析的同一行不追溯修改，非交互脚本始终识别注释。

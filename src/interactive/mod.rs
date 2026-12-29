@@ -232,9 +232,10 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
     let mut pending = String::new();
     let mut line = 1;
     let mut consecutive_eof = 0u32;
+    let mut verify: Option<String> = None;
     loop {
         let continued = !pending.is_empty();
-        if mode.prompts && !continued && !sh.opts.noexec {
+        if mode.prompts && !continued && verify.is_none() && !sh.opts.noexec {
             // Reap before the editor owns its screen rows. Only monitor mode reports jobs.
             sh.jobs.notify_completed(io, sh.opts.monitor);
             if let Some(code) = prompt::before_primary(sh, io) {
@@ -249,12 +250,52 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
         };
         crate::shell::flush_out();
         crate::builtins::note_other_reader();
-        let eof = match terminal.read(&ps, continued, mode.edit && !sh.opts.noexec && sh.opts.edit_mode != EditMode::Off, sh, io) {
-            Input::Line(s) => {
+        let edit = mode.edit && !sh.opts.noexec && sh.opts.edit_mode != EditMode::Off;
+        let initial = verify.take();
+        let eof = match terminal.read(&ps, continued, edit, sh, io, initial.as_deref()) {
+            Input::Line(mut s) => {
                 consecutive_eof = 0;
+                if remember && sh.opts.histexpand && initial.is_none() && s.contains('!') {
+                    let expanded = match history::expansion::expand(sh, &pending, &s) {
+                        Ok(Some(expanded)) if expanded.print_only => {
+                            io.errf(format_args!("{pending}{}", expanded.text));
+                            None
+                        }
+                        Err(msg) => {
+                            sh.errmsg(io, &msg);
+                            sh.status = 1;
+                            None
+                        }
+                        Ok(Some(mut expanded)) if sh.opts.shopt_enabled("histverify") => {
+                            if expanded.text.ends_with('\n') { expanded.text.pop(); }
+                            verify = Some(expanded.text);
+                            terminal.command_end(io, sh, None);
+                            continue;
+                        }
+                        Ok(Some(expanded)) => {
+                            if !sh.opts.verbose { io.err(&expanded.text); }
+                            Some(expanded.text)
+                        }
+                        Ok(None) => Some(std::mem::take(&mut s)),
+                    };
+                    let Some(text) = expanded else {
+                        // Discard the entire submission, including earlier PS2 lines.
+                        line += pending.matches('\n').count() + s.matches('\n').count();
+                        pending.clear();
+                        terminal.command_end(io, sh, None);
+                        continue;
+                    };
+                    s = text;
+                }
                 if sh.opts.verbose { io.err(&s); }
                 pending.push_str(&s);
                 false
+            }
+            Input::PreviewOnly => {
+                terminal.command_end(io, sh, None);
+                line += pending.matches('\n').count() + 1;
+                pending.clear();
+                continue;
             }
             Input::Interrupt => {
                 terminal.command_end(io, sh, None);

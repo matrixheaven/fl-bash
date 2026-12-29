@@ -1791,6 +1791,24 @@ impl Parser {
     }
 
     /// Read one shell word. Returns None if no word starts here.
+    /// Preserve the original quoting for !$ without evaluating substitutions.
+    pub(crate) fn last_history_word(src: &str, comments: bool) -> Option<String> {
+        let mut parser = Self::new(src);
+        parser.comments = comments;
+        let mut last = None;
+        while parser.peek().is_some() {
+            parser.skip_blanks();
+            let start = parser.pos;
+            if parser.read_word(false).ok()?.is_some() {
+                last = Some(start..parser.pos);
+            }
+            if parser.pos == start {
+                parser.pos += 1;
+            }
+        }
+        last.map(|range| parser.s[range].iter().collect())
+    }
+
     pub fn read_word(&mut self, in_cond: bool) -> PResult<Option<Word>> {
         let saved_cond = self.in_cond;
         self.in_cond = in_cond;

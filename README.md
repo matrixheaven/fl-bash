@@ -140,6 +140,8 @@ Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
 - `PS1`、`PS2` 和 `PROMPT_COMMAND` 可配置。历史默认保存在 `~/.fsh_history`，行首空格可跳过该条命令。设置 `HISTFILE=` 可关闭保存。`read -s` 的回答不会回显或记入历史。
 - 用 `history -s echo hello` 添加命令，`history -d 2` 删除第 2 条。两个窗口各运行 `history -a; history -n` 可先追加本地记录，再读入对方的新记录。`-r` 全量追加到内存，可能重复。`-w` 用当前列表覆盖文件，会丢弃尚未读入的其他窗口记录。Windows 上连续按 Ctrl+R 向更早的匹配项查找，Ctrl+G 或 Esc 恢复原稿和光标。
 - **Windows 命令变化**　`fc` 现在是历史内建命令。比较文件请用 `fc.exe a.txt b.txt`，或用 `enable -n fc` 在当前会话禁用内建命令，`enable fc` 恢复。`fc -l` 列出最近 16 条，`fc -s old=new -1` 替换后立即执行上一条。`fc -e 'code --wait' -1` 编辑后执行。默认依次选择 `FCEDIT`、`EDITOR`、`vi`。请使用等待编辑完成的编辑器。退出失败、文件消失、内容为空或未修改时取消执行。
+- 历史展开默认关闭。在交互终端运行 `set -H` 后，从下一次输入起，`!!` 重放上一条命令，`!$` 取上一条的最后一个词，`!git` 查找最近以 `git` 开头的命令。`!git:p` 只打印。单引号和反斜杠可保护感叹号，双引号内仍会展开。`set +H` 关闭。脚本、`-c` 和 `read` 的输入不展开。
+- 用 `shopt -s histverify` 在 Windows 行编辑器中先查看展开结果，再按 Enter 确认或 Ctrl+C 取消。启用括号粘贴后，多行内容等到提交时才展开。系统行输入模式无法回填，只打印预览。
 
 当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP-v1.0.md#v13-acceptance)。另见 [v1.4 兼容矩阵](./docs/ROADMAP-v1.0.md#v14)中的 Readline 键位、可编程补全和作业控制限制。
 

@@ -5,6 +5,7 @@ use std::io::{self, BufRead, BufReader, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub(super) mod expansion;
 mod fc;
 pub(crate) use fc::fc;
 

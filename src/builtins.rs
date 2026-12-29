@@ -3789,7 +3789,7 @@ fn describe_var(name: &str, v: &Var) -> String {
 // ------------------------------------------------------------------ set
 
 // Prefix '+' = default on, '-' = default off (packed into one &str to avoid static pointer/reloc tables).
-const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend +extquote +progcomp +promptvars +sourcepath +globasciiranges +cmdhist +complete_fullquote +force_fignore +hostcomplete +interactive_comments +patsub_replacement -shift_verbose -assoc_expand_once -localvar_inherit -extdebug -gnu_errfmt -dirspell -cdspell -autocd -cdable_vars -checkhash -checkjobs -direxpand -execfail +globskipdots -huponexit -lithist -login_shell -mailwarn -no_empty_cmd_completion -noexpand_translation +progcomp_alias -restricted_shell -strict_line_endings";
+const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend -histverify +extquote +progcomp +promptvars +sourcepath +globasciiranges +cmdhist +complete_fullquote +force_fignore +hostcomplete +interactive_comments +patsub_replacement -shift_verbose -assoc_expand_once -localvar_inherit -extdebug -gnu_errfmt -dirspell -cdspell -autocd -cdable_vars -checkhash -checkjobs -direxpand -execfail +globskipdots -huponexit -lithist -login_shell -mailwarn -no_empty_cmd_completion -noexpand_translation +progcomp_alias -restricted_shell -strict_line_endings";
 
 pub fn shopt_is_enabled(opts: &crate::shell::Opts, name: &str) -> bool {
     match name {
@@ -3824,7 +3824,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 27] {
         ("errtrace", sh.opts.errtrace),
         ("functrace", sh.opts.functrace),
         ("hashall", !sh.opts.nohash),
-        ("histexpand", false),
+        ("histexpand", sh.opts.histexpand),
         ("history", sh.opts.history_enabled()),
         ("ignoreeof", sh.opts.ignoreeof),
         ("interactive-comments", !sh.opts.no_interactive_comments),
@@ -3897,11 +3897,12 @@ pub fn option_error(name: &str) -> &'static str {
 
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
     use crate::interactive::EditMode;
-    const IGNORED: &str = "notify b histexpand H nolog";
+    const IGNORED: &str = "notify b nolog";
     match name {
         "interactive-comments" => sh.opts.no_interactive_comments = !on,
         "privileged" | "p" if !on => {}
         "hashall" | "h" => sh.opts.nohash = !on,
+        "histexpand" | "H" => sh.opts.histexpand = on,
         "errexit" | "e" => sh.opts.errexit = on,
         "errtrace" | "E" => sh.opts.errtrace = on,
         "functrace" | "T" => sh.opts.functrace = on,
@@ -4444,6 +4445,7 @@ pub fn test_unary(sh: &Shell, io: &Io, op: &str, a: &str) -> bool {
             "posix" => sh.opts.posix,
             "functrace" => sh.opts.functrace,
             "hashall" => !sh.opts.nohash,
+            "histexpand" => sh.opts.histexpand,
             "interactive-comments" => !sh.opts.no_interactive_comments,
             "history" => sh.opts.history_enabled(),
             "ignoreeof" => sh.opts.ignoreeof,

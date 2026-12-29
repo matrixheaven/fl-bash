@@ -11113,6 +11113,30 @@ rm -rf srcd dstd; echo "rm_rf_dirs=$? exists=$([ -e srcd ] || [ -e dstd ] && ech
 }
 
 #[test]
+fn s06_expansion_switches_and_script_boundary() {
+    let w = Work::new();
+    w.check(&["-ec", r#"
+[[ $- != *H* ]]
+! shopt -qo histexpand
+! shopt -q histverify
+set -H
+shopt -qo histexpand
+[[ -o histexpand && $- == *H* && :$SHELLOPTS: == *:histexpand:* ]]
+shopt -s histverify
+shopt -q histverify
+[[ :$BASHOPTS: == *:histverify:* ]]
+history -s echo replaced
+echo !! !$ !echo "C:\项目!build\file"
+set +H
+[[ $- != *H* && :$SHELLOPTS: != *:histexpand:* ]]
+set -o histexpand
+shopt -qo histexpand
+shopt -uo histexpand
+! shopt -qo histexpand
+"#], 0, "!! !$ !echo C:\\项目!build\\file\n");
+}
+
+#[test]
 fn s05_history_files_and_offsets() {
     let w = Work::new();
     w.check(&["-ec", r#"

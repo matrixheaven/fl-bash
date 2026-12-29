@@ -822,6 +822,7 @@ pub struct SetOpts {
     pub allexport: bool,
     pub nobraceexpand: bool,
     pub nohash: bool,
+    pub histexpand: bool,
     pub no_interactive_comments: bool,
     pub monitor: bool,
     pub physical: bool,
@@ -2064,6 +2065,7 @@ impl Shell {
         if !self.opts.nobraceexpand {
             s.push('B');
         }
+        if self.opts.histexpand { s.push('H'); }
         if self.opts.monitor {
             s.push('m');
         }
