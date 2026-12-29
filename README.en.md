@@ -135,6 +135,7 @@ These commands only write to the build directory. The separate `fsh.exe` name le
 - Launch with terminal stdin and stderr for an interactive session. Use `-i` to force it and `-ic 'command'` to load configuration and run one command. `-c`, `-lc`, and scripts keep their batch startup and `BASH_ENV` behavior.
 - The default configuration is `~/.fshrc`. Use `--bashrc` for `~/.bashrc`, `--rcfile FILE` for a custom file, or `--norc` to skip it. Interactive login mode (`-il`) loads the first readable user login profile, unless you pass `--noprofile`. Windows has no system-wide profile mapping.
 - The Windows editor supports Unicode grapheme clusters, basic Tab completion, arrow-key history, Ctrl+R search, Ctrl+C cancellation, and Ctrl+D on an empty line. `--nolineediting` switches to system line input. Unix uses system line input.
+- On Windows, `clear` and `cls` clear the screen and request scrollback erasure. Use `clear -x` to keep scrollback or Ctrl+L to redraw the current input on a clean screen.
 - Configure `PS1`, `PS2`, and `PROMPT_COMMAND` in your startup file. History defaults to `~/.fsh_history`. Start a command with a space to skip recording it or set `HISTFILE=` to disable persistence. Text entered at `read -s` is hidden and stays out of history.
 
 See the [v1.3 verification record](./docs/ROADMAP.md#v13-acceptance) for test commands and terminal coverage. Readline configuration, programmable completion, and full job control remain on the roadmap.

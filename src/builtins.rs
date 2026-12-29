@@ -6,7 +6,13 @@ use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-pub const BUILTINS: &str = ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs fg bg ulimit disown help times caller enable history complete compgen compopt bind";
+macro_rules! builtin_names {
+    () => { ": true false echo printf cd pwd export unset local declare typeset readonly set shift exit return break continue eval source . test [ read type command which hash wait trap getopts let shopt exec pushd popd dirs umask alias unalias mapfile readarray builtin kill jobs fg bg ulimit disown help times caller enable history complete compgen compopt bind" };
+}
+#[cfg(windows)]
+pub const BUILTINS: &str = concat!(builtin_names!(), " clear cls");
+#[cfg(not(windows))]
+pub const BUILTINS: &str = builtin_names!();
 
 pub fn is_special_builtin(name: &str) -> bool {
     matches!(
@@ -17,7 +23,9 @@ pub fn is_special_builtin(name: &str) -> bool {
 
 pub fn is_builtin(name: &str) -> bool {
     // asked for every simple command: a `match` (compiled to length + byte compares) instead of
-    // walking the 52-entry list
+    // walking the builtin list
+    #[cfg(windows)]
+    if matches!(name, "clear" | "cls") { return true; }
     matches!(
         name,
         ":" | "true" | "false" | "echo" | "printf" | "cd" | "pwd" | "export" | "unset" | "local" | "declare" | "typeset" | "readonly"
@@ -57,6 +65,19 @@ pub fn run(sh: &mut Shell, argv: &[String], io: &mut Io) -> R<i32> {
         "echo" => echo(sh, args, io),
         "printf" => return printf_builtin(sh, args, io),
         "cd" => cd(sh, args, io),
+        #[cfg(windows)]
+        "clear" | "cls" => {
+            let sequence = match args {
+                [] => "\x1b[H\x1b[2J\x1b[3J",
+                [opt] if opt == "-x" => "\x1b[H\x1b[2J",
+                _ => return Ok(usage(sh, io, &format!("usage: {name} [-x]"))),
+            };
+            crate::shell::flush_out();
+            match io.get_fd(1).and_then(|fd| crate::interactive::write_vt(fd, sequence)) {
+                Some(ok) => i32::from(!ok),
+                None => write_stdout(sh, name, io, sequence.as_bytes()),
+            }
+        }
         "pwd" => {
             let line = format!("{}\n", pwd_value(sh, args));
             write_stdout(sh, "pwd", io, line.as_bytes())

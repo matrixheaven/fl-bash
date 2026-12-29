@@ -26,7 +26,7 @@ pub(crate) use keymap::{builtin as bind_builtin, EditMode, Keymaps};
 pub(crate) use programmable::{builtin as completion_builtin, CompletionState};
 pub(crate) use terminal::suppress_echo;
 #[cfg(windows)]
-pub(crate) use terminal::write_console;
+pub(crate) use terminal::{win::write_vt, write_console};
 #[cfg(windows)]
 pub(crate) use output::route as route_console_output;
 #[cfg(windows)]

@@ -236,6 +236,22 @@ pub(super) mod win {
         (unsafe { GetConsoleMode(h, &mut mode) } != 0).then_some(mode)
     }
 
+    // The editor restores the original console mode before commands run.
+    // A pipe or file has no console mode, so let the caller use ordinary stdout.
+    pub(crate) fn write_vt(fd: &Fd, sequence: &str) -> Option<bool> {
+        let h = handle(fd);
+        let current = mode(h)?;
+        let vt = current | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+        if current == vt {
+            return Some(write_wide(h, sequence));
+        }
+        if unsafe { SetConsoleMode(h, vt) } == 0 {
+            return Some(false);
+        }
+        let ok = write_wide(h, sequence);
+        Some(unsafe { SetConsoleMode(h, current) } != 0 && ok)
+    }
+
     pub(crate) struct Console {
         input: Fd,
         input_mode: u32,
@@ -309,14 +325,7 @@ pub(super) mod win {
 
         pub fn mark(&self, sequence: &str) {
             let Some((out, _)) = &self.error else { return; };
-            let h = handle(out);
-            let Some(current) = mode(h) else { return; };
-            unsafe {
-                if SetConsoleMode(h, current | ENABLE_PROCESSED_OUTPUT | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 {
-                    self.write(sequence);
-                    SetConsoleMode(h, current);
-                }
-            }
+            write_vt(out, sequence);
         }
 
         pub fn restore(&self) {

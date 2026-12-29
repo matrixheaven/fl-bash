@@ -135,6 +135,7 @@ Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
 - 直接启动时，标准输入和标准错误都连接终端便进入交互模式。`-i` 可强制启用，`-ic '命令'` 加载配置后执行一次。`-c`、`-lc` 和脚本保留原有批处理与 `BASH_ENV` 行为。
 - 默认读取 `~/.fshrc`。`--bashrc` 使用 `~/.bashrc`，`--rcfile FILE` 指定配置，`--norc` 跳过。交互登录模式（`-il`）读取首个可读的用户登录配置，可用 `--noprofile` 跳过。Windows 没有系统级 profile 映射。
 - Windows 原生编辑支持 Unicode 字符簇、Tab 基础补全、方向键历史、Ctrl+R 搜索、Ctrl+C 取消和空行 Ctrl+D 退出。`--nolineediting` 使用系统行输入。Unix 使用系统行输入。
+- Windows 内置 `clear` 和 `cls`，清屏并请求终端清除滚动记录。用 `clear -x` 保留滚动记录，编辑时按 Ctrl+L 可清屏并重绘当前输入。
 - `PS1`、`PS2` 和 `PROMPT_COMMAND` 可配置。历史默认保存在 `~/.fsh_history`，行首空格可跳过该条命令。设置 `HISTFILE=` 可关闭保存。`read -s` 的回答不会回显或记入历史。
 
 当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP.md#v13-acceptance)。另见 [v1.4 兼容矩阵](./docs/ROADMAP.md#v14)中的 Readline 键位、可编程补全和作业控制限制。

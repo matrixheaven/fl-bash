@@ -27,6 +27,25 @@ fn run(cwd: &Path, script: &str, subprocess: bool) -> Output {
     child.output().unwrap()
 }
 
+#[cfg(windows)]
+#[test]
+fn clear_without_external_tools() {
+    let cwd = std::env::temp_dir();
+    let out = run(&cwd, "type -t clear; type -t cls; clear; cls; command clear -x", false);
+    assert!(out.status.success(), "{out:?}");
+    assert!(out.stderr.is_empty(), "{out:?}");
+    assert_eq!(
+        out.stdout,
+        b"builtin\nbuiltin\n\x1b[H\x1b[2J\x1b[3J\x1b[H\x1b[2J\x1b[3J\x1b[H\x1b[2J"
+    );
+    let invalid = run(&cwd, "clear -z", false);
+    assert_eq!(invalid.status.code(), Some(2));
+    assert!(invalid.stdout.is_empty());
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("usage: clear"));
+    let closed = run(&cwd, "clear >&-", false);
+    assert_eq!(closed.status.code(), Some(1));
+}
+
 #[test]
 fn native_tools_and_explicit_permissions() {
     let stamp = SystemTime::now()
