@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S04**　补足按词移动、剪切和粘回，用 `bind -l` 和 `bind -q` 核对可绑定动作。
+> **下一项 S05**　扩展历史编辑、跨会话合并与搜索，再分步实现 `fc`。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -69,7 +69,12 @@
 
 ## 第二批 · 一条长命令从输入到执行
 
-- [ ] **S04　补足按词移动和剪切粘回。** 在 [editor.rs](../src/interactive/editor.rs) 与 [keymap.rs](../src/interactive/keymap.rs) 增加 `backward-word`、`forward-word`、`kill-word`、`yank`、`yank-pop`。优先支持 Alt+B/F、Alt+D、Ctrl+Y 和 Alt+Y，允许重新绑定。连续剪切可合并，一次撤销恢复粘回前的草稿。内部剪切内容留在本会话。隐藏输入不能进入剪切记录。用 `bind -l/-q` 核对支持的动作。
+- [x] **S04　补足按词移动和剪切粘回。** 在 [editor.rs](../src/interactive/editor.rs) 与 [keymap.rs](../src/interactive/keymap.rs) 增加 `backward-word`、`forward-word`、`kill-word`、`yank`、`yank-pop`。优先支持 Alt+B/F、Alt+D、Ctrl+Y 和 Alt+Y，允许重新绑定。连续剪切可合并，一次撤销恢复粘回前的草稿。内部剪切内容留在本会话。隐藏输入不能进入剪切记录。用 `bind -l/-q` 核对支持的动作。
+
+  **验收记录 · 2026-12-29 · `d639eb4`**　Windows 默认编辑模式下，Alt+B/F 按词移动，Alt+D 向前剪切。连续的 Alt+D、Ctrl+K 向后追加，Ctrl+W、Ctrl+U 向前拼接。Ctrl+Y 粘回，紧接着按 Alt+Y 可反复轮换，Ctrl+_ 一次恢复粘回前的文本和光标。会话内存最多保留 32 条，普通 `read -e/-E` 单次独立，`read -s` 不进入编辑器。支持 `bind '"\M-z": kill-word'` 和 `bind -r '\ez'`。
+
+  [按键查询](../tests/compat_regressions.rs)覆盖 `bind -l/-q`、改绑和解绑。[伪终端](../tests/windows/interactive_v16.py)在默认、`paste`、`all` 三种配置下核对连续剪切、轮换撤销、隐藏输入、会话隔离和缩放后含中文、组合音标与家庭 Emoji 的参数。[经典控制台](../tests/windows/classic_console.py)覆盖原生 Alt 事件和 AltGr 输入。Windows 单元测试 76 项、兼容回归 113 项、v1.4 与 v1.6 交互套件通过。未做物理键盘和各终端宿主的人工复核。
+
 - [ ] **S05　历史可编辑、可合并。** 扩展 [history.rs](../src/interactive/history.rs) 的 `history -s/-d/-a/-n/-r/-w`。两个会话交错追加与重读，核对条目顺序、多行边界、容量和重复项。Ctrl+R 连续向前查找，取消恢复草稿与光标。分步实现 `fc -l`、编辑后执行、`fc -s`。在 Windows 明确告知 `fc` 名称占用变化，保留 `fc.exe` 直达文件比较工具，并验证 `enable -n fc`。编辑器失败或取消时不得执行草稿。
 - [ ] **S06　历史展开有明确的启停边界。** 先测 `set -H/+H`、`!!`、`!$`、`!前缀`、`:p`、`histverify`，再覆盖单引号、双引号、转义、粘贴和多行。首版保留现有默认行为，显式开启才改变输入。展开失败留在当前会话，`:p` 只打印，`histverify` 回填后需再次确认。用含 `!` 的路径和参数验证未启用时内容原样传递。
 - [ ] **S07　补全以最终参数为准。** 统一 [候选生成](../src/interactive/completion.rs) 和 [可编程补全](../src/interactive/programmable.rs) 对引号、等号、冒号、重定向、光标后缀的处理。补上 `compgen -F`。检查 `COMP_LINE`、`COMP_POINT`、`COMP_WORDS`、`COMP_CWORD` 和 `COMPREPLY`。在 `cd`、命令参数、`>` 后分别按 Tab，用参数探针验证含空格、中文、单引号和末尾反斜杠的路径。慢目录结果过期后不得覆盖新输入。
