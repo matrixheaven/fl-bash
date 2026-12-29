@@ -67,6 +67,9 @@ jobs:
       - name: Streaming process substitution
         run: python3 tests/compat-edge/procsub_streaming.py release-candidate/linux/flash-sh
 
+      - name: Redirection and pipeline contracts
+        run: python3 tests/compat-edge/io_contracts.py release-candidate/linux/flash-sh
+
       - name: Interactive startup and script isolation
         run: python3 tests/interactive/startup.py release-candidate/linux/flash-sh
 
@@ -229,6 +232,8 @@ jobs:
           python tests\compat-edge\procsub_cleanup.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\compat-edge\procsub_streaming.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\compat-edge\io_contracts.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify Windows environment and conformance runner

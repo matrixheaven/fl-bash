@@ -8090,10 +8090,34 @@ impl Shell {
             return cur.get_fd(n).cloned().ok_or_else(|| err_bad_fd(target));
         }
         let p = path::resolve_checked(&self.cwd, target).map_err(|e| err_target_io(target, &e))?;
-        if self.opts.noclobber && !append && !clobber && p.is_file() {
-            return Err(format!("{}: cannot overwrite existing file", target));
-        }
         let mut oo = std::fs::OpenOptions::new();
+        if self.opts.noclobber && !append && !clobber {
+            let exists = || format!("{}: cannot overwrite existing file", target);
+            oo.write(true);
+            // Windows NUL has no file metadata.
+            #[cfg(windows)]
+            if p.as_os_str().eq_ignore_ascii_case("NUL") {
+                return oo.open(&p).map(Arc::new).map_err(|e| err_target_io(target, &e));
+            }
+            // Devices and FIFOs remain writable. Never truncate on this path,
+            // even if the name changes between metadata() and open().
+            match p.metadata() {
+                Ok(meta) if meta.is_file() => return Err(exists()),
+                Ok(_) => {
+                    let file = oo.open(&p).map_err(|e| err_target_io(target, &e))?;
+                    if file.metadata().map_err(|e| err_target_io(target, &e))?.is_file() {
+                        return Err(exists());
+                    }
+                    return Ok(Arc::new(file));
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(e) => return Err(err_target_io(target, &e)),
+            }
+            oo.create_new(true);
+            return crate::umask::open_create(&p, &oo).map(Arc::new).map_err(|e| {
+                if e.kind() == std::io::ErrorKind::AlreadyExists { exists() } else { err_target_io(target, &e) }
+            });
+        }
         oo.write(true).create(true);
         if append {
             oo.append(true);

@@ -72,9 +72,11 @@ def stop_descendants(job):
             if time.monotonic() >= deadline:
                 raise TimeoutError("conformance case process tree did not exit")
             time.sleep(0.01)
+        return True
+    return False
 
 
-def run_case(argv, cwd, env, stdout, stderr, timeout):
+def run_case(argv, cwd, env, stdout, stderr, timeout, *, stdin=None, require_empty=False):
     with ExitStack() as cleanup:
         job = checked(create_job(None, None))
         cleanup.callback(win.CloseHandle, job)
@@ -84,7 +86,8 @@ def run_case(argv, cwd, env, stdout, stderr, timeout):
         # Explicit inheritance keeps the job handle in the runner. If the runner
         # is forcibly stopped, Windows closes it and terminates the whole tree.
         with ExitStack() as streams:
-            stdin = streams.enter_context(open(os.devnull, "rb"))
+            if stdin is None:
+                stdin = streams.enter_context(open(os.devnull, "rb"))
             current = win.GetCurrentProcess()
             handles = []
             for file in (stdin, stdout, stderr):
@@ -114,6 +117,9 @@ def run_case(argv, cwd, env, stdout, stderr, timeout):
             checked(resume(thread) != 0xffffffff)
             if win.WaitForSingleObject(process, math.ceil(timeout * 1000)) == win.WAIT_TIMEOUT:
                 return "TIMEOUT"
-            return win.GetExitCodeProcess(process)
+            status = win.GetExitCodeProcess(process)
         finally:
-            stop_descendants(job)
+            had_descendants = stop_descendants(job)
+        if require_empty and had_descendants:
+            raise AssertionError(f"processes still running after {argv!r}")
+        return status
