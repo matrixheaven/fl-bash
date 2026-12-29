@@ -97,7 +97,7 @@ pub(crate) fn builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i
     if name == "compgen" {
         if names.len() > 1 { return error(sh, io, name, "expected one prefix"); }
         let prefix = names.first().copied().unwrap_or("");
-        let mut hits = spec.generate(sh, prefix, None);
+        let mut hits = spec.generate(sh, prefix, None, &[prefix.to_owned()]);
         if spec.function.is_some() {
             let Some(reply) = spec.callback(sh, io, prefix, None) else { return 1 };
             hits.extend(reply);
@@ -277,7 +277,8 @@ impl Spec {
         })
     }
 
-    fn generate(&self, sh: &Shell, prefix: &str, cancel: Cancel<'_>) -> Vec<String> {
+    fn generate(&self, sh: &Shell, prefix: &str, cancel: Cancel<'_>, prefixes: &[String]) -> Vec<String> {
+        let filenames = || prefixes.iter().flat_map(|p| paths(sh, p, cancel));
         let mut hits = self.words.as_deref().map_or_else(Vec::new, word_list);
         if let Some(glob) = &self.glob {
             hits.extend(sh.glob(&glob.chars().map(|c| (c, false)).collect::<Vec<_>>()));
@@ -285,7 +286,7 @@ impl Spec {
         let mut files = Vec::new();
         for action in &self.actions {
             match action.as_str() {
-                "file" | "directory" => files.extend(paths(sh, prefix, cancel).filter_map(|(path, dir)| (dir || action == "file").then_some(path))),
+                "file" | "directory" => files.extend(filenames().filter_map(|(path, dir)| (dir || action == "file").then_some(path))),
                 "alias" => hits.extend(sh.aliases_for_parser().into_iter().flat_map(|a| a.into_keys())),
                 "function" => hits.extend(sh.funcs.keys().cloned()),
                 "job" => hits.extend(sh.jobs.list.iter().filter(|j| !j.procsub).map(|j| j.cmd.clone())),
@@ -301,7 +302,7 @@ impl Spec {
                         hits.extend(sh.funcs.keys().cloned());
                         hits.extend(sh.aliases_for_parser().into_iter().flat_map(|a| a.into_keys()));
                         if prefix.contains('/') || crate::path::IS_WIN && prefix.contains('\\') {
-                            files.extend(paths(sh, prefix, cancel).map(|(path, _)| path));
+                            files.extend(filenames().map(|(path, _)| path));
                         }
                         else {
                             for dir in sh.get_str("PATH").into_iter().flat_map(|s| crate::shell::split_path_list(&s)) {
@@ -357,6 +358,8 @@ pub(super) struct Request<'a> {
     #[cfg(windows)]
     pub prefix: &'a str,
     #[cfg(windows)]
+    pub paths: &'a [String],
+    #[cfg(windows)]
     pub cancel: Cancel<'a>,
     pub words: &'a [String],
     pub index: usize,
@@ -378,13 +381,13 @@ pub(super) fn run(sh: &Shell, io: &Io, request: Request<'_>) -> Option<Candidate
     let mut spec = (if request.index == 0 { specs.get(if prefix.is_empty() { "-E" } else { "-I" }) }
         else { state.command_spec(command) })
         .or_else(|| specs.get("-D"))?.clone();
-    let mut hits = spec.generate(sh, prefix, request.cancel);
+    let mut hits = spec.generate(sh, prefix, request.cancel, request.paths);
     if request.cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed)) { return None; }
     if let Some(reply) = spec.callback(sh, io, prefix, Some(&request)) {
         hits.extend(reply);
     }
     if spec.options.contains("plusdirs") || hits.is_empty() && spec.options.contains("dirnames") {
-        hits.extend(paths(sh, prefix, request.cancel).filter_map(|(path, dir)| dir.then_some(path)));
+        hits.extend(request.paths.iter().flat_map(|p| paths(sh, p, request.cancel)).filter_map(|(path, dir)| dir.then_some(path)));
     }
     if spec.actions.contains("file") || spec.actions.contains("directory") || spec.options.contains("plusdirs") || spec.options.contains("dirnames") {
         spec.options.insert("filenames".into());

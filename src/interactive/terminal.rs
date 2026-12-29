@@ -1,6 +1,29 @@
 use super::prompt::Prompt;
 use crate::shell::{Fd, Io, Shell};
 
+// Query the actual command descriptor, not the editor's cached handles.
+// A console may have a scrollback buffer taller than its visible window.
+#[cfg(windows)]
+pub(crate) fn window_size(fd: &Fd) -> Option<(i64, i64)> {
+    use windows_sys::Win32::System::Console::{GetConsoleScreenBufferInfo, CONSOLE_SCREEN_BUFFER_INFO};
+    let mut info = CONSOLE_SCREEN_BUFFER_INFO::default();
+    if unsafe { GetConsoleScreenBufferInfo(win::handle(fd), &mut info) } == 0 { return None; }
+    let w = info.srWindow;
+    let rows = i64::from(w.Bottom) - i64::from(w.Top) + 1;
+    let cols = i64::from(w.Right) - i64::from(w.Left) + 1;
+    (rows > 0 && cols > 0).then_some((rows, cols))
+}
+
+#[cfg(unix)]
+pub(crate) fn window_size(fd: &Fd) -> Option<(i64, i64)> {
+    use std::os::fd::AsRawFd;
+    let mut size = std::mem::MaybeUninit::<libc::winsize>::uninit();
+    // The descriptor stays borrowed and TIOCGWINSZ initializes size on success.
+    if unsafe { libc::ioctl(fd.as_raw_fd(), libc::TIOCGWINSZ, size.as_mut_ptr()) } != 0 { return None; }
+    let w = unsafe { size.assume_init() };
+    (w.ws_row > 0 && w.ws_col > 0).then_some((w.ws_row.into(), w.ws_col.into()))
+}
+
 pub(super) enum Input {
     Line(String),
     PreviewOnly,

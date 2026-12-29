@@ -3,6 +3,7 @@ use crate::shell::{Io, Shell};
 use std::collections::BTreeMap;
 
 mod context;
+mod files;
 use context::Context;
 
 pub(super) struct Candidate {
@@ -39,6 +40,10 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     let context = Context::parse(text, cursor);
     let start = context.start;
     let value = &context.prefix;
+    let files = files::Search::new(sh, &context, &text[start..cursor], cancel);
+    let render_path = |name: &str, dir, complete, noquote, nospace| {
+        files.render(&context, name, dir, complete, noquote, nospace)
+    };
     let cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
     // Resolve literal aliases for callbacks only. Rendering always targets
     // the original editor buffer, including quotes and words after the cursor.
@@ -63,7 +68,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         let (line, cursor, ctx) = expanded.as_ref().map_or((text, cursor, &context),
             |(line, point, ctx)| (line.as_str(), *point, ctx));
         super::programmable::Request {
-            line, cursor, words: &ctx.words, index: ctx.index, prefix: value, cancel,
+            line, cursor, words: &ctx.words, index: ctx.index, prefix: value, cancel, paths: &files.prefixes,
         }
     };
     if let Some(candidates) = (command_line && !context.redirect)
@@ -80,10 +85,10 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         let render = |name: &str, final_match: bool| {
             let directory = final_match && candidates.options.contains("filenames")
                 && crate::path::resolve(&sh.cwd, name).is_dir();
-            context.render(name, directory, final_match, candidates.options.contains("noquote"),
+            render_path(name, directory, final_match, candidates.options.contains("noquote"),
                 candidates.options.contains("nospace"))
         };
-        let insert = if !unique && len < value.len() { text[start..cursor].to_owned() }
+        let insert = if !unique && (len < value.len() || files.prefixes.len() > 1) { text[start..cursor].to_owned() }
             else { render(&first[..len], unique) };
         let candidates = items.into_iter().take(cap).filter_map(|name| {
             if cancelled() { return None; }
@@ -151,13 +156,15 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     }
     let bare = !value.contains('/') && value.as_bytes().get(1) != Some(&b':');
     if cancelled() { return None; }
-    for (mut name, directory) in super::programmable::paths(sh, &value, cancel) {
+    for (mut name, directory) in files.prefixes.iter().flat_map(|p| super::programmable::paths(sh, p, cancel)) {
         if (cd || command && bare) && !directory { continue; }
         if directory { name.push('/'); }
-        add(&mut hits, name, directory);
+        if !name.chars().any(char::is_control) {
+            hits.entry(name.to_lowercase()).or_insert((name, directory));
+        }
     }
     if cancelled() { return None; }
-    let replacement = |name: &str, directory: bool| context.render(name, directory, true, false, false);
+    let replacement = |name: &str, directory: bool| render_path(name, directory, true, false, false);
     if hits.is_empty() {
         if corrections.is_empty() { return None; }
         return Some(Matches {
@@ -183,11 +190,15 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
                 .last()
                 .unwrap_or(0);
         }
-        if bytes < value.len() && cancel.is_none() { return None; }
-        if bytes < value.len() { &text[start..cursor] } else { &first[..bytes] }
+        &first[..bytes]
     };
-    let mut insert = if unique { replacement(matched, *dir) } else { context.render(matched, false, false, false, true) };
-    if !unique && !matched.to_lowercase().starts_with(&prefix) { insert = text[start..cursor].into(); }
+    let insert = if unique {
+        replacement(matched, *dir)
+    } else if files.prefixes.len() != 1 || !matched.to_lowercase().starts_with(&files.prefixes[0].to_lowercase()) {
+        text[start..cursor].into()
+    } else {
+        render_path(matched, false, false, false, true)
+    };
     let make = |(name, directory): &(String, bool)| Candidate {
         insert: replacement(name, *directory), label: name.clone(),
     };

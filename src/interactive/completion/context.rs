@@ -126,12 +126,16 @@ impl Context {
             value.push('/');
         }
         if self.prefix.contains('\\') && !self.prefix.contains('/') && value.contains('/') {
-            value = value.replace('/', "\\");
+            // Map /c/... to C:\... before converting separators.
+            value = crate::path::to_native(&value).replace('/', "\\");
         }
         let mut candidate = value.as_str();
         if !self.suffix.is_empty() {
             if let Some(short) = candidate.strip_suffix(&self.suffix) {
-                if short.len() >= self.prefix.len() {
+                // The directory prefix may have been expanded or corrected.
+                // Only the leaf before the cursor must still fit.
+                let leaf = self.prefix.rsplit(['/', '\\']).next().unwrap_or_default();
+                if short.rsplit(['/', '\\']).next().unwrap_or_default().len() >= leaf.len() {
                     candidate = short;
                 }
             }

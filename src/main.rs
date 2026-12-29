@@ -5,6 +5,7 @@ mod ast;
 mod builtins;
 mod check;
 mod doctor;
+mod dirspell;
 mod expand;
 mod fast;
 mod interactive;

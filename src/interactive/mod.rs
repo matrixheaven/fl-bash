@@ -23,7 +23,7 @@ use terminal::{Input, Terminal};
 
 pub(crate) use keymap::{builtin as bind_builtin, EditMode, Keymaps};
 pub(crate) use programmable::{builtin as completion_builtin, CompletionState};
-pub(crate) use terminal::suppress_echo;
+pub(crate) use terminal::{suppress_echo, window_size};
 #[cfg(windows)]
 pub(crate) use terminal::{win::write_vt, write_console};
 #[cfg(windows)]

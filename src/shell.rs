@@ -7710,6 +7710,16 @@ impl Shell {
         self.run_external_opts(argv, temps, io, false, None, false)
     }
 
+    fn refresh_window_size(&mut self, io: &Io) {
+        if !self.opts.shopt_enabled("checkwinsize") { return; }
+        let Some((lines, columns)) = io.get_fd(2).and_then(crate::interactive::window_size) else { return };
+        for (name, value) in [("LINES", lines), ("COLUMNS", columns)] {
+            if !self.is_nameref(name) {
+                let _ = self.set_var_int(name, value);
+            }
+        }
+    }
+
     fn run_external_opts(
         &mut self,
         argv: &[String],
@@ -7721,6 +7731,11 @@ impl Shell {
     ) -> R<i32> {
         let arg0_has_sep = path::is_explicit(&path::decode_path(&argv[0]));
         let resolved = self.resolve_for_execution(&argv[0], temps);
+        if !replace_shell && matches!(resolved, Resolved::NotFound) && self.opts.interactive
+            && self.opts.shopt_enabled("autocd") && !argv[0].is_empty()
+            && path::resolve(&self.cwd, &argv[0]).is_dir() {
+            return Ok(builtins::auto_cd(self, argv, io));
+        }
         let mut cmd = match self.build_resolved_opts(argv, temps, resolved, clear_env, arg0_override) {
             Ok(c) => c,
             Err((code, msg)) => {
@@ -7760,6 +7775,7 @@ impl Shell {
                 let st = c.wait().map(proc::status_code).unwrap_or(1);
                 proc::set_fg_child(0);
                 proc::unregister(pid);
+                self.refresh_window_size(io);
                 self.status = st;
                 if proc::has_pending_signal() {
                     self.check_pending_signals(io)?;

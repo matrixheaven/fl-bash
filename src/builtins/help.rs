@@ -93,14 +93,14 @@ fn support(group: &str, name: &str) -> Option<&'static str> {
         ("set", "allexport" | "emacs" | "errexit" | "errtrace" | "functrace" | "histexpand" | "history"
             | "ignoreeof" | "keyword" | "monitor" | "noclobber" | "noexec" | "notify" | "nounset" |
             "onecmd" | "physical" | "posix" | "vi" | "xtrace") => "partial",
-        ("shopt", "autocd" | "cdspell" | "checkwinsize" | "complete_fullquote" | "direxpand" |
-            "dirspell" | "force_fignore" | "globasciiranges" | "gnu_errfmt" | "hostcomplete" |
+        ("shopt", "complete_fullquote" | "force_fignore" | "globasciiranges" | "gnu_errfmt" | "hostcomplete" |
             "huponexit" | "mailwarn" | "noexpand_translation") => "recognized",
         ("shopt", "checkhash" | "dotglob" | "extquote" | "failglob" | "globskipdots" |
             "inherit_errexit" | "interactive_comments" | "lastpipe" | "nullglob" | "patsub_replacement"
             | "shift_verbose" | "sourcepath" | "varredir_close" | "xpg_echo") => "full",
         ("shopt", "login_shell" | "restricted_shell") => "rejected",
-        ("shopt", "assoc_expand_once" | "cdable_vars" | "checkjobs" | "cmdhist" | "execfail" |
+        ("shopt", "assoc_expand_once" | "autocd" | "cdable_vars" | "cdspell" | "checkjobs" |
+            "checkwinsize" | "cmdhist" | "direxpand" | "dirspell" | "execfail" |
             "expand_aliases" | "extdebug" | "extglob" | "globstar" | "histappend" | "histverify" |
             "lithist" | "localvar_inherit" | "localvar_unset" | "no_empty_cmd_completion" |
             "nocaseglob" | "nocasematch" | "progcomp" | "progcomp_alias" | "promptvars" |

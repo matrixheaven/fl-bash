@@ -4,6 +4,9 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Enable interactive directory shortcuts with `autocd` and unique spelling corrections with `cdspell`. The Windows editor can correct directory components with `dirspell` and expand simple directory variables or `~/` with `direxpand`. All four default to off.
+- The default `checkwinsize` setting now refreshes `LINES` and `COLUMNS` from terminal stderr after a direct foreground external command. Use `shopt -u checkwinsize` to keep manual settings.
+
 - Honor `execfail` on top-level launch failure and `cdable_vars` after ordinary directory lookup. Query support with `help --support set NAME` or `help --support shopt NAME`.
 - Honor multiline history settings. Explicit history deletions now persist at exit if the shared snapshot is unchanged. Set `shopt -s histappend` to retain the previous append policy.
 - Complete simple aliases with fixed arguments in the Windows editor, support disabling empty-line completion, and optionally warn about active jobs before exit.

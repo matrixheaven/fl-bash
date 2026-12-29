@@ -11368,3 +11368,92 @@ fn s25_option_support() {
         assert!(String::from_utf8_lossy(&output.stdout).contains(&format!("help --support {group} NAME")));
     }
 }
+
+#[test]
+fn s30_autocd_only_after_command_lookup() {
+    let w = Work::new();
+    for name in ["项目", "two words", "echo", "fun", "shortcut", "cat", "bin", "tool"] {
+        fs::create_dir(w.0.join(name)).unwrap();
+    }
+    let program = if cfg!(windows) { "bin/tool.exe" } else { "bin/tool" };
+    fs::copy(env!("CARGO_BIN_EXE_flash-sh"), w.0.join(program)).unwrap();
+    let code = r#"root=$PWD
+shopt -q autocd && exit 14
+(shopt -s autocd; ./项目/ && [[ $PWD == "$root/项目" ]]) || exit 15
+[[ $PWD == "$root" ]] && ! shopt -q autocd || exit 16
+shopt -s autocd
+./项目/
+[[ $PWD == "$root/项目" && $OLDPWD == "$root" && $(dirs -l) == "$PWD" ]] || exit 11
+cd ..
+"two words"
+[[ $PWD == "$root/two words" ]] || exit 12
+cd ..
+fun(){ echo function; }
+alias shortcut='echo alias'
+fun
+shortcut
+echo builtin
+cat < /dev/null
+PATH=bin tool -c 'echo path'
+项目 extra
+echo multi:$?
+shopt -u autocd
+./项目
+echo off:$?
+[[ $PWD == "$root" ]] || exit 13"#;
+    let out = w.check(&["--norc", "--noprofile", "-ic", code], 0, "function\nalias\nbuiltin\npath\nmulti:2\noff:126\n");
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("cd -- './项目/'") && err.contains("too many arguments"), "{err}");
+    for mode in support::MODES {
+        let out = support::script(&w.0, mode, "shopt -s autocd cdspell; ./项目; echo $?; cd toll; echo $?", false);
+        assert_eq!(out.stdout, b"126\n1\n", "{mode} {out:?}");
+    }
+}
+
+#[test]
+fn s31_cdspell_priority_and_ambiguity() {
+    let w = Work::new();
+    for name in ["Documents/中文", "Cats", "Cuts", "var", "base/Documetns", "abc"] {
+        fs::create_dir_all(w.0.join(name)).unwrap();
+    }
+    w.write("abd", "not a directory");
+    let code = r#"root=$PWD
+shopt -q cdspell && exit 18
+(shopt -s cdspell; cd Documens >/dev/null) || exit 19
+[[ $PWD == "$root" ]] && ! shopt -q cdspell || exit 20
+shopt -s cdspell
+for typo in Documens Documeents Documetns Documxnts; do
+    cd "$typo" || exit 10
+    [[ $PWD == "$root/Documents" ]] || exit 11
+    cd ..
+done
+cd Documetns/文中/ || exit 12
+cd "$root"
+CDPATH=base
+cd Documetns >/dev/null
+[[ $PWD == "$root/base/Documetns" ]] || exit 13
+cd "$root"
+unset CDPATH
+shopt -s cdable_vars
+Documetns=var
+cd Documetns
+[[ $PWD == "$root/var" ]] || exit 14
+cd "$root"
+old=$OLDPWD
+cd Cots && exit 15
+cd abd && exit 16
+shopt -u cdspell
+cd Documens && exit 17
+[[ $PWD == "$root" && $OLDPWD == "$old" && $(dirs -l) == "$root" ]]"#;
+    let out = w.check(&["--norc", "--noprofile", "-ic", code], 0,
+        "Documents\nDocuments\nDocuments\nDocuments\nDocuments/中文/\nvar\n");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("ambiguous"), "{out:?}");
+}
+
+#[test]
+fn s34_checkwinsize_without_terminal_keeps_manual_values() {
+    let w = Work::new();
+    let exe = env!("CARGO_BIN_EXE_flash-sh").replace('\\', "/");
+    let code = format!("LINES=8 COLUMNS=9; shopt -s checkwinsize; '{exe}' -c 'exit 7'; echo $?:$LINES:$COLUMNS");
+    w.check(&["-c", &code], 0, "7:8:9\n");
+}

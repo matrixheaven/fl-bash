@@ -3209,6 +3209,24 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
                     }
                 }
             }
+            if cmd_name == "cd" && use_cdpath && sh.opts.interactive && sh.opts.shopt_enabled("cdspell")
+                && why == "No such file or directory" {
+                let choices = crate::dirspell::directories(&sh.cwd, target, None);
+                match choices.as_slice() {
+                    [corrected] => {
+                        if let Ok(dir) = cd_target(sh, corrected, physical, None) {
+                            if !sh.set_cwd(dir, io) { return 1; }
+                            io.outf(format_args!("{}\n", corrected));
+                            return 0;
+                        }
+                    }
+                    [] => {}
+                    _ => {
+                        sh.errf(io, format_args!("cd: {}: ambiguous directory", target));
+                        return 1;
+                    }
+                }
+            }
             sh.errf(io, format_args!("{}: {}: {}", cmd_name, target, why));
             return 1;
         }
@@ -3218,6 +3236,15 @@ fn cd_impl(sh: &mut Shell, target: &str, physical: bool, use_cdpath: bool, cmd_n
         io.outf(format_args!("{}\n", path::to_posix(&sh.cwd)));
     }
     if cwd_ok { 0 } else { 1 }
+}
+
+#[inline(never)]
+pub(crate) fn auto_cd(sh: &mut Shell, argv: &[String], io: &Io) -> i32 {
+    let mut args = vec!["--".to_owned()];
+    args.extend_from_slice(argv);
+    let display = args.iter().map(|a| crate::shell::quote_for_trace(a)).collect::<Vec<_>>().join(" ");
+    io.errf(format_args!("cd {display}\n"));
+    cd(sh, &args, io)
 }
 
 #[inline(never)]

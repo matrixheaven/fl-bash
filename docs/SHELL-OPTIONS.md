@@ -1,6 +1,6 @@
-# fsh 选项清单 · S02、S23–S28
+# fsh 选项清单 · S02、S23–S28、S30–S34
 
-当前行为对应 [v2.1](ROADMAP-v2.1.md)，后续计划见 [v2.2](ROADMAP-v2.2.md)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
+当前行为见 [v2.1](ROADMAP-v2.1.md) 和 [v2.2 第一批](ROADMAP-v2.2.md#first)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
 
 - **完整** 表示已有执行路径，覆盖表内描述的开关语义。此清单不保证所有 GNU Bash 边界都兼容。
 - **部分** 表示有行为，但只覆盖部分场景，或有平台、交互、嵌套等限制。
@@ -52,16 +52,16 @@
 | 类别 | 名称 | 默认 | 入口 | 状态 | 读取点 | 行为对照 |
 |---|---|---|---|---|---|---|
 | shopt | `assoc_expand_once` | off | `-s/-u` | 部分 | `shell.rs/assoc_expand_once` | `declare -A a=([x]=1); k=x; [[ -v 'a[$k]' ]]` 开时按字面键检查，范围限于相应下标路径 |
-| shopt | `autocd` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 直接输入目录名仍不切换目录 |
+| shopt | `autocd` | off | `-s/-u` | 部分 | `shell.rs/run_external_opts` | 交互会话中未命中命令时，输入目录名按 cd -- 处理 |
 | shopt | `cdable_vars` | off | `-s/-u` | 部分 | `builtins.rs/cd_impl` | 常规查找失败后按变量值切换并打印，真实目录优先 |
-| shopt | `cdspell` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 拼错目录名时不会自动纠错 |
+| shopt | `cdspell` | off | `-s/-u` | 部分 | `builtins.rs/cd_impl` | 交互 cd 常规查找和变量回退失败后修正唯一的近似路径 |
 | shopt | `checkhash` | off | `-s/-u` | 完整 | `shell.rs/lookup_command` | 已缓存程序被移走后，重新搜索 PATH 并执行下一份 |
 | shopt | `checkjobs` | off | `-s/-u` | 部分 | `jobs.rs/check_exit` | 有活动作业时首次交互退出列出作业，连续再次退出放行 |
-| shopt | `checkwinsize` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 调整窗口后，切换此项不控制尺寸刷新 |
+| shopt | `checkwinsize` | on | `-s/-u` | 部分 | `shell.rs/refresh_window_size` | 前台外部程序返回时从终端 stderr 更新 LINES、COLUMNS |
 | shopt | `cmdhist` | on | `-s/-u` | 部分 | `interactive/history.rs/record` | 关闭时按物理行记录，开启时保留完整命令 |
 | shopt | `complete_fullquote` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 补全含空格的路径时引用策略不变 |
-| shopt | `direxpand` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 补全 `$HOME/` 时不切换为展开目录模式 |
-| shopt | `dirspell` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | Tab 补全拼错的目录时不增加纠错 |
+| shopt | `direxpand` | off | `-s/-u` | 部分 | `interactive/completion/files.rs` | Windows Tab 补全时将开头的目录变量或波浪号写成展开路径 |
+| shopt | `dirspell` | off | `-s/-u` | 部分 | `interactive/completion/files.rs` | Windows Tab 在不存在的目录分量上尝试纠错，保留文件名前缀 |
 | shopt | `dotglob` | off | `-s/-u` | 完整 | `expand.rs/dotglob` | 有 .hidden 时 `echo *` 包含它 |
 | shopt | `execfail` | off | `-s/-u` | 部分 | `shell.rs/exec_builtin` | 顶层 exec 找不到程序可继续，子 Shell 仍退出 |
 | shopt | `expand_aliases` | off/on | `-s/-u` | 部分 | `shell.rs/aliases_for_parser` | 定义 `alias hi='echo ok'` 后，在下一行调用 hi 会展开。交互启动默认开启 |
@@ -103,6 +103,12 @@
 | shopt | `xpg_echo` | off | `-s/-u` | 完整 | `builtins.rs/echo_impl` | `echo 'a\tb'` 不加 -e 也输出制表符 |
 
 ## 升级与迁移
+
+### v2.2 第一批
+
+- `autocd`、`cdspell`、`dirspell`、`direxpand` 默认关闭。`autocd` 仅在交互会话中查不到命令且操作数是目录时尝试 `cd --`。`cdspell` 只对交互式显式目录参数做纠错。每级目录允许增删、替换一个字符或交换相邻字符，多条路径同时匹配则不跳转。原生 UNC 和盘符相对路径不做拼写纠正。
+- Windows 原生行编辑器支持 `dirspell` 修正 Tab 候选、`direxpand` 改写路径前缀。支持开头的 `$NAME/`、`${NAME}/` 和波浪号加斜杠，不求值复杂表达式。关闭展开时保留变量写法，必要时补引号。补全和 cd 纠错分开控制。
+- `checkwinsize` 默认开启。直接启动的外部程序退出时，若该命令的 stderr 连接终端，则手工设定的 `LINES` 和 `COLUMNS` 可能被可见行列数覆盖。用 `shopt -u checkwinsize` 保留手工值，编辑器仍响应窗口大小变化。管道子 Shell 中的更新不会写回父 Shell。
 
 ### 从 2.0.0 升级
 
