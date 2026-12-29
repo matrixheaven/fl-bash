@@ -1,6 +1,6 @@
 # fsh 路线图 v2.0 · Windows 上的 Bash 语义与日常交互
 
-> **下一项 S01**　修正 `set +h`。目前命令返回成功，`$-` 仍有 `h`，`hash -p` 仍能写入记录。先让开关、查询和命令查找三者一致。
+> **下一项 S02**　先实现 `shift_verbose` 和 `interactive_comments`，再逐项核对选项的可观察行为。
 >
 > v2.0 是路线图的第二版。起点为 `flash-sh 2.0.0-rc.1`。上一版的实现与测试记录见 [v1.0 归档](ROADMAP-v1.0.md)。本页的复选框代表待完成的工作，实测结果另列。
 
@@ -26,7 +26,7 @@
 
 ## 第一批 · 让开关、内建命令和报错可信
 
-### 已复现的差异
+### 修复前已复现的差异
 
 2026 年 12 月 29 日在 Windows 上用本地 Release 与 Git Bash 5.3.20 对照。可执行文件 SHA-256 前缀分别为 `565330caf730ae27` 和 `037a82064724a6dd`。两边用独立临时 HOME、`--noprofile --norc -c`，清除 `BASH_ENV` 和 `ENV`。这里只记录本次探针，完整差分沿用旧套件。
 
@@ -43,7 +43,13 @@
 
 同轮验证中，`"$@"` 保留空参数、`pipefail` 配合 `PIPESTATUS`、`set -C` 保护已有普通文件的简单例子都通过。后续保留这些用例，避免修复复杂情形时破坏基本行为。
 
-- [ ] **S01　命令缓存真正受 `set -h/+h` 控制。** 从 [选项读写](../src/builtins.rs) 和 [命令查找](../src/shell.rs) 入手。检查 `$-`、`set -o`、`SHELLOPTS`、`shopt -qo hashall`、`hash -p/-t/-r` 与实际执行。用两个临时 PATH 目录放置同名程序，先命中后面的，再在前面放新版本。分别检查开启、关闭、重新开启缓存，记下每次真正运行的程序。补测 `checkhash`、临时 PATH、相对 PATH、`PATHEXT` 和子 Shell 的状态隔离。默认开启时保留缓存性能。
+- [x] **S01　命令缓存真正受 `set -h/+h` 控制。** 从 [选项读写](../src/builtins.rs) 和 [命令查找](../src/shell.rs) 入手。检查 `$-`、`set -o`、`SHELLOPTS`、`shopt -qo hashall`、`hash -p/-t/-r` 与实际执行。用两个临时 PATH 目录放置同名程序，先命中后面的，再在前面放新版本。分别检查开启、关闭、重新开启缓存，记下每次真正运行的程序。补测 `checkhash`、临时 PATH、相对 PATH、`PATHEXT` 和子 Shell 的状态隔离。默认开启时保留缓存性能。
+  **验收记录 · 2026-12-29 · `e1ae8fc`**　[黑盒用例](../tests/compat_regressions.rs)中，前目录 A 起初没有程序，后目录 B 首次命中。补上 A 后默认仍运行 B，临时 PATH 运行 A，恢复后运行 B。子 Shell 清表后运行 A，父 Shell 仍运行 B。`set +h` 运行 A，重新 `set -h` 运行 B，删除记录后运行 A。删除 A 时默认执行失败，开启 `checkhash` 后找到 B。空表禁用期间执行不会写入，重设 PATH 清表，相对 PATH 切换目录后依次运行 B、A。
+
+  [Windows 用例](../tests/windows/native_v15.py)实际执行 EXE → 临时 CMD → CMD 优先 → EXE 优先，`hash -t` 依次显示 EXE、EXE、CMD、EXE。进程内和子进程模式均通过。单元测试 75 项、兼容回归 101 项、Git Bash 语义对照通过。未跑 Linux 对照，宿主未授权创建符号链接，未提供 UNC 共享。
+
+  **缓存性能**　Windows Ryzen 7 9850X3D，PowerShell 下非交互运行，`cargo build --release --locked -j 2`。PATH 前放 48 个空目录，最后放 System32，每轮在同一 Shell 执行 40 次 `cmd /d /c echo ok`，核对全部输出。三组轮换顺序各测 6 轮，中位数为旧版默认 351.3 ms、新版默认 345.5 ms、新版关闭 786.6 ms。默认性能未见明显退化。SHA-256 前缀 `565330caf730ae27` → `7a419978abf77f2d`，体积增加 1,536 字节。本地原始记录在 `target/s01-bench.txt`、`target/s01-final.log`、`target/s01-native.json`。
+
 - [ ] **S02　逐项清点只存状态的选项。** 先实现 `shift_verbose` 和 `interactive_comments`。给 `set`、`shopt` 每一项记录默认值、开关入口、读取状态的位置和一个改变可观察行为的例子。区分完整、部分、仅识别、拒绝四种状态。`notify`、`histexpand` 分别跟 S17、S06。对未提供的限制模式明确诊断，不能让脚本误以为已经受限。兼容行为有变动时列出迁移方式。
 - [ ] **S03　按名称查帮助。** 保留无参数 `help` 列表。`help -s cd` 只显示实际支持的语法，`help clear` 说明 `-x` 和 Ctrl+L，未知主题经 stderr 报错并返回 1。首批覆盖目录、选项、历史、作业、`read`、`type`、`bind`、`complete` 和 Windows 清屏命令。帮助列出的选项逐条执行验证。`type -a` 继续区分别名、函数、内建命令、内置工具和外部程序。
 
