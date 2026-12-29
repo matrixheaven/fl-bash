@@ -1,4 +1,5 @@
 use super::completion::Matches;
+use super::keymap::META;
 use super::modern::{GitKey, Session, Settings, Theme};
 use super::output::{Capture, Output};
 use super::paste::{Action, Paste};
@@ -35,6 +36,33 @@ impl Buffer {
                 .graphemes(true)
                 .next()
                 .map_or(0, str::len)
+    }
+
+    // Readline words are runs of letters and digits. Skip punctuation in
+    // the direction of travel, but never stop inside a grapheme cluster.
+    fn word_edge(&self, forward: bool, count: u16) -> usize {
+        let mut pos = self.cursor;
+        let mut words = 0;
+        let mut in_word = false;
+        let mut step = |g: &str| {
+            let word = g.starts_with(char::is_alphanumeric);
+            if in_word && !word && words == count { return false; }
+            if word && !in_word { words += 1; }
+            in_word = word;
+            true
+        };
+        if forward {
+            for g in self.text[pos..].graphemes(true) {
+                if !step(g) { break; }
+                pos += g.len();
+            }
+        } else {
+            for g in self.text[..pos].graphemes(true).rev() {
+                if !step(g) { break; }
+                pos -= g.len();
+            }
+        }
+        pos
     }
 
     fn insert(&mut self, s: &str) {
@@ -524,6 +552,29 @@ impl Screen<'_> {
     }
 }
 
+#[derive(Default)]
+pub(super) struct KillRing(VecDeque<String>);
+
+impl KillRing {
+    fn save(&mut self, text: &str, merge: bool, backward: bool) {
+        if merge {
+            if let Some(last) = self.0.front_mut() {
+                if backward { last.insert_str(0, text); } else { last.push_str(text); }
+                return;
+            }
+        }
+        const CAPACITY: usize = 32;
+        self.0.truncate(CAPACITY - 1);
+        self.0.push_front(text.to_owned());
+    }
+}
+
+enum LastEdit {
+    Kill,
+    // Exact byte range, since inserting text may join adjacent graphemes.
+    Yank(std::ops::Range<usize>),
+}
+
 fn remember(undo: &mut Vec<Buffer>, line: &Buffer) {
     if undo.len() >= 48 {
         undo.remove(0);
@@ -532,7 +583,7 @@ fn remember(undo: &mut Vec<Buffer>, line: &Buffer) {
 }
 
 pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, initial: &str,
-    command_line: bool, settings: Settings, mut session: Option<&mut Session>, continued: bool,
+    command_line: bool, settings: Settings, mut session: Option<&mut Session>, continued: bool, kills: &mut KillRing,
 ) -> Option<Input> {
     let _editing = console.edit(settings.paste)?;
     let wake = if settings.needs_event() {
@@ -551,6 +602,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
     let mut line = Buffer::default();
     line.replace(initial);
     let mut undo = Vec::new();
+    let mut last_edit = None;
     let mut history = None;
     let mut index = None;
     let mut draft = Buffer::default();
@@ -593,6 +645,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 if let Some(session) = &mut features.session {
                     session.collect();
                     if let Some(matches) = session.take_completion() {
+                        last_edit = None;
                         if matches.candidates.len() == 1 && !matches.correction {
                             remember(&mut undo, &line);
                             line.text.replace_range(matches.start..line.cursor, &matches.insert);
@@ -641,10 +694,17 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             match paste.key((key, c, count)) {
                 Action::Key(key) => key,
                 Action::Keys(keys) => {
+                    if let [(_, '\x1b', _), (_, letter, n)] = keys.as_slice() {
+                        if letter.is_ascii_alphabetic() && !vi {
+                            replay.push_back((META, *letter, *n));
+                            continue;
+                        }
+                    }
                     replay.extend(keys);
                     continue;
                 }
                 Action::Insert(text) => {
+                    last_edit = None;
                     if search.take().is_some() { line = draft.clone(); }
                     if let Some(session) = &mut features.session { session.invalidate_completion(); }
                     features.menu = None;
@@ -659,6 +719,8 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             }
         } else { (key, c, count) }
         };
+        let previous_edit = last_edit.take();
+        let c = if key == META { c.to_ascii_lowercase() } else { c };
         if let Some(menu) = &mut features.menu {
             match (key, c) {
                 (0x09, _) | (_, '\t') | (0x28 | 0x27, _) => menu.step(1),
@@ -756,7 +818,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             vi_command = true;
             features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
             continue;
-        } else if vi_command && key != 0x0d && !c.is_control() {
+        } else if vi_command && key != META && key != 0x0d && !c.is_control() {
             match c {
                 'h' => (0, '\x02'), 'l' => (0, '\x06'), '0' => (0, '\x01'), '$' => (0, '\x05'),
                 'x' => (0x2e, '\0'), 'X' => (0, '\x08'), 'u' => (0, '\x1f'), 'D' => (0, '\x0b'),
@@ -805,6 +867,43 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                 screen.end_line(prompt, &line, "");
                 return Some(Input::Eof);
             }
+            (META, 'b' | 'f') => line.cursor = line.word_edge(c == 'f', count),
+            (META, 'd') | (_, '\x15' | '\x0b' | '\x17') => {
+                let edge = match c {
+                    'd' => line.word_edge(true, count),
+                    '\x15' => 0,
+                    '\x0b' => line.text.len(),
+                    _ => line.text[..line.cursor].grapheme_indices(true).rev()
+                        .skip_while(|(_, g)| g.starts_with(char::is_whitespace))
+                        .find(|(_, g)| g.starts_with(char::is_whitespace))
+                        .map_or(0, |(i, g)| i + g.len()),
+                };
+                let start = edge.min(line.cursor);
+                let end = edge.max(line.cursor);
+                if start == end { continue; }
+                remember(&mut undo, &line);
+                kills.save(&line.text[start..end], matches!(previous_edit, Some(LastEdit::Kill)), edge < line.cursor);
+                line.remove(start, end);
+                last_edit = Some(LastEdit::Kill);
+            }
+            (_, '\x19') | (META, 'y') => {
+                if kills.0.is_empty() { continue; }
+                let range = if key == META {
+                    let Some(LastEdit::Yank(range)) = previous_edit else { continue };
+                    kills.0.rotate_left(1);
+                    range
+                } else {
+                    remember(&mut undo, &line);
+                    line.cursor..line.cursor
+                };
+                let text = &kills.0[0];
+                let start = range.start;
+                line.text.replace_range(range, text);
+                line.cursor = start + text.len();
+                last_edit = Some(LastEdit::Yank(start..line.cursor));
+                line.align_cursor();
+            }
+            (META, _) => continue,
             (0x25, _) | (_, '\x02') => {
                 for _ in 0..count {
                     line.cursor = line.previous();
@@ -838,23 +937,6 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
                     let end = line.next();
                     line.remove(line.cursor, end);
                 }
-            }
-            (_, '\x15') => {
-                remember(&mut undo, &line);
-                line.remove(0, line.cursor);
-            }
-            (_, '\x0b') => {
-                remember(&mut undo, &line);
-                line.text.truncate(line.cursor);
-            }
-            (_, '\x17') => {
-                remember(&mut undo, &line);
-                let clusters = || line.text[..line.cursor].grapheme_indices(true).rev();
-                let start = clusters()
-                    .skip_while(|(_, g)| g.starts_with(char::is_whitespace))
-                    .find(|(_, g)| g.starts_with(char::is_whitespace))
-                    .map_or(0, |(i, g)| i + g.len());
-                line.remove(start, line.cursor);
             }
             (_, '\x0c') => {
                 console.write("\x1b[2J\x1b[H");
@@ -944,7 +1026,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
             _ => continue,
         }
         if vi_command && line.cursor == line.text.len() { line.cursor = line.previous(); }
-        let horizontal_move = matches!(key, 0x25 | 0x27) || matches!(c, '\x02' | '\x06');
+        let horizontal_move = matches!((key, c), (0x25 | 0x27, _) | (META, 'b' | 'f')) || matches!(c, '\x02' | '\x06');
         if horizontal_move
             && line.cursor != cursor_before
             && !screen.decorated
@@ -961,6 +1043,19 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &Shell, io: &Io, init
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn word_moves_preserve_graphemes_and_count_repeats() {
+        let mut line = Buffer::default();
+        line.replace("中e\u{301}👨‍👩‍👧‍👦/dir-name!");
+        let end = line.text.len();
+        assert_eq!(line.word_edge(false, 2), line.text.find("dir").unwrap());
+        assert_eq!(line.word_edge(false, 3), 0);
+        line.cursor = 0;
+        assert_eq!(line.word_edge(true, 1), "中e\u{301}".len());
+        assert_eq!(line.word_edge(true, 3), end - 1);
+        assert_eq!(line.word_edge(true, 4), end);
+    }
 
     #[test]
     fn positions_follow_clusters_and_cells() {

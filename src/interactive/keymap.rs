@@ -24,6 +24,10 @@ enum Map { Emacs, ViInsert, ViCommand }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Key(pub u16, pub char);
 
+// Outside the Windows virtual-key range. Both console Alt and VT ESC
+// prefixes use this identity, including when a binding targets a Meta action.
+pub(super) const META: u16 = 0x100;
+
 #[derive(Clone, Default)]
 pub(crate) struct Keymaps {
     bindings: BTreeMap<(Map, Key), Option<Key>>,
@@ -32,6 +36,8 @@ pub(crate) struct Keymaps {
 const FUNCTIONS: &[(&str, Key)] = &[
     ("accept-line", Key(0, '\r')), ("backward-char", Key(0, '\x02')),
     ("backward-delete-char", Key(0, '\x08')), ("backward-kill-word", Key(0, '\x17')),
+    ("backward-word", Key(META, 'b')), ("forward-word", Key(META, 'f')),
+    ("kill-word", Key(META, 'd')), ("yank", Key(0, '\x19')), ("yank-pop", Key(META, 'y')),
     ("beginning-of-line", Key(0, '\x01')), ("clear-screen", Key(0, '\x0c')),
     ("complete", Key(0, '\t')), ("delete-char", Key(0x2e, '\0')),
     ("end-of-line", Key(0, '\x05')), ("forward-char", Key(0, '\x06')),
@@ -63,6 +69,12 @@ impl Key {
             return (chars.next().is_none() && c.is_ascii() && ('@'..='_').contains(&c.to_ascii_uppercase()))
                 .then(|| Key(0, (c.to_ascii_uppercase() as u8 & 31) as char));
         }
+        if let Some(tail) = text.strip_prefix("\\e").or_else(|| text.strip_prefix("\\M-"))
+            .or_else(|| text.strip_prefix("Meta-")) {
+            if tail.len() == 1 && tail.as_bytes()[0].is_ascii_alphabetic() {
+                return Some(Key(META, tail.as_bytes()[0].to_ascii_lowercase() as char));
+            }
+        }
         match text {
             "\\e[A" => Some(Key(0x26, '\0')), "\\e[B" => Some(Key(0x28, '\0')),
             "\\e[C" => Some(Key(0x27, '\0')), "\\e[D" => Some(Key(0x25, '\0')),
@@ -81,6 +93,7 @@ impl Key {
     fn label(self) -> String {
         let Key(vk, c) = self;
         match vk {
+            META => format!("\\e{c}"),
             0x26 => "\\e[A".into(), 0x28 => "\\e[B".into(),
             0x27 => "\\e[C".into(), 0x25 => "\\e[D".into(),
             0x24 => "\\e[H".into(), 0x23 => "\\e[F".into(), 0x2e => "\\e[3~".into(),
@@ -192,6 +205,7 @@ impl Keymaps {
     pub(super) fn mapped(&self, vi: bool, command: bool, key: Key) -> Option<Option<Key>> {
         let map = if !vi { Map::Emacs } else if command { Map::ViCommand } else { Map::ViInsert };
         let key = match key {
+            Key(META, _) => key,
             Key(vk @ (0x23..=0x28 | 0x2e), _) => Key(vk, '\0'),
             Key(_, '\x7f') => Key(0, '\x08'),
             Key(_, c) => Key(0, c),

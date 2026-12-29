@@ -14,6 +14,8 @@ pub(super) struct Terminal {
     #[cfg(windows)]
     modern: super::modern::Session,
     #[cfg(windows)]
+    kills: super::editor::KillRing,
+    #[cfg(windows)]
     integration: Option<super::modern::Host>,
     #[cfg(unix)]
     termios: Option<(Fd, libc::termios)>,
@@ -26,6 +28,8 @@ impl Terminal {
             console: win::Console::new(_io),
             #[cfg(windows)]
             modern: super::modern::Session::default(),
+            #[cfg(windows)]
+            kills: Default::default(),
             #[cfg(windows)]
             integration: None,
             #[cfg(unix)]
@@ -72,7 +76,7 @@ impl Terminal {
                 if _edit && console.matches(io) {
                     let settings = super::modern::Settings::read(_sh);
                     if let Some(input) = super::editor::read(console, prompt, _sh, io, "", true,
-                        settings, Some(&mut self.modern), _continued)
+                        settings, Some(&mut self.modern), _continued, &mut self.kills)
                     {
                         self.integration = settings.integration;
                         return input;
@@ -107,7 +111,9 @@ pub(crate) fn edited_read(sh: &Shell, io: &Io, fd: usize, prompt: &str, initial:
     input_io.set_fd(0, io.get_fd(fd).cloned());
     let console = win::Console::new(&input_io)?;
     let prompt = Prompt { plain: prompt.to_owned(), styled: prompt.to_owned() };
-    Some(match super::editor::read(&console, &prompt, sh, &input_io, initial, programmable, Default::default(), None, false)? {
+    // Edited read gets a private ring. Silent read never enters the editor.
+    Some(match super::editor::read(&console, &prompt, sh, &input_io, initial, programmable,
+        Default::default(), None, false, &mut Default::default())? {
         Input::Line(s) => Ok(s),
         Input::Interrupt => {
             if crate::proc::in_interactive_session() { crate::proc::record_console_interrupt(); }
@@ -221,6 +227,7 @@ impl Drop for NoEcho {
 #[cfg(windows)]
 pub(super) mod win {
     use super::{Fd, Input, Io};
+    use crate::interactive::keymap::META;
     use std::os::windows::io::AsRawHandle;
     use std::sync::Arc;
     use windows_sys::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
@@ -435,7 +442,19 @@ pub(super) mod win {
                     // ConHost can submit a Unicode character on the release
                     // of Alt, including surrogate halves sent by ConPTY.
                     if key.bKeyDown != 0 || (key.wVirtualKeyCode == 0x12 && unit != 0) {
-                        Event::Key(key.wVirtualKeyCode, unit, key.wRepeatCount.max(1))
+                        let mods = key.dwControlKeyState;
+                        // AltGr produces printable text, not a Meta shortcut.
+                        let vk = key.wVirtualKeyCode;
+                        let alt = key.bKeyDown != 0 && mods & (LEFT_ALT_PRESSED | RIGHT_ALT_PRESSED) != 0
+                            && mods & (LEFT_CTRL_PRESSED | RIGHT_CTRL_PRESSED) == 0;
+                        // Some hosts report only the virtual key for Alt+letter.
+                        let letter = if unit == 0 && (0x41..=0x5a).contains(&vk) { vk } else { unit };
+                        let repeat = key.wRepeatCount.max(1);
+                        if alt && letter < 128 && (letter as u8).is_ascii_alphabetic() {
+                            Event::Key(META, letter, repeat)
+                        } else {
+                            Event::Key(vk, unit, repeat)
+                        }
                     } else {
                         Event::Other
                     }

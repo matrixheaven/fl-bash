@@ -1812,6 +1812,42 @@ shopt -s nocasematch; [[ abc =~ ^ABC$ ]]; echo "re1=$?"
 }
 
 #[test]
+fn s04_bind_lists_queries_and_remaps_word_actions() {
+    let w = Work::new();
+    let out = w.check(&["-ec", r#"
+for action in backward-word forward-word kill-word yank yank-pop; do
+    bind -l | grep -x "$action"
+    bind -q "$action"
+done
+bind -r '\M-b'
+bind -q backward-word && exit 1
+bind '"\C-g": backward-word'
+bind -q backward-word
+bind '"\ez": forward-word'
+bind -q forward-word
+bind '"\ey": kill-word'
+bind -q yank-pop && exit 1
+bind -q kill-word
+"#], 0, r#"backward-word
+"\eb": backward-word
+forward-word
+"\ef": forward-word
+kill-word
+"\ed": kill-word
+yank
+"\C-y": yank
+yank-pop
+"\ey": yank-pop
+"\C-g": backward-word
+"\ef": forward-word
+"\ez": forward-word
+"\ed": kill-word
+"\ey": kill-word
+"#);
+    assert!(out.stderr.is_empty(), "{out:?}");
+}
+
+#[test]
 fn s03_named_help_and_diagnostics() {
     let w = Work::new();
     let list = Command::new(env!("CARGO_BIN_EXE_flash-sh")).args(["-c", "help"])

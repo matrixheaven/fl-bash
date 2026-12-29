@@ -111,6 +111,66 @@ def highlight(exe, root):
     print("preview, light/dark, NO_COLOR and unclosed quoting without execution")
 
 
+def words(exe, root):
+    for flags in ("", "paste", "all"):
+        cwd = root / ("default" if not flags else flags)
+        cwd.mkdir()
+        with Console.open([exe, "--norc"], cwd, environment(cwd, flags)) as c:
+            prompt(c)
+
+            def check(keys, result):
+                send(c, "echo " + keys)
+                line(c, result)
+                prompt(c)
+
+            # The second shell must not inherit the first shell's last kill.
+            check("empty\x19", "empty")
+            check("aa-bb\x1bbX\x1bfZ", "aa-XbbZ")
+            check("中文 é🙂tail\x1bb\x1bbX\x1bfY", "中文 XéY🙂tail")
+            # Adjacent forward kills append, backward kills prepend.
+            check("left one two\x1bb\x1bb\x1bd\x1bdX\x19", "left Xone two")
+            check("left red blue\x17\x17X\x19", "left Xred blue")
+            # Rotate repeatedly, and undo the entire yank in one step.
+            check("pick-\x19\x1by", "pick-one two")
+            check("draft\x19\x1by\x1by\x1f", "draft")
+            check("keep\x19!\x1by", "keepone two!")
+            check("abCD\x02\x02\x0bX\x19", "abXCD")
+            send(c, "discard\x15echo saved-\x19")
+            line(c, "saved-discard")
+            prompt(c)
+
+            # A silent read cannot contribute a kill, even with -e requested.
+            send(c, "read -es -p 'hidden> ' hidden; echo read-done")
+            c.expect(rb"hidden>", plain=True)
+            c.keys(b"private-marker\x17\r")
+            line(c, "read-done")
+            prompt(c)
+            check("after-\x19", "after-discard")
+            assert b"private-marker" not in raw(c)
+
+            send(c, r'''bind '"\C-g": backward-word'; bind '"\M-z": kill-word' ''')
+            prompt(c)
+            check("rebound remove\x07\x1bzok", "rebound ok")
+            send(c, r'''bind -r '\eb'; bind '"\C-o": yank'; bind '"\C-t": yank-pop' ''')
+            prompt(c)
+            check("plain\x1bbX", "plainX")
+            check("rotate-\x0f\x14", "rotate-discard")
+            # Cut a Unicode suffix including the closing quote, restore it,
+            # undo once and restore again. Move across the family as one unit.
+            value = "C:\\项目 A\\é🙂👨‍👩‍👧‍👦"
+            c.keys(("printf '%s' '" + value + "'").encode())
+            c.keys(b"\x02" * 4 + b"\x0b\x19\x1f\x19")
+            c.resize(23, 25)
+            c.keys(b"\x02\x02\x06\x06")
+            c.resize(100, 25)
+            send(c, " > word-unicode")
+            file_text(cwd / "word-unicode", value)
+            prompt(c)
+            send(c, "exit 0")
+            assert c.exit_code() == 0
+    print("word movement, session kill ring, yank-pop, undo, silent input and rebinding")
+
+
 def paste_and_integration(exe, root):
     env = environment(root, "paste,integration")
     with Console.open([exe, "--norc"], root, env) as c:
@@ -337,7 +397,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (semantics, highlight, paste_and_integration, suggestions, menu, git_status, output)}
+    tests = {test.__name__: test for test in (semantics, words, highlight, paste_and_integration, suggestions, menu, git_status, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))

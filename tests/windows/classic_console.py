@@ -53,17 +53,34 @@ def fixture(exe, root):
         assert k.GetConsoleMode(h, c.byref(mode))
         return (mode.value & 7) == 0
 
-    def type_line(line):
-        raw = (line + "\r").encode("utf-16-le")
+    def text_events(line):
+        raw = line.encode("utf-16-le")
         chars = [int.from_bytes(raw[i : i + 2], "little") for i in range(0, len(raw), 2)]
-        records = (Event * len(chars))(*[Event(1, Key(1, 1, 13 if u == 13 else 0, 0, u, 0)) for u in chars])
+        return [Event(1, Key(1, 1, 13 if u == 13 else 0, 0, u, 0)) for u in chars]
+
+    def write_events(events):
+        records = (Event * len(events))(*events)
         written = w.DWORD()
         assert k.WriteConsoleInputW(h, records, len(records), c.byref(written))
         assert written.value == len(records)
 
+    def type_line(line):
+        write_events(text_events(line + "\r"))
+
     with subprocess.Popen([str(exe), "--norc"], cwd=root, env=env) as shell:
         try:
             until(editing, "shell did not start editing")
+            # Native Alt+B with no Unicode unit, Alt+D with a unit, and
+            # Ctrl+RightAlt (AltGr) delivering a literal d, not a kill.
+            write_events(text_events("echo left right") + [
+                Event(1, Key(1, 1, ord("B"), 0, 0, 2)),
+                Event(1, Key(1, 1, ord("D"), 0, ord("d"), 2)),
+                Event(1, Key(1, 1, ord("D"), 0, ord("d"), 9)),
+            ] + text_events("\x19 > word-result\r"))
+            result = root / "word-result"
+            until(lambda: result.exists() and result.read_bytes().strip() == b"left dright",
+                  "Alt word editing or AltGr input failed")
+            until(editing, "editing did not resume after word test")
             type_line(r"""touch read-ready; read -r value; printf '%s\n' "$value" > read-result""")
             until((root / "read-ready").exists, "read did not start")
             assert not editing(), "read received editor console mode"
