@@ -1,6 +1,6 @@
 # fsh 路线图 v2.2 · 让选项真正影响行为
 
-> **下一项 [S55](#release)**　已完成[第一批](#results)、[第二批](#results2)、[第三批](#results3)和[第四批](#results4)。起点 14 项中 13 项已有行为，`nolog` 仅做状态兼容。有真实终端时可并行预检 [V01–V03](#release)。
+> **下一项 [S56 · Linux 复跑](#results5)**　已完成[第一批](#results)、[第二批](#results2)、[第三批](#results3)和[第四批](#results4)。起点 14 项中 13 项已有行为，`nolog` 仅做状态兼容。[第五批实测](#results5)中首屏和按键超预算。另待 [V01–V03](#release)。
 >
 > 2026-12-30，以 `d53b100` 为起点。[v2.1 的 S23–S29](ROADMAP-v2.1.md#results) 已完成。v2.2 是计划编号，勾选项表示该阶段已验收，不改变现有程序版本和选项默认值。
 
@@ -167,8 +167,68 @@ Windows x64、NTFS、Git Bash 5.3.20。提交 `81bcb75`，本地 Release 为 4,4
 
 ## 第五批 · 回归与发布
 
-- [ ] **S55　按行为核对清单。** 延续 `s02_option_inventory_matches_both_startup_modes` 与 `s25_option_support`。为各项登记默认值、行为测试、平台和剩余差异。`help --support` 保持四种现有返回值。完整的 20 项继续跑回归。`privileged`、`restricted_shell` 保持明确拒绝，`login_shell` 由启动方式决定。
+- [x] **S55　按行为核对清单。** 延续 `s02_option_inventory_matches_both_startup_modes` 与 `s25_option_support`。为各项登记默认值、行为测试、平台和剩余差异。`help --support` 保持四种现有返回值。完整的 20 项继续跑回归。`privileged`、`restricted_shell` 保持明确拒绝，`login_shell` 由启动方式决定。
 - [ ] **S56　复跑真实工作流。** Windows 和 Linux 分开记录。运行 `cargo test --locked -j 2 -- --test-threads=1`、[S29 离线工作流](../tests/workflow_v15.rs) 和 [v2.0 验证集](ROADMAP-v2.0.md#verify)。保留空 PATH、单帧 standby、进程内与子进程两种执行方式。新差分与历史固定集分别计数。
-- [ ] **S57　复核性能与迁移。** 对照[既有预算](ROADMAP-v2.0.md#release)，单文件 ≤ 6 MiB，空闲工作集中位 ≤ 12 MiB，首屏中位 ≤ 30 ms，按键 P95 ≤ 5 ms。非交互中位耗时回退超过 5% 时同机复测。新增补全、邮件、区域与终端查询分别记录冷启动和空闲开销。说明默认开启项从无行为到生效的变化与关闭方式。
+- [x] **S57　复核性能与迁移。** 对照[既有预算](ROADMAP-v2.0.md#release)，单文件 ≤ 6 MiB，空闲工作集中位 ≤ 12 MiB，首屏中位 ≤ 30 ms，按键 P95 ≤ 5 ms。非交互中位耗时回退超过 5% 时同机复测。新增补全、邮件、区域与终端查询分别记录冷启动和空闲开销。说明默认开启项从无行为到生效的变化与关闭方式。
+
+<a id="results5"></a>
+
+### 第五批实测 · 2026-12-30
+
+**结论**　S55 清单核对、S57 性能与迁移复核已完成。S56 仅 Windows 已验证。首屏和按键两项超预算，Linux 尚无本轮结果，暂不发布。V01–V03 仍以 [v2.1 原表](ROADMAP-v2.1.md#verify) 为准。
+
+**S55**　[清单](SHELL-OPTIONS.md)逐项列出启动默认值、可定位的测试函数、平台和剩余限制。77 项共完整 20、部分 54、仅识别 0、拒绝 3。保留 `help --support` 四种输出。完整项中 15 项用 `s55_full_behaviors` 比较开关前后输出、文件、描述符或状态。其余 5 项复用 hashall/checkhash、两种交互注释入口和 shift_verbose 的测试。拒绝特权与受限模式，验证登录与非登录时均不能用 shopt 改写 login_shell。
+
+#### S56 · 两个平台分开记
+
+| 验证 | Windows 11 x64，NTFS，Git Bash 5.3.20 | Linux |
+|---|---|---|
+| Rust 串行 | `cargo test --locked -j 2 -- --test-threads=1` 通过 82 单元、134 兼容、3 工作流，共 219 项 | 待跑 |
+| [S29](../tests/workflow_v15.rs) | 另跑 s29_offline_entry_points。空 PATH 下构建回退、中文 NUL 清单、CRLF 原地编辑，文件、`-c`、单帧 standby 各跑默认和 `FLASH_SH_NO_INPROC=1`，18 组均通过 | 待跑 |
+| [固定集](../tests/conformance/cases.txt) | 486/490。482 项原始匹配、4 项脚本路径归一后匹配。3 项 Windows 权限差异和 1 项 CRLF 差异与历史一致 | 待跑，历史 490/490 不计入本轮 |
+| [新增对照](../tests/conformance/semantics_v22.py) | S44–S47 共 29/29，另过目录、模式、行尾 3 组。未验证真实 UNC、文件符号链接和区分大小写的目录 | 待跑 |
+| [v2.0 验证集](ROADMAP-v2.0.md#verify) | semantics_v14、启动、I/O、进程替换流式和清理、standby 均通过。手册 5 个短命令中 cd 帮助仅列 fsh 支持的参数 | 跨平台子集待跑 |
+| Windows 终端与原生程序 | v14、v16、v21、v22、partial_v22、100 次中断、36 项作业控制通过。ConPTY 真实程序 8 例通过，含 Python 中断、Node、Git 分页、Vim、pwsh 和 CMD。native_v15 两种模式各核验 13 个工具来源 | Windows 专用 |
+
+首次固定集 485/490，缺少参考端 jq。核对 jq 1.7.1 官方校验清单后，仅在复跑进程的 PATH 中加入独立目录，未更改系统 PATH。Unicode 回归首次误判首帧为重复绘制，屏幕缓冲区已更新时 ConPTY 输出可能仍在传输。[测试](../tests/windows/unicode_console.py)改为先等待完整首帧，保留原断言，连续通过 15 次。未修改运行时代码。
+
+**Linux 阻塞**　本机未安装 WSL 发行版。[CI](../.github/workflows/ci.yml) 已在两个平台增加同一串行命令。提交 `889d2b1` 的 [Actions 运行](https://github.com/matrixheaven/fl-bash/actions/runs/52591579296) 因账户付款或支出额度限制未启动任何作业。恢复运行条件后需复跑 Linux，分别记录 Rust、S29、固定集、增量差分及 I/O 结果。
+
+#### S57 · 性能与升级
+
+Ryzen 7 9850X3D、Windows 11 26300、PowerShell 7、Python 3.12.10、rustc 1.100.1，`cargo build --release --locked -j 2`。同机 2.0.0 发布包 SHA-256 为 `ea68edcb8c2165dcd3a636f9b83b80bb5eeafd62efb0d9a3fe230667430e4d9a`。候选与第四批相同，复核为 `bfaaaef364179a5b95ec6178ba9740aad3044a887acf0ee18ebd81a704a744f2`。
+
+[默认 ConPTY 基准](../bench/interactive_windows.py)每轮 21 次首屏、1,000 次按键、1,000 次 Win32 对照，空闲 60 秒。下表按原始耗时判定，未扣除宿主开销。
+
+| 指标 | 2.0.0 | 候选首轮 | 候选复测 | 预算与结果 |
+|---|---:|---:|---:|---|
+| 文件 MiB | 4.18 | 4.22 | 4.22 | ≤ 6，通过 |
+| 工作集中位 MiB | 4.67 | 4.66 | 4.62 | ≤ 12，通过 |
+| 私有提交中位 MiB | 0.64 | 0.64 | 0.68 | 记录 |
+| 空闲 CPU 增量 ms | 0 | 0 | 0 | 接近 0，通过 |
+| 首屏中位 ms | 38.98 | 39.00 | 38.82 | ≤ 30，超标 |
+| 按键 P95 ms | 15.56 | 15.56 | 15.57 | ≤ 5，超标 |
+| Win32 回显 P95 ms | 15.57 | 15.56 | 15.57 | 同机对照 |
+
+[非交互对照](../bench/verify_baseline.py)每组预热 5 次、采样 51 次，三轮交替先后顺序。各轮中位数相对发布包的变化如下。最大回退 1.84%，未触发 5% 复测线。
+
+| 工作负载 | 第一轮 | 第二轮 | 第三轮 |
+|---|---:|---:|---:|
+| `-c` | −1.08% | −0.72% | +1.11% |
+| `-lc` | −0.55% | +1.33% | +1.47% |
+| seq 与 grep 管道 | +1.06% | −1.19% | −0.93% |
+| 外部 Python | +0.96% | +1.84% | +0.59% |
+| standby | +1.19% | +1.06% | −5.51% |
+
+[功能分项基准](../bench/options_windows.py)轮换启动顺序，每种配置 18 个新进程，未清系统文件缓存。每格按对照组 → 功能组列出中位数。首次操作计至下一个提示符，包含终端回显。各组首次使用后空闲 60 秒，CPU 增量均为 0 ms，各 1 个线程，无残留子进程。另一次非配对预跑中补全组空闲 CPU 为 31.25 ms。不同进程的工作集有波动，不能据此推断节省内存。
+
+| 场景 | 首屏 ms | 首次操作 ms | 空闲工作集 MiB | 私有提交 MiB | 句柄 |
+|---|---:|---:|---:|---:|---:|
+| HOSTFILE 补全关 → 开，Tab | 39.235 → 39.178 | 15.472 → 15.487 | 5.156 → 4.992 | 0.656 → 0.656 | 66 → 66 |
+| 无邮箱 → 本地邮箱，每个提示符检查 | 38.973 → 38.950 | 15.493 → 15.484 | 5.133 → 5.000 | 0.625 → 0.629 | 66 → 66 |
+| ASCII → en_US.UTF-8 区域范围匹配 | 39.138 → 39.341 | 15.482 → 15.493 | 5.137 → 5.117 | 0.637 → 0.641 | 66 → 67 |
+| checkwinsize 关 → 开，cmd.exe 返回 | 39.227 → 39.010 | 30.984 → 31.005 | 5.410 → 5.398 | 0.664 → 0.672 | 69 → 69 |
+
+[测量样本](compat/logs/s57-windows.json)保留非交互轮次、首屏、回显和资源数据，省略本机二进制路径。完整本地报告在 `target/s57-{pair,old,interactive,repeat,options,paired-options}.json`。参见[默认开启项与关闭方法](SHELL-OPTIONS.md#v22-默认开启项速查)，包括 checkwinsize、complete_fullquote、force_fignore、globasciiranges、hostcomplete。
 
 **沿用 v2.1 的发布验收**　继续在 [V01–V03 原表](ROADMAP-v2.1.md#verify) 记录，避免两份清单分叉。冻结同一候选后验证三宿主真实中文输入、七种前台程序的 21 个组合、万条命令、八小时耐久及安装回退。文件变化后重新核对哈希。误执行、数据损坏、误杀、死锁、终端无法恢复或未解释的回归阻止推广。
