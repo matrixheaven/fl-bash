@@ -34,6 +34,8 @@ pub enum WordPart {
     SQ(String),
     /// Double-quoted region.
     DQ(Vec<WordPart>),
+    /// Original gettext key and normal double-quoted fallback.
+    Translated(Box<(String, Vec<WordPart>)>),
     /// `$'...'` inside a double-quoted parameter expansion (`"${x:-$'...'}"`),
     /// controlled at runtime by `shopt extquote`: `(raw_literal, decoded_ansi_c)`.
     ExtQuote(String, String),

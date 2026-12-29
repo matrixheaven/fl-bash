@@ -3896,7 +3896,7 @@ fn set_opt_entries(sh: &Shell) -> [(&'static str, bool); 27] {
         ("noclobber", sh.opts.noclobber),
         ("noexec", sh.opts.noexec),
         ("noglob", sh.opts.noglob),
-        ("nolog", false),
+        ("nolog", sh.opts.nolog),
         ("notify", sh.opts.notify),
         ("nounset", sh.opts.nounset),
         ("onecmd", sh.opts.onecmd),
@@ -3960,7 +3960,6 @@ pub fn option_error(name: &str) -> &'static str {
 
 pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
     use crate::interactive::EditMode;
-    const IGNORED: &str = "nolog";
     match name {
         "interactive-comments" => sh.opts.no_interactive_comments = !on,
         "privileged" | "p" if !on => {}
@@ -3993,7 +3992,7 @@ pub fn set_opt(sh: &mut Shell, name: &str, on: bool) -> bool {
             sh.opts.posix = on;
             if on { sh.opts.inherit_errexit = true; }
         }
-        _ if IGNORED.split(' ').any(|x| x == name) => {}
+        "nolog" => sh.opts.nolog = on,
         _ => return false,
     }
     true

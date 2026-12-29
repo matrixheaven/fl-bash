@@ -120,7 +120,7 @@ fn is_regular_disk_file(f: &File) -> bool {
     f.metadata().is_ok_and(|m| m.is_file())
 }
 
-fn file_id_of_file(f: &File) -> Option<(u64, u64)> {
+pub(crate) fn file_id_of_file(f: &File) -> Option<(u64, u64)> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;

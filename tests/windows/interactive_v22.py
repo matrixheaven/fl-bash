@@ -162,6 +162,130 @@ def completion(exe, root, flags):
         assert c.exit_code() == 0
 
 
+def hosts(exe, root, flags):
+    (root / "hosts one").write_text(
+        "# comment\n127.0.0.1 db.local db-alias db-alias # db-hidden\n"
+        "::1 server.local db-alias\nbad invalid\n", encoding="utf8")
+    (root / "second").write_text("192.0.2.1 db-other\n")
+    (root / "notes@local.txt").touch()
+    with session(exe, root, flags) as c:
+        prompt(c)
+        run(c, """HOSTFILE='hosts one'; probe(){ echo "$1" > result; }""")
+
+        def check(prefix, expected, wait=None):
+            (root / "result").unlink(missing_ok=True)
+            if flags:
+                run(c, " history -c")
+            c.keys(("probe " + prefix + "\t").encode())
+            if wait:
+                c.expect(wait.encode(), plain=True)
+            send(c, "")
+            file_text(root / "result", expected + "\n")
+            prompt(c)
+
+        check("user@db-a", "user@db-alias", "lias")
+        check("@ser", "@server.local", "ver.local")
+        check("@db-h", "@db-h")
+        check("@inv", "@inv")
+        check("notes@lo", "notes@local.txt", "cal.txt")
+        run(c, "shopt -u hostcomplete")
+        check("user@db-a", "user@db-a")
+        check("notes@lo", "notes@local.txt", "cal.txt")
+        run(c, "shopt -s hostcomplete; HOSTFILE=second")
+        check("user@db-", "user@db-other", "other")
+        check("user@", "user@db-other", "other")
+        run(c, "HOSTFILE=absent")
+        check("@db-", "@db-")
+        run(c, "HOSTFILE=second; complete -W 'user@db-custom' probe")
+        check("user@db-", "user@db-custom", "custom")
+        run(c, "shopt -u hostcomplete")
+        check("user@db-", "user@db-custom", "custom")
+        send(c, "exit 0")
+        assert c.exit_code() == 0
+
+
+def mail(exe, root, flags):
+    box = root / "box"
+    box.write_bytes(b"old")
+    other = root / "other"
+    other.write_bytes(b"old")
+    base = 1700000000
+    os.utime(box, (base, base))
+    os.utime(other, (base, base))
+    with session(exe, root, flags) as c:
+        prompt(c)
+
+        def check(cmd=":", expected=None):
+            before = len(c.transcript())
+            run(c, cmd)
+            output = c.transcript()[before:]
+            count = output.count("has been read") + output.count("You have new mail")
+            assert count == int(expected is not None), (cmd, output, expected)
+            if expected:
+                assert expected in output, (expected, output)
+
+        check("unset MAILPATH; MAIL=box MAILCHECK=0")
+        os.utime(box, (base+10, base))
+        check()
+        check("shopt -s mailwarn")
+        os.utime(box, (base+20, base))
+        check(expected="The mail in box has been read")
+        check()
+        with box.open("ab") as out:
+            out.write(b"new")
+        os.utime(box, (base+20, base+30))
+        check(expected="You have new mail in box")
+        check("unset MAILCHECK")
+        os.utime(box, (base+35, base+30))
+        check()
+        check("MAILCHECK=600")
+        os.utime(box, (base+40, base+30))
+        check()
+        check("MAILCHECK=0", "The mail in box has been read")
+        check("shopt -u mailwarn")
+        os.utime(box, (base+50, base+30))
+        check()
+        check("shopt -s mailwarn; MAILPATH=other:other:absent")
+        os.utime(box, (base+60, base+30))
+        check()
+        os.utime(other, (base+10, base))
+        check(expected="The mail in other has been read")
+        # Deny sharing without editing ACLs. Restoring access must not
+        # make the same mailbox look like a new delivery.
+        import _winapi as win
+        lock = win.CreateFile(str(other), win.GENERIC_READ, 0, 0, win.OPEN_EXISTING, 0, 0)
+        try:
+            check()
+        finally:
+            win.CloseHandle(lock)
+        check()
+        other.rename(root / "rotated")
+        other.write_bytes(b"new")
+        os.utime(other, (base+20, base))
+        check(expected="You have new mail in other")
+        check()
+        other.unlink()
+        other.mkdir()
+        check()
+        send(c, "exit 0")
+        assert c.exit_code() == 0
+
+
+def nolog(exe, root, flags):
+    with session(exe, root, flags) as c:
+        prompt(c)
+        for switch, token in [("+o", "before"), ("-o", "during"), ("+o", "after")]:
+            run(c, "set " + switch + " nolog")
+            run(c, "echo " + token)
+        run(c, "history > saved")
+        send(c, "exit 0")
+        assert c.exit_code() == 0
+    for filename in ("saved", "history"):
+        data = (root / filename).read_text(encoding="utf8").splitlines()
+        for token in ("before", "during", "after"):
+            assert sum(s.endswith("echo " + token) for s in data) == 1, data
+
+
 def hangup(exe, root, flags):
     import _winapi as win
     from job_control import sentinel, signalled
@@ -225,7 +349,7 @@ def size(exe, root, flags):
 
 if __name__ == "__main__":
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    for test in (navigation, completion, size, hangup):
+    for test in (navigation, completion, size, hangup, hosts, mail, nolog):
         if len(sys.argv) > 2 and test.__name__ not in sys.argv[2:]:
             continue
         for flags in ("", "all"):

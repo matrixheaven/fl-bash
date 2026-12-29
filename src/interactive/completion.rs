@@ -156,6 +156,9 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             }
         }
     }
+    if command_line && !context.redirect && sh.opts.shopt_enabled("hostcomplete") {
+        files::hosts(sh, &value, cancel, |name| add(&mut hits, name, false));
+    }
     let bare = !value.contains('/') && value.as_bytes().get(1) != Some(&b':');
     if cancelled() { return None; }
     let mut paths: Vec<_> = files.prefixes.iter()

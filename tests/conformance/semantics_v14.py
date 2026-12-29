@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shlex
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -475,6 +476,56 @@ done"""
     print("range collation and diagnostic locations passed")
 
 
+def translation_and_nolog(fsh, reference, cwd):
+    script = """for flag in +o -o +o; do
+    set "$flag" nolog
+    shopt -qo nolog
+    echo $?
+    case :$SHELLOPTS: in *:nolog:*) echo listed;; *) echo absent;; esac
+done"""
+    for exe in (reference, fsh):
+        expect(exe, cwd, script, b"1\nabsent\n0\nlisted\n1\nabsent\n")
+
+    # A self-contained MO fixture, without a dependency on msgfmt or installed catalogs.
+    messages = {"": "Content-Type: text/plain; charset=UTF-8\n",
+                "hello": "你好 $name", "hi $name": "Hi $name",
+                "literal": "$(touch unexpected-marker)"}
+    count = len(messages)
+    data = bytearray(struct.pack("<7I", 0x950412de, 0, count, 28, 28 + 8 * count, 0, 0))
+    body = bytearray()
+    for column in (0, 1):
+        for pair in sorted(messages.items()):
+            entry = pair[column].encode()
+            data.extend(struct.pack("<II", len(entry), 28 + 16 * count + len(body)))
+            body.extend(entry + b"\0")
+    with tempfile.TemporaryDirectory(dir=cwd) as folder:
+        root = Path(folder)
+        catalog = root / "en_US/LC_MESSAGES/demo.mo"
+        catalog.parent.mkdir(parents=True)
+        catalog.write_bytes(data + body)
+        env = dict(os.environ, LC_ALL="en_US.UTF-8", LANGUAGE="", TEXTDOMAIN="demo",
+                   TEXTDOMAINDIR=root.as_posix(), BASH_ENV="", ENV="")
+        script = r"""name=世界
+echo $"hello" $"hi $name" "hello"
+shopt -s noexpand_translation
+echo $"hello" $"hi $name" $"miss $name"
+shopt -u noexpand_translation
+echo $"hello"
+"""
+        expected = "你好 世界 Hi 世界 hello\n你好 $name Hi $name miss 世界\n你好 世界\n".encode()
+        for exe in (fsh, reference):
+            if exe == reference and not WINDOWS:
+                # A minimal Bash build may lack NLS or a non-C locale.
+                continue
+            result = subprocess.run([exe, "--noprofile", "--norc", "-c", script],
+                                    env=env, cwd=root, capture_output=True, timeout=5)
+            assert (result.returncode, result.stdout, result.stderr) == (0, expected, b""), result
+        result = subprocess.run([fsh, "-c", 'echo $"literal"'], env=env, cwd=root,
+                                capture_output=True, timeout=5)
+        assert result.stdout == b"$(touch unexpected-marker)\n" and not (root / "unexpected-marker").exists(), result
+    print("offline translations and nolog state passed")
+
+
 def main():
     fsh, reference = (str(Path(value).resolve(strict=True)) for value in sys.argv[1:])
     with tempfile.TemporaryDirectory(prefix="fsh-v14-") as directory:
@@ -484,6 +535,7 @@ def main():
         physical(fsh, cwd)
         fallback_options(fsh, reference, cwd)
         ranges_and_errors(fsh, reference, cwd)
+        translation_and_nolog(fsh, reference, cwd)
         options_and_language(fsh, reference, cwd)
         argument_vectors(fsh, reference, cwd)
         scopes_and_errors(fsh, reference, cwd)

@@ -20,7 +20,7 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
              -l uses full paths, -p prints one per line, -v adds indices, -c clears the stack."),
         "set" => ("[-o name | +o name] [--] [arg ...]",
             "Set shell options or positional parameters. -o lists states, +o prints commands to restore them.\n\
-             Use -o name to enable, +o name to disable, and -- to replace positional parameters.\nUse help --support set NAME to query implementation support."),
+             Use -o name to enable, +o name to disable, and -- to replace positional parameters.\nnolog stores compatibility state only. It does not disable history or tracing and offers no privacy protection.\nUse help --support set NAME to query implementation support."),
         "shopt" => ("[-pqsu] [-o] [name ...]",
             "List options, enable (-s), disable (-u), query silently (-q), or print commands (-p).\n\
              -o selects the set option names. Example: shopt -q interactive_comments\nUse help --support shopt NAME to query implementation support."),
@@ -86,14 +86,14 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
 // Kept in sync with the complete option inventory by s25_option_support.
 fn support(group: &str, name: &str) -> Option<&'static str> {
     Some(match (group, name) {
-        ("set", "nolog") => "recognized",
+        ("set", "nolog") => "partial",
         ("set", "braceexpand" | "hashall" | "interactive-comments" | "noglob" | "pipefail" | "verbose")
             => "full",
         ("set", "privileged") => "rejected",
         ("set", "allexport" | "emacs" | "errexit" | "errtrace" | "functrace" | "histexpand" | "history"
             | "ignoreeof" | "keyword" | "monitor" | "noclobber" | "noexec" | "notify" | "nounset" |
             "onecmd" | "physical" | "posix" | "vi" | "xtrace") => "partial",
-        ("shopt", "hostcomplete" | "mailwarn" | "noexpand_translation") => "recognized",
+        ("shopt", "hostcomplete" | "mailwarn" | "noexpand_translation") => "partial",
         ("shopt", "checkhash" | "dotglob" | "extquote" | "failglob" | "globskipdots" |
             "inherit_errexit" | "interactive_comments" | "lastpipe" | "nullglob" | "patsub_replacement"
             | "shift_verbose" | "sourcepath" | "varredir_close" | "xpg_echo") => "full",

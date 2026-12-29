@@ -272,6 +272,20 @@ pub fn parse_subscript(src: &str) -> PResult<Word> {
     Ok(Word { parts })
 }
 
+/// A catalog can supply text and simple variable references, never shell code.
+pub fn translated_parts(text: &str) -> Option<Vec<WordPart>> {
+    let mut parser = Parser::new(text);
+    let end = parser.s.len();
+    parser.s.push('"');
+    let parts = parser.parse_parts(Mode::DQ, &|p| p.pos == end).ok()?;
+    parts.iter().all(|part| match part {
+        WordPart::SQ(_) => true,
+        WordPart::Param(p) => is_name(&p.name) && matches!(p.op, ParamOp::Plain)
+            && matches!(p.sub, Subscript::None),
+        _ => false,
+    }).then_some(parts)
+}
+
 impl Parser {
     pub fn new(src: &str) -> Parser {
         Self::new_with_line(src, 1)
@@ -2084,9 +2098,11 @@ impl Parser {
             }
             Some('"') if matches!(mode, Mode::Normal | Mode::Assign | Mode::Param | Mode::ParamDQ) => {
                 self.pos += 2;
+                let start = self.pos;
                 let inner = self.parse_parts(Mode::DQ, &|p: &Parser| p.peek() == Some('"'))?;
+                let key = self.s[start..self.pos].iter().collect();
                 self.pos += 1;
-                parts.push(WordPart::DQ(inner));
+                parts.push(WordPart::Translated(Box::new((key, inner))));
             }
             Some('(') if self.peek_at(2) == Some('(') => {
                 let save = self.pos;
@@ -2681,6 +2697,7 @@ fn word_raw_text(parts: &[WordPart]) -> String {
         match p {
             WordPart::Lit(t) | WordPart::SQ(t) | WordPart::ExtQuote(_, t) => s.push_str(t),
             WordPart::DQ(inner) => s.push_str(&word_raw_text(inner)),
+            WordPart::Translated(msg) => s.push_str(&word_raw_text(&msg.1)),
             WordPart::Param(pe) => {
                 s.push('$');
                 s.push_str(&pe.name)

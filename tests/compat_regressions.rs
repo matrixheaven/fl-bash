@@ -2095,8 +2095,7 @@ fn s02_option_round_trips() {
             "{enable} {name} || exit 2; if {query} {name}; then echo on; else echo off; fi; \
              {disable} {name} || exit 2; if {query} {name}; then echo on; else echo off; fi"
         );
-        let ignored = cols[1] == "set" && cols[5] == "仅识别";
-        w.check(&["-c", &script], 0, if ignored { "off\noff\n" } else { "on\noff\n" });
+        w.check(&["-c", &script], 0, "on\noff\n");
     }
 }
 
@@ -11545,5 +11544,78 @@ exit 19"#);
         w.check(&["--noprofile", "--norc", flags, &script], 19, "");
         assert_eq!(fs::read_to_string(w.0.join("received")).ok().as_deref(),
             expected.then_some("hup\n"), "{script} {flags}");
+    }
+}
+
+#[test]
+fn s41_offline_translations_and_fallback() {
+    let w = Work::new();
+    let folder = w.0.join("中 文/zh_CN/LC_MESSAGES");
+    fs::create_dir_all(&folder).unwrap();
+    let key = "hello";
+    let text = "你好 $name";
+    for big in [false, true] {
+        let mut mo = Vec::new();
+        for n in [0x950412deu32, 0, 1, 28, 36, 0, 0, key.len() as u32, 44,
+                  text.len() as u32, 45 + key.len() as u32] {
+            mo.extend(if big { n.to_be_bytes() } else { n.to_le_bytes() });
+        }
+        mo.extend(format!("{key}\0{text}\0").bytes());
+        fs::write(folder.join("demo.mo"), &mo).unwrap();
+        fs::write(folder.join("broken.mo"), &mo[..42]).unwrap();
+        for mode in support::MODES {
+            let out = support::script(&w.0, mode, r#"TEXTDOMAIN=demo TEXTDOMAINDIR='中 文' LC_MESSAGES=zh_CN.UTF-8 LANG=C
+name='世 界'
+printf '<%s>\n' $"hello" "hello"
+(shopt -s noexpand_translation; echo $"hello" $"miss $name")
+echo $"hello"
+shopt -s noexpand_translation
+echo $"hello"
+LC_ALL=C
+echo $"hello" $"miss $name"
+unset LC_ALL
+shopt -u noexpand_translation
+v=$"hello"
+echo "$v"
+TEXTDOMAIN=broken
+echo $"hello"
+TEXTDOMAIN=absent
+echo $"hello"
+"#, false);
+            assert_eq!(out.status.code(), Some(0), "{mode} {out:?}");
+            assert!(out.stderr.is_empty(), "{mode} {out:?}");
+            assert_eq!(out.stdout, "<你好 世 界>\n<hello>\n你好 $name miss 世 界\n你好 世 界\n你好 $name\nhello miss 世 界\n你好 世 界\nhello\nhello\n".as_bytes(), "{mode}");
+        }
+    }
+}
+
+#[test]
+fn s43_nolog_state_only() {
+    let w = Work::new();
+    let code = r#"show(){
+    shopt -qo nolog; echo $?
+    case :$SHELLOPTS: in *:nolog:*) echo listed;; *) echo absent;; esac
+}
+set +o nolog; show
+set -o nolog; show
+(set +o nolog; show)
+show
+set +o nolog; show"#;
+    w.check(&["-c", code], 0, "1\nabsent\n0\nlisted\n1\nabsent\n0\nlisted\n1\nabsent\n");
+    for (switch, value) in [("-o", "on"), ("+o", "off")] {
+        let out = Command::new(env!("CARGO_BIN_EXE_flash-sh"))
+            .args(["-o", "nolog", switch, "nolog", "-c", "set -o; set +o; help set"])
+            .current_dir(&w.0).output().unwrap();
+        assert!(out.status.success());
+        let s = String::from_utf8(out.stdout).unwrap();
+        assert!(s.lines().any(|l| l.split_whitespace().eq(["nolog", value])), "{s}");
+        assert!(s.lines().any(|l| l == format!("set {switch} nolog")), "{s}");
+        assert!(s.contains("no privacy protection"));
+    }
+    let out = w.check(&["-c", "set -x; echo before; set -o nolog; echo during; set +o nolog; echo after"],
+        0, "before\nduring\nafter\n");
+    let trace = String::from_utf8(out.stderr).unwrap();
+    for item in ["before", "during", "after"] {
+        assert_eq!(trace.matches(&format!("echo {item}")).count(), 1, "{trace}");
     }
 }

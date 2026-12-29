@@ -818,6 +818,7 @@ pub struct SetOpts {
     pub pipefail: bool,
     pub xtrace: bool,
     pub noglob: bool,
+    pub nolog: bool,
     pub noclobber: bool,
     pub allexport: bool,
     pub nobraceexpand: bool,
@@ -2687,6 +2688,7 @@ impl Shell {
         fn pure_part(p: &WordPart, nounset: bool) -> bool {
             match p {
                 WordPart::Lit(_) | WordPart::SQ(_) | WordPart::ExtQuote(..) | WordPart::Tilde(_) => true,
+                WordPart::Translated(_) => false,
                 WordPart::DQ(parts) => parts.iter().all(|x| pure_part(x, nounset)),
                 WordPart::Param(pe) => {
                     !nounset

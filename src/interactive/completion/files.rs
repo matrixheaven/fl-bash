@@ -110,3 +110,64 @@ impl Search {
         ctx.render(name, dir, complete, noquote, nospace)
     }
 }
+
+/// Read an explicitly configured hosts file only. Do not resolve names, follow
+/// include directives or retain stale candidates between Tab requests.
+pub(super) fn hosts(
+    sh: &Shell,
+    value: &str,
+    cancel: Option<&AtomicBool>,
+    mut add: impl FnMut(String),
+) {
+    use std::io::Read;
+    let Some((user, prefix)) = value.split_once('@') else {
+        return;
+    };
+    let valid = |s: &str| s.chars().all(|c| c.is_alphanumeric() || ".-_".contains(c));
+    if !valid(user) || !valid(prefix) {
+        return;
+    }
+    let Some(file) = sh.get_str("HOSTFILE") else {
+        return;
+    };
+    if file.is_empty() || file.replace('\\', "/").starts_with("//") {
+        return;
+    }
+    let path = crate::path::resolve(&sh.cwd, &file);
+    const LIMIT: u64 = 1 << 20;
+    if !path
+        .metadata()
+        .is_ok_and(|m| m.is_file() && m.len() <= LIMIT)
+    {
+        return;
+    }
+    let Ok(input) = std::fs::File::open(path) else {
+        return;
+    };
+    let mut text = String::new();
+    if input.take(LIMIT + 1).read_to_string(&mut text).is_err() || text.len() as u64 > LIMIT {
+        return;
+    }
+    let prefix = prefix.to_lowercase();
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        if cancel.is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed)) {
+            return;
+        }
+        let mut fields = line
+            .split('#')
+            .next()
+            .unwrap_or_default()
+            .split_whitespace();
+        if !fields
+            .next()
+            .is_some_and(|ip| ip.parse::<std::net::IpAddr>().is_ok())
+        {
+            continue;
+        }
+        for name in fields {
+            if valid(name) && name.to_lowercase().starts_with(&prefix) {
+                add(format!("{user}@{name}"));
+            }
+        }
+    }
+}

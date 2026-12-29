@@ -1,10 +1,10 @@
-# fsh 选项清单 · S02、S23–S28、S30–S39
+# fsh 选项清单 · S02、S23–S28、S30–S43
 
-当前行为见 [v2.1](ROADMAP-v2.1.md) 和 [v2.2 第二批](ROADMAP-v2.2.md#second)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
+当前行为见 [v2.1](ROADMAP-v2.1.md) 和 [v2.2 第三批](ROADMAP-v2.2.md#third)。范围是当前 fsh 的 `set -o` 和 `shopt` 无参数清单。默认值按无启动文件、非登录 Shell 记录。斜线左边为脚本，右边为交互，单值表示两者相同。探针请在独立会话的临时目录运行，先开关选项，再另起一行输入例子。涉及文件的例子先准备所述文件。
 
 - **完整** 表示已有执行路径，覆盖表内描述的开关语义。此清单不保证所有 GNU Bash 边界都兼容。
 - **部分** 表示有行为，但只覆盖部分场景，或有平台、交互、嵌套等限制。
-- **仅识别** 表示没有控制目标行为的读取点。标为 `misc_shopt` 的行均可用 `shopt -s NAME; shopt -q NAME; echo $?; shopt -u NAME; shopt -q NAME; echo $?` 观察状态从 0 到 1。最后一列指出仍然不变的行为。`IGNORED` 连状态都不保存。
+- **仅识别** 表示没有控制目标行为的读取点。当前为 0 项。另有 1 项 `nolog` 只兼容状态，计入部分支持，不能用来保护隐私。
 - **拒绝** 表示不允许用该接口开启。`login_shell` 属于启动状态，另外两项涉及尚未提供的运行模式。
 
 ## 入口与定位
@@ -35,7 +35,7 @@
 | set | `noclobber` | off | `-C/+C` | 部分 | `shell.rs/noclobber` | 已有普通文件时 `echo x >file` 失败，`>\|file` 可覆盖 |
 | set | `noexec` | off | `-n/+n` | 部分 | `shell.rs/noexec` | `fsh -n -c 'echo hi'` 仅检查语法，无输出 |
 | set | `noglob` | off | `-f/+f` | 完整 | `expand.rs/noglob` | 存在 a.txt 时 `echo *.txt` 仍输出字面模式 |
-| set | `nolog` | off | `-o/+o` | 仅识别 | `builtins.rs/set_opt/IGNORED` | `set -o nolog; shopt -qo nolog` 仍返回 1，无行为开关 |
+| set | `nolog` | off | `-o/+o` | 部分 | `builtins.rs/set_opt` | 仅状态兼容。shopt -qo nolog 和 SHELLOPTS 反映开关，不关闭历史和跟踪 |
 | set | `notify` | off | `-b/+b` | 部分 | `interactive/editor.rs/read、jobs.rs/notify_completed` | `set -mb; sleep 2 &` 在 Windows 行编辑期间报告完成。用 `set -m +b` 延至下次主提示符，`set +m +b` 关闭自动通知。系统行输入回退只在提示符前检查。 |
 | set | `nounset` | off | `-u/+u` | 部分 | `expand.rs/nounset` | `unset x; echo "$x"` 报未绑定变量，数组边界另测 |
 | set | `onecmd` | off | `-t/+t` | 部分 | `shell.rs/onecmd` | 两行脚本用 `fsh -t file` 启动，只执行首个顶层输入单元 |
@@ -76,7 +76,7 @@
 | shopt | `gnu_errfmt` | off | `-s/-u` | 部分 | `shell.rs/errmsg` | 开时可定位错误使用 文件名:行号: 格式 |
 | shopt | `histappend` | off | `-s/-u` | 部分 | `interactive/history.rs/save` | 开启时追加，关闭时在快照不变时同步显式删除 |
 | shopt | `histverify` | off | `-s/-u` | 部分 | `interactive/mod.rs/loop_commands` | 开启历史展开后输入 `!!`，Windows 编辑器回填并等待确认，系统行输入仅预览 |
-| shopt | `hostcomplete` | on | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 输入 `@host` 按 Tab 不增加主机名来源 |
+| shopt | `hostcomplete` | on | `-s/-u` | 部分 | `interactive/completion/files.rs` | Windows Tab 为 @ 和 user@ 添加显式 HOSTFILE 中的本地主机名 |
 | shopt | `huponexit` | off | `-s/-u` | 部分 | `jobs.rs/hangup` | 交互登录 Shell 退出时向仍受管理的活动作业发送挂断通知 |
 | shopt | `inherit_errexit` | off | `-s/-u` | 完整 | `expand.rs/inherit_errexit` | `set -e; x=$(false; echo ok)` 的子 Shell 在 false 处退出 |
 | shopt | `interactive_comments` | on | `-s/-u` | 完整 | `parser.rs/skip_blanks、interactive/editor.rs/draw` | 交互关闭后 `echo a # b` 保留 # b，编辑器也不标为注释 |
@@ -85,11 +85,11 @@
 | shopt | `localvar_inherit` | off | `-s/-u` | 部分 | `builtins.rs/declare、shell.rs/localvar_inherit` | `x=out; f(){ local x; echo "$x"; }; f` 输出 out |
 | shopt | `localvar_unset` | off | `-s/-u` | 部分 | `shell.rs/unset_raw` | `x=global; f(){ local x=local; g; echo "${x-unset}"; }; g(){ unset x; }; f` 关时输出 global，开时输出 unset |
 | shopt | `login_shell` | off | `-s/-u` | 拒绝 | `main.rs/startup.login、builtins.rs/shopt` | `shopt -s login_shell` 返回 1，`fsh -l` 启动时才置位 |
-| shopt | `mailwarn` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | 读取邮箱后不增加邮件已读通知 |
+| shopt | `mailwarn` | off | `-s/-u` | 部分 | `interactive/mail.rs` | 主提示符前检查配置的邮箱，开时报告访问时间变化 |
 | shopt | `no_empty_cmd_completion` | off | `-s/-u` | 部分 | `interactive/completion.rs` | Windows 下空命令行按 Tab 不生成候选 |
 | shopt | `nocaseglob` | off | `-s/-u` | 部分 | `expand.rs/nocaseglob` | 仅有 A.txt 时 `echo a*.txt` 可匹配它，大小写敏感文件系统上对照 |
 | shopt | `nocasematch` | off | `-s/-u` | 部分 | `shell.rs/eval_cond、expand.rs/nocasematch` | `[[ A == a ]]` 返回 0，替换模式也读取此项 |
-| shopt | `noexpand_translation` | off | `-s/-u` | 仅识别 | `builtins.rs/misc_shopt` | `echo $"abc"` 的翻译与引用处理不变 |
+| shopt | `noexpand_translation` | off | `-s/-u` | 部分 | `translation.rs、expand.rs` | 命中本地 MO 译文时，开启后原样保留变量，关闭后展开简单变量 |
 | shopt | `nullglob` | off | `-s/-u` | 完整 | `expand.rs/nullglob` | 无匹配时 `set -- absent_s02*; echo $#` 从 1 变为 0 |
 | shopt | `patsub_replacement` | on | `-s/-u` | 完整 | `expand.rs/patsub_replacement` | `x=abc; echo "${x/b/[&]}"` 开时打印 a[b]c，关时打印 a[&]c |
 | shopt | `progcomp` | on | `-s/-u` | 部分 | `interactive/programmable.rs/progcomp` | 注册 `complete -W 'a b' demo` 后输入 demo 和空格，Tab 出现自定义候选 |
@@ -103,6 +103,13 @@
 | shopt | `xpg_echo` | off | `-s/-u` | 完整 | `builtins.rs/echo_impl` | `echo 'a\tb'` 不加 -e 也输出制表符 |
 
 ## 升级与迁移
+
+### v2.2 第三批
+
+- Windows 行编辑器默认开启 `hostcomplete`。只有显式设置 `HOSTFILE` 才从本地 UTF-8 hosts 文件添加 `@前缀` 和 `user@前缀` 候选。每次按 Tab 重新读取，文件上限 1 MiB，支持 IPv4、IPv6、别名和 # 注释。不会查询 DNS 或处理包含指令。用 `shopt -u hostcomplete` 停止添加主机名，仍可补全文件及已注册的候选。
+- `$"…"` 可读取 `TEXTDOMAINDIR/区域/LC_MESSAGES/TEXTDOMAIN.mo`。依次采用 LC_ALL、LC_MESSAGES、LANG 的首个非空值，按完整区域、去编码区域和语言查找。仅支持 UTF-8 单数消息，目录文件上限 8 MiB，单条译文上限 64 KiB。默认展开译文中的简单变量，`shopt -s noexpand_translation` 保留原文。含命令替换等复杂表达式的译文整体按字面处理。C、POSIX、缺失或损坏的目录回到普通双引号语义。
+- 交互会话仅对显式配置的 MAILPATH 或 MAIL 在主提示符前检查，MAILPATH 优先。MAILCHECK 默认 60 秒，0 表示每次提示，取消设置或无效值停止检查。首次建立基线，随后邮箱增长或轮换可触发新邮件提示。开启 `shopt -s mailwarn` 才额外报告未改写邮箱的访问时间前移。访问时间不更新时无法推断已读。不会执行 MAILPATH 的自定义消息表达式。
+- `set -o nolog` 只改变可查询的选项状态，`set +o nolog` 清除此状态。**它不会关闭历史、阻止 HISTFILE 写入或关闭 xtrace，也不提供隐私保护。**
 
 ### v2.2 第二批
 
@@ -134,4 +141,4 @@
 - `interactive-comments` 和 `interactive_comments` 共享状态，同时反映到 `SHELLOPTS` 和 `BASHOPTS`。曾关闭该选项又依赖行尾注释的交互配置应恢复 `shopt -s interactive_comments`。要传字面井号请引用 `'#'`。已解析的同一行不追溯修改，非交互脚本始终识别注释。
 - 以前 `set -p` 会静默成功，`shopt -s restricted_shell` 可能显示已受限。现在启动参数 `-p`、`-r`、`--restricted`、`-o privileged`、`-O restricted_shell` 和以 rbash 文件名启动都在运行用户命令前返回 2。运行中 `set` 拒绝时返回 2，`shopt` 返回 1。脚本如需隔离必须使用宿主权限控制并在失败时停止。仅为复原关闭状态可用 `set +p` 和 `shopt -u restricted_shell`。
 
-[黑盒回归](../tests/compat_regressions.rs)中 `s25_option_support` 核对全部 77 个入口的查询结果。 `s02_option_inventory_matches_both_startup_modes` 核对两种启动方式的完整选项列表和默认值。`s02_option_round_trips` 逐项核对可写入口及仅识别项，noexec 通过启动时切换验证。行为例子来自源码审计与针对性探针，未逐项自动执行所有终端和文件系统场景。
+[黑盒回归](../tests/compat_regressions.rs)中 `s25_option_support` 核对全部 77 个入口的查询结果。 `s02_option_inventory_matches_both_startup_modes` 核对两种启动方式的完整选项列表和默认值。`s02_option_round_trips` 逐项核对可写入口，noexec 通过启动时切换验证。行为例子来自源码审计与针对性探针，未逐项自动执行所有终端和文件系统场景。

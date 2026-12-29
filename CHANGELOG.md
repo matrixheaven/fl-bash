@@ -4,6 +4,10 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Complete hostnames from an explicit local `HOSTFILE` in the Windows editor. Check configured mail files at primary prompts and honor `mailwarn` for access-time changes.
+- Read UTF-8 singular messages from local GNU MO catalogs. Use `noexpand_translation` to preserve literal variables in translations.
+- Track `set -o nolog` in option listings and `SHELLOPTS`. It provides no privacy protection and leaves history and tracing enabled.
+
 - Honor `complete_fullquote`, `FIGNORE` and `force_fignore` in Windows filename completion. Disabling full quoting permits simple dollar variables to expand when the line runs.
 - Use local collation for shell ranges when `globasciiranges` is disabled. Enable `gnu_errfmt` for source-aware diagnostic locations.
 - Honor `huponexit` for managed jobs on normal interactive login shell exit. Windows native job cleanup remains separate from cooperative hangup delivery.

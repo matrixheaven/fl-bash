@@ -619,6 +619,11 @@ fn part_src(p: &WordPart, out: &mut String) {
             out.push_str(t);
             out.push('\'');
         }
+        WordPart::Translated(message) => {
+            out.push_str("$\"");
+            out.push_str(&message.0);
+            out.push('"');
+        }
         WordPart::ExtQuote(raw, _) => out.push_str(raw),
         WordPart::DQ(v) => {
             out.push('"');

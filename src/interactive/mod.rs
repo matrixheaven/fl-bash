@@ -11,6 +11,7 @@ mod output;
 mod paste;
 pub(crate) mod history;
 mod keymap;
+mod mail;
 mod prompt;
 mod programmable;
 mod terminal;
@@ -208,6 +209,9 @@ fn deliver_interrupt(sh: &mut Shell, io: &mut Io) -> Option<i32> {
 pub(crate) fn run(startup: &Startup, mode: Mode, sh: &mut Shell, io: &mut Io) -> i32 {
     let mut terminal = Terminal::new(io);
     let remember = mode.prompts && std::io::stdin().is_terminal();
+    if mode.prompts && sh.get_str("MAILCHECK").is_none() {
+        let _ = sh.set_var_str("MAILCHECK", "60");
+    }
     if remember {
         history::defaults(sh);
     }
@@ -232,12 +236,14 @@ fn loop_commands(terminal: &mut Terminal, mode: Mode, sh: &mut Shell, io: &mut I
     let mut pending = String::new();
     let mut line = 1;
     let mut consecutive_eof = 0u32;
+    let mut mail = mail::Monitor::default();
     let mut verify: Option<String> = None;
     loop {
         let continued = !pending.is_empty();
         if mode.prompts && !continued && verify.is_none() && !sh.opts.noexec {
             // Reap before the editor owns its screen rows. Explicit notify also works without monitor mode.
             sh.jobs.notify_completed(io, sh.opts.monitor || sh.opts.notify);
+            mail.check(sh, io);
             if let Some(code) = prompt::before_primary(sh, io) {
                 return code;
             }

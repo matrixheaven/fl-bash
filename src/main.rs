@@ -16,6 +16,7 @@ mod pattern;
 mod proc;
 mod shell;
 mod timeout;
+mod translation;
 mod umask;
 
 #[cfg(test)]

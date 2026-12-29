@@ -105,7 +105,7 @@ fn fast_ok(sh: &Shell, parts: &[WordPart], dq: bool) -> bool {
                     _ => true,
                 }
         }
-        WordPart::Tilde(_) | WordPart::ProcSub(..) | WordPart::CurrentCmdSub(..) => false,
+        WordPart::Tilde(_) | WordPart::ProcSub(..) | WordPart::CurrentCmdSub(..) | WordPart::Translated(_) => false,
     })
 }
 
@@ -391,6 +391,24 @@ impl Shell {
                     acc.cur_q = true;
                     let text = if self.opts.extquote() { decoded } else { raw };
                     acc.push_str(text, true, false);
+                }
+                WordPart::Translated(message) => {
+                    let (key, fallback) = &**message;
+                    if let Some(text) = crate::translation::lookup(self, key) {
+                        acc.cur_q = true;
+                        if !self.opts.shopt_enabled("noexpand_translation") {
+                            if let Some(parts) = crate::parser::translated_parts(&text) {
+                                self.expand_parts(&parts, true, acc, io)?;
+                                continue;
+                            }
+                        }
+                        acc.push_str(&text, true, false);
+                    } else {
+                        if !matches!(fallback.as_slice(), [WordPart::Param(pe)] if self.is_at_list(pe)) {
+                            acc.cur_q = true;
+                        }
+                        self.expand_parts(fallback, true, acc, io)?;
+                    }
                 }
                 WordPart::DQ(inner) => {
                     let only_at = matches!(inner.as_slice(), [WordPart::Param(pe)] if self.is_at_list(pe));
@@ -3666,7 +3684,7 @@ pub(crate) fn inert_parts(parts: &[WordPart]) -> bool {
                     _ => true,
                 }
         }
-        WordPart::CmdSub(_) | WordPart::ProcSub(..) | WordPart::CurrentCmdSub(..) => false,
+        WordPart::CmdSub(_) | WordPart::ProcSub(..) | WordPart::CurrentCmdSub(..) | WordPart::Translated(_) => false,
     })
 }
 
@@ -3879,7 +3897,7 @@ fn word_part_is_pure_for_cmdsub(p: &WordPart) -> bool {
         WordPart::CmdSub(_)
         | WordPart::ProcSub(_, _)
         | WordPart::Arith(_)
-        | WordPart::CurrentCmdSub(..) => false,
+        | WordPart::CurrentCmdSub(..) | WordPart::Translated(_) => false,
     }
 }
 

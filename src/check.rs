@@ -216,6 +216,12 @@ impl Checker {
                 info.quoted = true;
                 info.text.push_str(s);
             }
+            WordPart::Translated(message) => {
+                info.dynamic = true;
+                self.dynamic = true;
+                self.deny("localized words depend on an external catalog");
+                for part in &message.1 { self.inspect_part(part, true, info); }
+            }
             WordPart::DQ(parts) => {
                 info.quoted = true;
                 for sub in parts {
