@@ -3,29 +3,25 @@ use super::{
     Context,
 };
 use crate::{
-    applets::jq::{parse_fixture, J},
+    applets::jq::{parse_rule, J},
     check::push_json_str,
 };
-use std::io::{Read, Write};
+use std::io::Write;
 
-const USAGE: &str = "Usage: fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions query [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
+const USAGE: &str = "Usage: fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions query [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
 
 pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
-        J::Str(s) if !s.is_empty() && !s.chars().any(char::is_control) => Ok(s.to_string()),
-        _ => Err("expected non-empty text without control characters".into()),
+        J::Str(s) if !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control) => {
+            Ok(s.to_string())
+        }
+        _ => Err("expected 1..256 bytes without control characters".into()),
     }
 }
 
 fn fixture(file: &str, command: &str) -> Result<Vec<Rule>, String> {
-    let mut input = String::new();
-    std::fs::File::open(file)
-        .and_then(|f| f.take(65537).read_to_string(&mut input))
-        .map_err(|e| e.to_string())?;
-    if input.len() > 65536 {
-        return Err("fixture exceeds 64 KiB".into());
-    }
-    let parsed = parse_fixture(&input)?;
+    let input = super::author::read(std::path::Path::new(file))?;
+    let parsed = parse_rule(&input)?;
     let entries = match &parsed {
         J::Arr(rows) => rows.as_slice(),
         J::Obj(_) => std::slice::from_ref(&parsed),
@@ -122,13 +118,13 @@ fn fixture(file: &str, command: &str) -> Result<Vec<Rule>, String> {
     Ok(resolved)
 }
 
-fn json(s: &str) -> String {
+pub(super) fn json(s: &str) -> String {
     let mut out = String::new();
     push_json_str(&mut out, s);
     out
 }
 
-fn array(values: &[String]) -> String {
+pub(super) fn array(values: &[String]) -> String {
     format!(
         "[{}]",
         values.iter().map(|v| json(v)).collect::<Vec<_>>().join(",")
@@ -136,6 +132,19 @@ fn array(values: &[String]) -> String {
 }
 
 fn run(args: Vec<String>) -> Result<String, String> {
+    match args.as_slice() {
+        [op, k] if op == "init" => return super::author::init(k, false),
+        [op, k, s] if op == "init" && s == "--save" => return super::author::init(k, true),
+        [op, file] if op == "validate" || op == "test" => {
+            return super::author::check(file, op == "test")
+        }
+        [op, k, from, file, rest @ ..]
+            if op == "generate" && (rest.is_empty() || rest == ["--save"]) =>
+        {
+            return super::generate::run(k, from, file, !rest.is_empty())
+        }
+        _ => {}
+    }
     let mut it = args.into_iter();
     let mut line = None;
     let mut project = false;
@@ -188,24 +197,36 @@ fn run(args: Vec<String>) -> Result<String, String> {
         .get(rules::command_index(&args))
         .map(|s| rules::name(s))
         .unwrap_or_default();
-    let rules = file
-        .as_deref()
-        .map(|path| fixture(path, &command))
-        .transpose()?
-        .unwrap_or_default();
-    if standalone && (rules.len() != 1 || rules[0].source != "builtin") {
-        return Err("file must contain a matching builtin rule".into());
-    }
     let mode = std::env::var("FSH_COMPLETIONS").unwrap_or_default();
     let disabled = std::env::var("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
     let policy = Policy::new(&mode, &disabled);
+    let rules = match file.as_deref() {
+        Some(path) if standalone => vec![super::author::preview(path, &command)?],
+        Some(path) => fixture(path, &command)?,
+        None => {
+            let local = super::author::Local::default();
+            let result = local.lookup(&command, &policy);
+            if let Some(e) = local.warning() {
+                let _ = writeln!(std::io::stderr().lock(), "{e}");
+            }
+            result
+        }
+    };
     let ctx = Context::parse(&line, cursor);
     let mut d = rules::decide(&args, &policy, &rules, false);
     if project {
-        if file.is_some() { return Err("--project cannot load fixtures".into()); }
+        if file.is_some() {
+            return Err("--project cannot load fixtures".into());
+        }
         if let Some(req) = super::project::request(&d, &policy, &args.prefix, true) {
-            req.apply(&mut d, &args.prefix, &std::env::current_dir().map_err(|e|e.to_string())?,
-                &policy, &Default::default(), &false.into());
+            req.apply(
+                &mut d,
+                &args.prefix,
+                &std::env::current_dir().map_err(|e| e.to_string())?,
+                &policy,
+                &Default::default(),
+                &false.into(),
+            );
         }
     }
     let edit = d.edit(&line, cursor, &ctx, &args);
@@ -215,11 +236,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
         .map(|r| format!("[{},{}]", r.start, r.end))
         .collect::<Vec<_>>()
         .join(",");
-    let inserts: Vec<_> = d
-        .candidates
-        .iter()
-        .map(|v| edit.render(v, false, true, false, false))
-        .collect();
+    let inserts: Vec<_> = d.candidates.iter().map(|v| edit.literal(v, true)).collect();
     let fallback = match d.reason {
         "matched" | "empty" => "none",
         "command" => "commands",

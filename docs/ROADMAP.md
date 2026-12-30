@@ -2,7 +2,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| **[路线图 v2.4 · 命令补全与按需扩展](ROADMAP-v2.4.md)** | 前三批 S73–S84 已完成，下一项 S85。[体验与范围](ROADMAP-v2.4.md#experience)、[用户自定义](ROADMAP-v2.4.md#local)、[GitHub 选装](ROADMAP-v2.4.md#packages)和[验收预算](ROADMAP-v2.4.md#verify) |
+| **[路线图 v2.4 · 命令补全与按需扩展](ROADMAP-v2.4.md)** | 前四批 S73–S88 已完成，下一项 S89。[体验与范围](ROADMAP-v2.4.md#experience)、[用户自定义](ROADMAP-v2.4.md#local)、[GitHub 选装](ROADMAP-v2.4.md#packages)和[验收预算](ROADMAP-v2.4.md#verify) |
 | **[路线图 v2.3 · Windows 原生互操作与脚本迁移](ROADMAP-v2.3.md)** | S58–S72 功能、使用限制和本机验证记录 |
 | **[路线图 v2.2 · 选项行为与完善计划](ROADMAP-v2.2.md)** | [第五批实测](ROADMAP-v2.2.md#results5)已记录。S56 待 Linux 复跑，Windows 首屏和按键超预算，暂不发布 |
 | [路线图 v2.1 · 脚本回退与日常会话](ROADMAP-v2.1.md) | [S23–S29 已完成](ROADMAP-v2.1.md#results)。下一项是[同一构建验收](ROADMAP-v2.1.md#verify) |

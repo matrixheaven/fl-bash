@@ -302,11 +302,20 @@ pub enum J {
 
 /// Decode a bounded data fixture without invoking the jq evaluator.
 pub(crate) fn parse_fixture(input: &str) -> Result<J, String> {
+    parse_data(input, MAX_PARSE_DEPTH - 16)
+}
+
+pub(crate) fn parse_rule(input: &str) -> Result<J, String> {
+    parse_data(input, MAX_PARSE_DEPTH - 32)
+}
+
+fn parse_data(input: &str, depth: usize) -> Result<J, String> {
     let mut parser = Parser::new(input.as_bytes());
     parser.unique_keys = true;
-    let value = parser.value(MAX_PARSE_DEPTH - 16)?;
+    let value = parser.value(depth)
+        .map_err(|e| format!("byte {}: {e}", parser.i))?;
     parser.ws();
-    if parser.i != input.len() { return Err("trailing JSON data".into()); }
+    if parser.i != input.len() { return Err(format!("byte {}: trailing JSON data", parser.i)); }
     Ok(value)
 }
 
@@ -1488,7 +1497,7 @@ impl<'a> Parser<'a> {
             }
             i += 1;
         }
-        if i == d0 {
+        if i == d0 || self.unique_keys && i > d0 + 1 && s[d0] == b'0' {
             return self.err("Invalid numeric literal");
         }
         let next = s.get(i).copied();

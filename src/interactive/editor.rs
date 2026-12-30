@@ -738,6 +738,11 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                 if matches!(event, Event::Resize) { screen.layout.clear(); }
                 if let Some(session) = &mut features.session {
                     session.collect();
+                    if let Some(message) = session.cache.local_rules.warning() {
+                        screen.end_line(prompt, &line, "");
+                        console.write(&message);
+                        console.write("\r\n");
+                    }
                     if let Some(matches) = session.take_completion(&line.text, line.cursor) {
                         last_edit = None;
                         if !settings.menu {
@@ -1123,9 +1128,14 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                     }
                     continue;
                 }
-                if let Some((start, insert, candidates)) =
-                    super::completion::complete(features.session.as_deref_mut(), sh, io, &line.text, line.cursor, command_line)
-                {
+                let completed = super::completion::complete(features.session.as_deref_mut(), sh, io, &line.text, line.cursor, command_line);
+                if let Some(message) = features.session.as_ref().and_then(|s| s.cache.local_rules.warning()) {
+                    screen.end_line(prompt, &line, "");
+                    console.write(&message);
+                    console.write("\r\n");
+                    features.draw(&mut screen, prompt, &line, sh, false, !vi_command);
+                }
+                if let Some((start, insert, candidates)) = completed {
                     remember(&mut undo, &line);
                     line.text.replace_range(start..line.cursor, &insert);
                     line.cursor = start + insert.len();

@@ -18,6 +18,9 @@ pub(super) struct Rule {
     pub values: Vec<String>,
     pub enums: BTreeMap<String, Vec<String>>,
     pub file_options: Vec<String>,
+    pub spellings: BTreeMap<String, String>,
+    pub requires: BTreeMap<String, Vec<String>>,
+    pub dir_options: Vec<String>,
     pub repeat: Vec<String>,
     pub exclusive: Vec<Vec<String>>,
     pub descriptions: BTreeMap<String, String>,
@@ -58,7 +61,7 @@ impl<'a> Policy<'a> {
         }
     }
 
-    fn blocked(&self, command: &str, source: &str) -> bool {
+    pub fn blocked(&self, command: &str, source: &str) -> bool {
         self.mode == "off"
             || self.disabled.split(',').any(|entry| {
                 let (cmd, layer) = entry.trim().split_once('@').unwrap_or((entry.trim(), "*"));
@@ -71,6 +74,8 @@ impl<'a> Policy<'a> {
 pub(super) struct Decision {
     pub command: String,
     pub subcommand: Option<String>,
+    path: Vec<String>,
+    scope_start: usize,
     pub used: Vec<String>,
     pub pending: Option<String>,
     pub positional: Vec<String>,
@@ -85,6 +90,12 @@ pub(super) struct Decision {
     pub values: Vec<(String, String)>,
     pub consumed: usize,
     pub trace: Vec<(&'static str, &'static str)>,
+}
+
+impl Rule {
+    fn canonical<'a>(&'a self, key: &'a str) -> &'a str {
+        self.spellings.get(key).map(String::as_str).unwrap_or(key)
+    }
 }
 
 impl Decision {
@@ -202,14 +213,13 @@ impl Decision {
                     }
                 }
             } else if !self.end_options
-                && self.subcommand.is_none()
                 && self.positional.is_empty()
-                && rule.is_some_and(|r| r.subcommands.contains(arg))
+                && active.is_some_and(|r| r.subcommands.contains(arg))
             {
-                self.subcommand = Some(arg.clone());
-                if let Some(child) = rule.and_then(|r| r.children.get(arg)) {
-                    active = Some(child);
-                }
+                self.scope_start = self.used.len();
+                self.path.push(arg.clone());
+                self.subcommand = Some(self.path.join(" "));
+                active = active.and_then(|r| r.children.get(arg));
             } else {
                 self.positional.push(arg.clone());
             }
@@ -327,30 +337,33 @@ pub(super) fn decide(
     d.source = rule.source.clone();
     d.version = rule.version.clone();
     let scope = d
-        .subcommand
-        .as_ref()
-        .and_then(|key| rule.children.get(key))
+        .path
+        .iter()
+        .try_fold(rule, |r, key| r.children.get(key))
         .unwrap_or(rule);
-    let mut files = rule.files;
+    let mut files = scope.files;
+    let mut directories = scope.directories;
     let mut items = &scope.positions;
     let mut filter = prefix.as_str();
     d.kind = "value";
     if let Some(key) = &d.pending {
         filter = &prefix[d.consumed..];
         items = scope.enums.get(key).unwrap_or(&scope.values);
-        if (scope.value_options.contains(key) || scope.enums.contains_key(key))
-            && rule.source == "builtin"
-        {
-            files = scope.file_options.contains(key);
+        if scope.value_options.contains(key) || scope.enums.contains_key(key) {
+            directories = scope.dir_options.contains(key);
+            files = directories || scope.file_options.contains(key);
         }
     } else if d.end_options {
         items = &scope.values;
     } else if prefix.starts_with('-') {
         d.kind = "option";
         items = &scope.options;
-    } else if d.subcommand.is_none() && d.positional.is_empty() && !rule.subcommands.is_empty() {
+    } else if d.positional.is_empty()
+        && !scope.subcommands.is_empty()
+        && (d.path.is_empty() || !rule.children.is_empty())
+    {
         d.kind = "subcommand";
-        items = &rule.subcommands;
+        items = &scope.subcommands;
     } else if !d.positional.is_empty()
         && (d.command == "chmod" || d.subcommand.is_some() && !rule.children.is_empty())
     {
@@ -363,7 +376,8 @@ pub(super) fn decide(
         if d.kind != "option" {
             return true;
         }
-        if matches!(d.command.as_str(), "python" | "node")
+        if d.source == "builtin"
+            && matches!(d.command.as_str(), "python" | "node")
             && (!d.positional.is_empty()
                 || d.used.iter().any(|key| {
                     matches!(
@@ -374,13 +388,29 @@ pub(super) fn decide(
         {
             return false;
         }
-        if d.used.contains(v) && !scope.repeat.contains(v) {
+        let used = |key: &String| {
+            d.used[d.scope_start..]
+                .iter()
+                .any(|u| u == key || scope.canonical(u) == scope.canonical(key))
+        };
+        if scope
+            .requires
+            .get(v)
+            .is_some_and(|keys| !keys.iter().all(used))
+        {
             return false;
         }
-        !scope
-            .exclusive
-            .iter()
-            .any(|group| group.contains(v) && group.iter().any(|x| x != v && d.used.contains(x)))
+        if used(v) && !scope.repeat.contains(v) {
+            return false;
+        }
+        !scope.exclusive.iter().any(|group| {
+            group
+                .iter()
+                .any(|k| scope.canonical(k) == scope.canonical(v))
+                && group
+                    .iter()
+                    .any(|x| scope.canonical(x) != scope.canonical(v) && used(x))
+        })
     };
     d.candidates = items.iter().filter(|v| allowed(v)).cloned().collect();
     for v in &d.candidates {
@@ -392,7 +422,7 @@ pub(super) fn decide(
     d.candidates.dedup();
     d.reason = if !d.candidates.is_empty() {
         "matched"
-    } else if files && rule.directories {
+    } else if files && directories {
         "directories"
     } else if files {
         "files"

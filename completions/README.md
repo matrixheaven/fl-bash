@@ -1,4 +1,4 @@
-# fsh 内置补全规则 v1
+# fsh 补全规则 v1
 
 [applet 清单](applets.json) · [Shell 入口](shell.json) · [外部命令](external.json) · [构建校验器](build.rs)
 
@@ -11,6 +11,32 @@ fsh --completions query --line 'nproc --ignore=' --json
 ```
 
 `--file` 只读取显式指定的文件，限 64 KiB，必须包含匹配的规则。预览沿用内置来源标签以便逐字段对照。这里的独立包指单条 JSON 数据，不包含安装、签名和网络更新。作者工具和用户目录加载见 [S85–S86](../docs/ROADMAP-v2.4.md#local)。
+
+## 给自己的工具写补全
+
+不需要发布包，也不需要安装目标工具。以下命令在开发版 fsh 中运行。先生成带一条测试的模板，再试着把 `--help` 补全。
+
+```bash
+fsh --completions init ship --save
+fsh --completions validate ~/.fsh/completions/ship.json
+fsh --completions test ~/.fsh/completions/ship.json
+fsh --completions query --file ~/.fsh/completions/ship.json --line 'ship --h' --json
+fsh --completions explain ship
+```
+
+省略 `--save` 时模板写到标准输出。修改文件后再按 Tab 即可。Windows 普通 Tab、菜单和独立查询按命令名定点读取启动环境 HOME 下的文件，缺少 HOME 时使用 USERPROFILE。只从绝对本地目录加载，跳过链接、重解析点和项目目录中的副本。Windows 查找前去掉路径、常见可执行后缀并将 ASCII 转成小写，例如 `Ship.EXE` 对应 `ship.json`。
+
+显式 `complete` 注册优先，其次是手写规则、内置规则和生成草稿。同名规则整份替换。文件错误会显示路径和 JSON 字节位置或字段位置。交互会话保留最近 16 份有效原文，改坏时继续使用，首次失败或缓存淘汰后回退到下一层。删除文件后下一次查询撤销覆盖。用 `FSH_COMPLETIONS_DISABLE=ship@user` 临时跳过手写层，或用 `--norc` 启动交互会话跳过用户层及用户启用的 Git 提供者。独立查询在新进程中运行，没有上一次的缓存。
+
+### 从帮助文本生成草稿
+
+```bash
+fsh --completions generate ship --from-help help.txt
+fsh --completions generate ship --from-man manual.txt --save
+fsh --completions validate ~/.fsh/completions-generated/ship.json
+```
+
+只解析提供的 UTF-8 文本，限 64 KiB。手册输入使用已排版的纯文本。支持常见的 `-v, --verbose`、`--mode={fast,slow}`、`-o FILE` 和缩进续行，去掉终端样式。歧义或截断提示写入标准错误。生成器无法确认工具版本或推断所有参数关系，请检查草稿。可用 `generator.sha256` 对照原始帮助内容，用 `generator.version` 区分生成算法。输入变更后重新预览，手动合并需要的改动。两个 `--save` 命令均只创建新文件，已有文件会报错。生成草稿保存在 `~/.fsh/completions-generated/`，复制到手写目录并编辑即可获得更高优先级。
 
 ## 数据格式
 
@@ -36,13 +62,29 @@ fsh --completions query --line 'nproc --ignore=' --json
 
 | 字段 | 含义 |
 |---|---|
-| `schema`、`command`、`files` | 必填。版本为数字 1。命令名使用小写 ASCII 字母、数字和短横线。路径策略为 `paths`、`directories` 或 `never` |
-| `aliases` | 共用这份规则的入口名。不会创建 Shell 别名 |
-| `subcommands` | 一层子命令对象。命中后使用该层的选项、互斥组和位置值，可带 `description` |
-| `options` | 无值开关直接写字符串。对象使用 `name` 和可选的 `description`、`repeatable`、`takes` 或 `values`。非重复项按已使用的拼写过滤 |
-| `takes`、`values` | 二选一。前者为 `text` 或 `file`。后者为建议值数组，不限制实际输入。`attached: true` 表示仅在等号后给出值，如 `ls --color=auto` |
-| `exclusive` | 同一层已声明选项的互斥组数组 |
+| `schema`、`command` | 必填。版本为数字 1。命令名限 64 字节，允许字母、数字及 `_-.+`，禁止前导点或短横线、尾点、Windows 设备名和路径分隔符 |
+| `files` | `paths`、`directories` 或 `never`。根缺省为 `never`，子命令缺省沿用父层 |
+| `aliases` | 内置索引和显式预览可共用入口。用户目录只读取与命令同名的文件，其他入口需另存对应的命令文件 |
+| `subcommands` | 最多八层，使用 `name` 与可选的 `description`。进入后使用该层的选项、互斥组和位置值 |
+| `options` | 开关可直接写字符串。对象用 `name` 或 `names`，如 `{"names":["--region","-r"],"values":["eu","us"]}`。最多八种拼写，共享重复与互斥判断。可加 `description`、`repeatable`，默认不重复 |
+| `takes`、`values` | 二选一。前者为 `text`、`file` 或 `directory`。后者为非空建议值数组。枚举搭配 `attached: true` 时只在等号后建议值 |
+| `exclusive`、`requires` | 前者是同层互斥组数组。后者写在选项对象内，如 `"requires":["--region"]`，列出的同层选项必须都已出现才建议该选项 |
 | `positions` | 静态位置候选，如 `gh pr` 的动作或 `shopt` 的选项名 |
+| `extends` | 显式继承同文件数组中的命令，最多八条，拒绝环与重复定义。保留父选项、位置、子命令和互斥组，子规则可覆盖根路径策略 |
+| `tests` | 最多 128 条纯数据断言。每条含 `line` 和按排序顺序列出的 `candidates`，光标在行尾。校验检查结构，`test` 比较静态结果，零用例报错 |
+
+例如把下面的数组保存为 `ship.json`，执行上面的 `validate` 和 `test`。输入 `ship deploy --region=e` 按 Tab 后得到 `ship deploy --region=eu`。所有依赖都在这一个文件里。
+
+```json
+[
+  {"schema":1,"command":"base","options":["--help"]},
+  {"schema":1,"command":"ship","extends":"base",
+   "subcommands":[{"name":"deploy","options":[{"names":["--region","-r"],"values":["eu","us"]}]}],
+   "tests":[{"line":"ship deploy --region=e","candidates":["eu"]},{"line":"ship --h","candidates":["--help"]}]}
+]
+```
+
+自动发现、`validate` 和 `test` 要求文件名匹配其中一条主命令。`query --file` 可临时预览其他文件名。文件最多 128 条规则，每层最多 512 个选项拼写，单个字符串限 1–256 字节，禁止控制字符、未知字段和重复键。用例、说明和候选都不会作为脚本执行。
 
 `--` 后停止建议选项。参数值和位置候选按字面前缀匹配，沿用编辑器引用与后缀保护。没有静态命中时按路径策略回退。规则不运行脚本，不能指定外部查询源。构建校验字段、候选长度、控制字符、选项取值、重复名、互斥引用与段大小。重复 JSON 键另由 CI 检查。
 
@@ -67,7 +109,7 @@ fsh --completions query --line 'nproc --ignore=' --json
 | cargo | 1.100.1 | build、run、test、消息格式、显式目标 | 工作区、目标自动发现 |
 | winget | 1.30.320 | install、search、upgrade、安装范围 | 软件源、包 ID |
 
-[项目补全](../docs/MODERN_TERMINAL.md#在项目中补全)由 Rust 固定绑定。JSON 只能提供静态规则。`query --project` 可预览内置项目来源，不加载外部规则。Git 需要用户显式启用。
+[项目补全](../docs/MODERN_TERMINAL.md#在项目中补全)由 Rust 固定绑定。JSON 只能提供静态规则。`query --project` 只对选中的内置规则启用项目查询。Git 需要用户显式启用。
 
 ## 构建和复验
 
@@ -78,6 +120,8 @@ cargo test --locked -j 2 -- --test-threads=1
 python tests/completions/packed.py target/release/flash-sh.exe
 python tests/completions/catalog.py target/release/flash-sh.exe
 python tests/windows/completion_v24.py target/release/flash-sh.exe
+python tests/completions/author.py target/release/flash-sh.exe
+python tests/windows/author_v24.py target/release/flash-sh.exe
 python tests/completions/project.py target/release/flash-sh.exe
 python tests/windows/project_v24.py target/release/flash-sh.exe
 ```

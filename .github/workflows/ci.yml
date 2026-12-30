@@ -58,8 +58,9 @@ jobs:
       - name: Serial option and offline workflow regression (S55-S56)
         run: cargo test --locked -j 2 -- --test-threads=1
 
-      - name: Offline completion routing (S73-S84)
+      - name: Offline completion routing (S73-S88)
         run: |
+          python3 tests/completions/author.py release-candidate/linux/flash-sh
           python3 tests/completions/project.py release-candidate/linux/flash-sh
           python3 tests/completions/query.py release-candidate/linux/flash-sh
           python3 tests/completions/packed.py target/release/flash-sh
@@ -183,7 +184,7 @@ jobs:
           if (-not $dumpbin) { throw 'dumpbin.exe was not found' }
           python tests/release/candidate.py release-candidate/windows --from-binary target/release/flash-sh.exe --target x86_64-pc-windows-msvc --dumpbin $dumpbin.FullName
 
-      - name: Offline completion and real Tab routing (S73-S84)
+      - name: Offline completion and real Tab routing (S73-S88)
         shell: pwsh
         run: |
           python tests\completions\query.py release-candidate\windows\fsh.exe
@@ -191,6 +192,10 @@ jobs:
           python tests\completions\packed.py target\release\flash-sh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\completions\catalog.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\completions\author.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\author_v24.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\completions\project.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

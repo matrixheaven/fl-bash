@@ -1,6 +1,6 @@
 # fsh 路线图 v2.4 · 命令补全与按需扩展
 
-> **前三批 S73–S84 已完成 · 2026-12-30 · 下一项 [S85](#local)**。起点为 [fsh 2.3.0](ROADMAP-v2.3.md)，源码 `3c3a16f`。当前开发版支持静态规则、带说明的菜单、本地项目补全、离线查询和来源诊断，见[终端指南](MODERN_TERMINAL.md#tab-和可编程补全)。S85–S99 的覆盖目标、文件格式、包名和版本仍为提案。
+> **前四批 S73–S88 已完成 · 2026-12-30 · 下一项 [S89](#packages)**。起点为 [fsh 2.3.0](ROADMAP-v2.3.md)，源码 `3c3a16f`。当前开发版支持静态规则、带说明的菜单、本地项目补全、[自定义规则与作者工具](../completions/README.md)、离线查询和来源诊断，见[终端指南](MODERN_TERMINAL.md#tab-和可编程补全)。S89–S99 的覆盖目标、文件格式、包名和版本仍为提案。
 
 **第一次使用就能补常用参数，想用更多命令时只装自己选的规则。** 安装 fsh 仍只需要一个程序。新增补全功能在启动、敲字、按 Tab 时都不下载内容，不扫描本机来推荐开发套件，也不把命令行、目录或历史发送出去。
 
@@ -126,10 +126,10 @@ Windows MSVC x64 Release 单文件 **4,589,056 字节**，比 2.3 增加 70,144 
 
 ## 第四批 · 不发包也能给自己的工具加补全
 
-- [ ] **S85 · P1　一个文件即可使用。** 约定 `~/.fsh/completions/<命令>.json` 放手写规则。按规范化命令名定点读取并校验，不递归扫描 HOME。手改后下一次相关 Tab 检查变更，解析失败标明文件、位置和原因。已有会话保留最后一次有效内容，首次失败回退。删除文件即撤销覆盖。`--norc` 跳过手写、托管、生成层和用户启用的提供者，保持纯内置基线。项目目录中的同名文件不自动加载。
-- [ ] **S86 · P0　发布 v1 格式和作者工具。** `init` 生成模板，`validate` 做结构和语义校验，`test` 运行随附的纯数据用例，`query --file` 预览。v1 支持子命令树、选项名称和别名、取值类型、互斥与重复、位置参数、有限条件、路径策略、说明和显式继承。见下例。拒绝未知字段、重复键、保留文件名、越界长度、循环继承和不兼容版本。数据不能提供命令字符串、函数、代码、网络地址作为查询源或原样免引用插入。描述与候选拒绝控制符和终端转义，按[统一引用规则](../src/interactive/completion/files.rs)插入。
-- [ ] **S87 · P1　生成草稿，保留手工编辑。** `generate mytool --from-help help.txt` 或 `--from-man manual.txt` 仅解析用户提供的文本，输出至 stdout 供检查，`--save` 才写低优先级的 `~/.fsh/completions-generated/`。识别常见长短选项、枚举、帮助说明和换行，去掉终端样式。歧义处给出警告，保留输入指纹和生成器版本。拒绝覆盖手写文件。测试中英文、CRLF、过期帮助、意外截断及没有安装原工具的机器。
-- [ ] **S88 · P1　让原有脚本继续工作。** 以 [v1.4 回归](../tests/windows/interactive_v14.py)、[别名回归](../tests/windows/interactive_v21.py)和[选项回归](../tests/windows/interactive_v22.py)覆盖 `compgen -V`、`compopt`、`COMPREPLY`、`-W` 字面量、空结果、`FIGNORE`、`hostcomplete`、`dirspell`、`direxpand`、`complete_fullquote`。给 Bash 用户列出已实测的可迁移片段和差异，单列 `complete -C`、自定义 `COMP_WORDBREAKS` 等缺口，不隐式执行下载脚本。
+- [x] **S85 · P1　一个文件即可使用。** 约定 `~/.fsh/completions/<命令>.json` 放手写规则。按规范化命令名定点读取并校验，不递归扫描 HOME。手改后下一次相关 Tab 检查变更，解析失败标明文件、位置和原因。已有会话保留最后一次有效内容，首次失败回退。删除文件即撤销覆盖。`--norc` 跳过手写、托管、生成层和用户启用的提供者，保持纯内置基线。项目目录中的同名文件不自动加载。
+- [x] **S86 · P0　发布 v1 格式和作者工具。** `init` 生成模板，`validate` 做结构和语义校验，`test` 运行随附的纯数据用例，`query --file` 预览。v1 支持子命令树、选项名称和别名、取值类型、互斥与重复、位置参数、有限条件、路径策略、说明和显式继承。见下例。拒绝未知字段、重复键、保留文件名、越界长度、循环继承和不兼容版本。数据不能提供命令字符串、函数、代码、网络地址作为查询源或原样免引用插入。描述与候选拒绝控制符和终端转义，按[统一引用规则](../src/interactive/completion/files.rs)插入。
+- [x] **S87 · P1　生成草稿，保留手工编辑。** `generate mytool --from-help help.txt` 或 `--from-man manual.txt` 仅解析用户提供的文本，输出至 stdout 供检查，`--save` 才写低优先级的 `~/.fsh/completions-generated/`。识别常见长短选项、枚举、帮助说明和换行，去掉终端样式。歧义处给出警告，保留输入指纹和生成器版本。拒绝覆盖手写文件。测试中英文、CRLF、过期帮助、意外截断及没有安装原工具的机器。
+- [x] **S88 · P1　让原有脚本继续工作。** 以 [v1.4 回归](../tests/windows/interactive_v14.py)、[别名回归](../tests/windows/interactive_v21.py)和[选项回归](../tests/windows/interactive_v22.py)覆盖 `compgen -V`、`compopt`、`COMPREPLY`、`-W` 字面量、空结果、`FIGNORE`、`hostcomplete`、`dirspell`、`direxpand`、`complete_fullquote`。给 Bash 用户列出已实测的可迁移片段和差异，单列 `complete -C`、自定义 `COMP_WORDBREAKS` 等缺口，不隐式执行下载脚本。
 
 ### 最小作者示例
 
@@ -154,7 +154,7 @@ Windows MSVC x64 Release 单文件 **4,589,056 字节**，比 2.3 增加 70,144 
 ```
 
 ```bash
-# 规划中的命令，validate 与 query 均不执行 ship
+# validate 与 query 均不执行 ship
 fsh --completions validate ~/.fsh/completions/ship.json
 fsh --completions query --file ~/.fsh/completions/ship.json --line 'ship deploy --region=e' --json
 
@@ -162,6 +162,14 @@ fsh --completions query --file ~/.fsh/completions/ship.json --line 'ship deploy 
 complete -W 'deploy status' ship
 complete -r ship
 ```
+
+### 第四批验收记录
+
+[作者指南](../completions/README.md) · [离线作者回归](../tests/completions/author.py) · [Windows 真实按键和 argv](../tests/windows/author_v24.py) · [Bash 迁移说明](MODERN_TERMINAL.md#给-bash-补全脚本作者)
+
+- 2026-12-30，Windows x64 MSVC。串行 Rust 229 项通过，Release 下 14 组 Python 回归通过，包括普通 Tab 和菜单、离线作者工具、89 个内置入口、项目补全、v1.4/v1.6/v2.1/v2.2 交互、80 轮缩放及 Unicode。另跑 v2.2 语义对照 29 例。当前环境跳过文件符号链接和 UNC，保留硬链接和目录联接。
+- 手写与生成层按同名文件读取。每会话保留最近 16 份有效原文，每份最多 64 KiB。继承局限在同一个文件，生成器不执行目标程序，两个保存入口均拒绝覆盖。已验证首次错误回退、同长度改写、改坏后保留、删除撤销、显式注册和 `--norc`。
+- 本机 Release 单文件 4,759,552 字节，SHA-256 `fe3a3ee92575d20f89866b89b40a5d1f999a42b6167d3e6b74495ab24c7b2092`，比 2.3 基线增加 235 KiB。Linux 离线测试和 Windows 真机交互入口已接入 CI。完整性能矩阵留在 S98。
 
 <a id="packages"></a>
 

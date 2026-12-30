@@ -238,7 +238,7 @@ struct CompletionRequest {
 #[derive(Default)]
 pub(super) struct Session {
     wake: Option<Arc<Wake>>,
-    cache: completion::project::Cache,
+    pub(super) cache: completion::project::Cache,
     completion: Option<Task<CompletionResult>>,
     ready_completion: Option<CompletionResult>,
     queued_completion: Option<CompletionRequest>,

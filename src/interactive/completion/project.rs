@@ -24,13 +24,16 @@ fn hex(bytes: &[u8]) -> String {
     }
     s
 }
-fn digest(bytes: &[u8]) -> String {
+pub(super) fn digest(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
 }
 const LIMIT: usize = 1 << 20;
 type Items = Vec<(String, &'static str)>;
 #[derive(Clone, Default)]
-pub(in crate::interactive) struct Cache(Arc<Mutex<VecDeque<Entry>>>);
+pub(in crate::interactive) struct Cache {
+    entries: Arc<Mutex<VecDeque<Entry>>>,
+    pub(in crate::interactive) local_rules: super::author::Local,
+}
 struct Entry {
     key: String,
     time: Instant,
@@ -46,7 +49,7 @@ impl Cache {
         stop: &AtomicBool,
         load: impl FnOnce() -> Option<Items>,
     ) -> (bool, Option<Arc<Items>>) {
-        let mut queue = self.0.lock().unwrap();
+        let mut queue = self.entries.lock().unwrap();
         if let Some(i) = queue.iter().position(|e| e.key == key) {
             let entry = queue.remove(i).unwrap();
             let ttl = if entry.items.is_none() {
@@ -75,7 +78,7 @@ impl Cache {
                     + v.iter().map(|(s, _)| s.capacity() + 16).sum::<usize>()
             });
         if size <= LIMIT && !stop.load(Relaxed) {
-            let mut queue = self.0.lock().unwrap();
+            let mut queue = self.entries.lock().unwrap();
             let mut total = size + queue.iter().map(|e| e.size).sum::<usize>();
             while total > LIMIT {
                 total -= queue.pop_front().unwrap().size
@@ -377,7 +380,7 @@ mod tests {
             });
             assert_eq!(hit, expected);
         }
-        let q = c.0.lock().unwrap();
+        let q = c.entries.lock().unwrap();
         assert_eq!(q.len(), 2);
         assert!(q.iter().map(|e| e.size).sum::<usize>() <= LIMIT);
     }

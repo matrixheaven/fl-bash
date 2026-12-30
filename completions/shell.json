@@ -109,7 +109,7 @@
       "--doctor",
       "--json",
       "--applets",
-      {"name": "--completions", "values": ["query", "explain"]},
+      {"name": "--completions", "values": ["query", "explain", "provider", "init", "validate", "test", "generate"]},
       {"name": "--help", "description": "显示帮助"},
       {"name": "--version", "description": "显示版本"}
     ]

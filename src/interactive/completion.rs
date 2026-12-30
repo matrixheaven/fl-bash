@@ -5,6 +5,8 @@ use crate::shell::{Io, Shell};
 use std::collections::BTreeMap;
 
 mod catalog;
+mod author;
+mod generate;
 mod context;
 mod rules;
 mod cli;
@@ -34,7 +36,7 @@ impl Candidate {
     }
 
     pub fn annotation(&self) -> String {
-        if !matches!(self.source, "builtin" | "project") { return String::new(); }
+        if !matches!(self.source, "builtin" | "project" | "user" | "generated") { return String::new(); }
         let group = match self.kind {
             "subcommand" => "子命令",
             "option" => "选项",
@@ -99,7 +101,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     let value = &context.prefix;
     let files = files::Search::new(sh, &context, &text[start..cursor], cancel);
 
-    let cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
+    let mut cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
     // Save an unregistered alias target separately: an explicit -D
     // callback must still see the unexpanded buffer.
     let mut target = None;
@@ -191,10 +193,12 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             let disabled = sh.get_str("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
             let policy = rules::Policy::new(&mode, &disabled);
             let args = Context::arguments(text, cursor);
-            let mut decision = editor_rule(sh, &args, &policy);
+            let cache_ref = cache.or_else(|| session.as_deref().map(|s| &s.cache));
+            let lookup = |ctx| editor_rule(sh, ctx, &policy, cache_ref);
+            let mut decision = lookup(&args);
             if decision.source.is_empty() && decision.reason != "disabled" {
                 if let Some((line, point)) = target {
-                    decision = editor_rule(sh, &Context::arguments(&line, point), &policy);
+                    decision = lookup(&Context::arguments(&line, point));
                 }
             }
             let users = !sh.rare.as_ref().is_some_and(|r| r.no_user_providers);
@@ -221,6 +225,8 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
                 local.cwd = project::local(&project::directory(&decision, &sh.cwd)?)?;
                 lookup_shell = Some(local);
             }
+            cd |= decision.reason == "directories";
+            if !decision.candidates.is_empty() { context.allow_variables = false; }
             let edit = decision.edit(text, cursor, &context, &args);
             if decision.reason == "empty" { return None; }
             if !decision.candidates.is_empty() {
@@ -354,12 +360,15 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
 }
 
 #[cfg(windows)]
-fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy) -> rules::Decision {
+fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy, cache: Option<&project::Cache>) -> rules::Decision {
     let offset = rules::command_index(ctx);
     let name = ctx.words.get(offset).map(String::as_str).unwrap_or("");
     let shadowed = ctx.index > offset && (offset == 0 && sh.funcs.contains_key(name)
         || crate::applets::has(name) && !matches!(sh.resolve_command(name), crate::shell::Resolved::Applet));
-    rules::decide(ctx, policy, &[], shadowed)
+    let local = if !shadowed && ctx.index > offset && !sh.rare.as_ref().is_some_and(|r| r.no_user_providers) {
+        cache.map(|c| c.local_rules.lookup(&rules::name(name), policy)).unwrap_or_default()
+    } else { Vec::new() };
+    rules::decide(ctx, policy, &local, shadowed)
 }
 
 #[cfg(windows)]
@@ -372,12 +381,12 @@ fn static_matches(ctx: &Context, decision: &rules::Decision, cap: usize, cursor:
             .map(|(a, _)| a.len_utf8()).sum::<usize>();
         prefix = &prefix[..len];
     }
-    let insert = ctx.render(prefix, false, items.len() == 1, false, false);
+    let insert = ctx.literal(prefix, items.len() == 1);
     let candidates = items.iter().take(cap).map(|item| Candidate {
         kind: decision.category(item), description: decision.description(item).into(),
-        source: if decision.source == "project" { "project" } else { "builtin" },
+        source: match decision.source.as_str() { "project" => "project", "user" => "user", "generated" => "generated", _ => "builtin" },
         id: decision.id(item), range: ctx.start..cursor,
-        label: item.clone(), insert: ctx.render(item, false, true, false, false),
+        label: item.clone(), insert: ctx.literal(item, true),
     }).collect();
     Some(Matches { start: ctx.start, insert, candidates, correction: false, truncated: items.len() > cap })
 }

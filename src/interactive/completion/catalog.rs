@@ -53,18 +53,18 @@ pub(super) fn builtin(command: &str) -> Option<Rule> {
     parse(&obj, command).ok().flatten()
 }
 
-fn field<'a>(v: &'a J, k: &str) -> Option<&'a J> {
+pub(super) fn field<'a>(v: &'a J, k: &str) -> Option<&'a J> {
     let J::Obj(obj) = v else { return None };
     obj.iter().find(|(name, _)| &**name == k).map(|(_, v)| v)
 }
-fn array<'a>(v: &'a J, k: &str) -> Result<&'a [J], String> {
+pub(super) fn array<'a>(v: &'a J, k: &str) -> Result<&'a [J], String> {
     match field(v, k) {
         Some(J::Arr(a)) => Ok(a),
         None => Ok(&[]),
         _ => Err(format!("expected array {k}")),
     }
 }
-fn strings(v: &J, k: &str) -> Result<Vec<String>, String> {
+pub(super) fn strings(v: &J, k: &str) -> Result<Vec<String>, String> {
     array(v, k)?.iter().map(string).collect()
 }
 fn label(v: &J) -> Result<String, String> {
@@ -76,78 +76,212 @@ fn description(r: &mut Rule, v: &J, key: &str) -> Result<(), String> {
     }
     Ok(())
 }
-fn node(v: &J) -> Result<Rule, String> {
-    let mut r = Rule {
-        positions: strings(v, "positions")?,
-        ..Rule::default()
+pub(super) fn fields(v: &J, allowed: &str) -> Result<(), String> {
+    let J::Obj(o) = v else {
+        return Err("expected object".into());
     };
-    for o in array(v, "options")? {
-        let key = label(o)?;
-        if !key.starts_with('-') || r.options.contains(&key) {
-            return Err("bad option".into());
+    for (k, _) in o.iter() {
+        if !allowed.split_ascii_whitespace().any(|s| s == &**k) {
+            return Err(format!("unknown field {k:?}"));
         }
-        description(&mut r, o, &key)?;
-        if matches!(field(o, "repeatable"), Some(J::Bool(true))) {
-            r.repeat.push(key.clone());
+    }
+    Ok(())
+}
+pub(super) fn command(s: &str) -> Result<(), String> {
+    let stem = s.split('.').next().unwrap().to_ascii_uppercase();
+    if s.is_empty()
+        || s.len() > 64
+        || s.starts_with(['.', '-'])
+        || s.ends_with('.')
+        || !s.chars().all(|c| c.is_alphanumeric() || "_-.+".contains(c))
+        || matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|p| {
+            stem.strip_prefix(p)
+                .is_some_and(|v| v.chars().count() == 1 && "0123456789¹²³".contains(v))
+        })
+        || super::rules::name(s) != s
+    {
+        return Err(format!("invalid or reserved command {s:?}"));
+    }
+    Ok(())
+}
+fn flag(v: &J, key: &str) -> Result<bool, String> {
+    match field(v, key) {
+        None => Ok(false),
+        Some(J::Bool(b)) => Ok(*b),
+        _ => Err(format!("expected boolean {key}")),
+    }
+}
+fn unique(items: &[String], k: &str) -> Result<(), String> {
+    let mut seen = std::collections::BTreeSet::new();
+    if items.len() > 512 || items.iter().any(|x| !seen.insert(x)) {
+        return Err(format!("duplicate or too many {k}"));
+    }
+    Ok(())
+}
+fn option(r: &mut Rule, o: &J) -> Result<(), String> {
+    if !matches!(o, J::Str(_)) {
+        fields(
+            o,
+            "name names description repeatable attached takes values requires",
+        )?
+    }
+    let keys = if field(o, "names").is_some() {
+        if field(o, "name").is_some() {
+            return Err("use name or names".into());
         }
-        let values = strings(o, "values")?;
-        if !values.is_empty() || field(o, "takes").is_some() {
-            if !matches!(field(o, "attached"), Some(J::Bool(true))) {
-                r.value_options.push(key.clone());
-            }
-            if let Some(t) = field(o, "takes") {
-                match string(t)?.as_str() {
-                    "file" => r.file_options.push(key.clone()),
-                    "text" => {}
-                    _ => return Err("bad value type".into()),
-                }
-            }
-            if !values.is_empty() {
-                r.enums.insert(key.clone(), values);
-            }
+        strings(o, "names")?
+    } else {
+        vec![label(o)?]
+    };
+    if keys.is_empty() || keys.len() > 8 {
+        return Err("expected 1..8 names".into());
+    }
+    let repeat = flag(o, "repeatable")?;
+    let attached = flag(o, "attached")?;
+    let values = strings(o, "values")?;
+    unique(&values, "values")?;
+    let requires = strings(o, "requires")?;
+    unique(&requires, "requires")?;
+    let takes = field(o, "takes").map(string).transpose()?;
+    if field(o, "values").is_some() && (values.is_empty() || takes.is_some())
+        || attached && values.is_empty()
+    {
+        return Err("expected nonempty values or takes; attached needs values".into());
+    }
+    for key in &keys {
+        if !key.starts_with('-')
+            || key == "-"
+            || key == "--"
+            || key.contains('=')
+            || key.chars().any(char::is_whitespace)
+            || r.spellings.insert(key.clone(), keys[0].clone()).is_some()
+        {
+            return Err(format!("invalid or duplicate option {key:?}"));
         }
-        r.options.push(key);
+        description(r, o, key)?;
+        if repeat {
+            r.repeat.push(key.clone())
+        }
+        if !requires.is_empty() {
+            r.requires.insert(key.clone(), requires.clone());
+        }
+        if !attached && (!values.is_empty() || takes.is_some()) {
+            r.value_options.push(key.clone())
+        }
+        match takes.as_deref() {
+            Some("file") => r.file_options.push(key.clone()),
+            Some("directory") => r.dir_options.push(key.clone()),
+            Some("text") | None => {}
+            _ => return Err("bad value type".into()),
+        }
+        if !values.is_empty() {
+            r.enums.insert(key.clone(), values.clone());
+        }
+        r.options.push(key.clone());
+    }
+    Ok(())
+}
+fn node(v: &J, mut r: Rule, depth: usize) -> Result<Rule, String> {
+    if depth > 8 {
+        return Err("subcommands exceed depth 8".into());
+    }
+    if depth > 0 {
+        fields(
+            v,
+            "name description options files positions subcommands exclusive",
+        )?
+    }
+    if let Some(f) = field(v, "files") {
+        (r.files, r.directories) = match string(f)?.as_str() {
+            "paths" => (true, false),
+            "directories" => (true, true),
+            "never" => (false, false),
+            _ => return Err("bad files policy".into()),
+        }
+    }
+    r.positions.extend(strings(v, "positions")?);
+    unique(&r.positions, "positions")?;
+    for (i, o) in array(v, "options")?.iter().enumerate() {
+        option(&mut r, o).map_err(|e| format!(".options[{i}]: {e}"))?;
+    }
+    if r.options.len() > 512 {
+        return Err("too many options".into());
+    }
+    for (key, req) in &r.requires {
+        if req
+            .iter()
+            .any(|k| !r.spellings.contains_key(k) || r.spellings.get(k) == r.spellings.get(key))
+        {
+            return Err(format!("bad requires for {key}"));
+        }
     }
     for group in array(v, "exclusive")? {
         let J::Arr(items) = group else {
             return Err("bad exclusive group".into());
         };
-        r.exclusive
-            .push(items.iter().map(string).collect::<Result<_, _>>()?);
+        let names = items
+            .iter()
+            .map(|x| {
+                r.spellings
+                    .get(&string(x)?)
+                    .cloned()
+                    .ok_or_else(|| "unknown exclusive option".to_string())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if names.len() < 2 {
+            return Err("exclusive needs two options".into());
+        }
+        unique(&names, "exclusive options")?;
+        r.exclusive.push(names)
+    }
+    for (i, child) in array(v, "subcommands")?.iter().enumerate() {
+        let key = label(child)?;
+        if key.starts_with('-')
+            || key.chars().any(char::is_whitespace)
+            || r.children.contains_key(&key)
+        {
+            return Err(format!(".subcommands[{i}]: invalid or duplicate name"));
+        }
+        description(&mut r, child, &key)?;
+        let base = Rule {
+            files: r.files,
+            directories: r.directories,
+            ..Default::default()
+        };
+        let sub = node(child, base, depth + 1).map_err(|e| format!(".subcommands[{i}]{e}"))?;
+        r.children.insert(key.clone(), sub);
+        r.subcommands.push(key);
     }
     Ok(r)
 }
-pub(super) fn parse(v: &J, command: &str) -> Result<Option<Rule>, String> {
+pub(super) fn names(v: &J) -> Result<Vec<String>, String> {
+    fields(v,"schema command aliases options files positions subcommands exclusive extends tests generator")?;
     if !matches!(field(v,"schema"),Some(J::Num(n,_)) if *n==1.0) {
         return Err("expected schema 1".into());
     }
-    let primary = string(field(v, "command").ok_or("missing command")?)?;
-    if primary != command && !strings(v, "aliases")?.iter().any(|s| s == command) {
-        return Ok(None);
+    let mut names = vec![string(field(v, "command").ok_or("missing command")?)?];
+    names.extend(strings(v, "aliases")?);
+    unique(&names, "names")?;
+    for k in &names {
+        command(k)?
     }
-    let mut r = node(v)?;
-    r.command = command.into();
+    Ok(names)
+}
+pub(super) fn compile(v: &J, cmd: &str, base: Rule) -> Result<Rule, String> {
+    let mut r = node(v, base, 0)?;
+    r.command = cmd.into();
     r.source = "builtin".into();
     r.version = "1".into();
     r.enabled = true;
-    match string(field(v, "files").ok_or("missing files")?)?.as_str() {
-        "paths" => r.files = true,
-        "directories" => {
-            r.files = true;
-            r.directories = true;
-        }
-        "never" => {}
-        _ => return Err("bad files policy".into()),
-    }
-    for child in array(v, "subcommands")? {
-        let k = label(child)?;
-        description(&mut r, child, &k)?;
-        r.children.insert(k.clone(), node(child)?);
-        r.subcommands.push(k);
-    }
-    Ok(Some(r))
+    Ok(r)
 }
-
+pub(super) fn parse(v: &J, cmd: &str) -> Result<Option<Rule>, String> {
+    if !names(v)?.iter().any(|s| s == cmd) {
+        return Ok(None);
+    }
+    compile(v, cmd, Rule::default()).map(Some)
+}
 #[cfg(test)]
 mod tests {
     use super::*;

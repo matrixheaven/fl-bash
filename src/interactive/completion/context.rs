@@ -168,6 +168,13 @@ impl Context {
         candidate.strip_suffix(&self.suffix).is_some_and(|left| left.starts_with(&self.prefix))
     }
 
+    // Static data is literal even when filename completion allows ~/ or $VAR.
+    pub fn literal(&self, name: &str, complete: bool) -> String {
+        let mut s = self.render(name, false, complete, false, false);
+        if self.quote.is_none() && s.starts_with("~/") { s.insert(0, '\\'); }
+        s
+    }
+
     // The editor replaces start..cursor only. Leave existing quotes, the
     // rest of this token and subsequent arguments in their original bytes.
     pub fn render(

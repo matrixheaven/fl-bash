@@ -132,6 +132,23 @@ compgen -F _service -- sta
 
 引号外的 `=` 和 `:` 单独成词，`C:\`、`C:/` 中的盘符冒号保留。补全只分析字面文本，不执行输入中的命令替换。回调在 Shell 副本中运行，变量修改仅在副本内生效，但显式文件写入和外部程序仍有实际效果。Tab 回调的标准流指向空设备，独立调用保留标准流。当前未实现自定义 `COMP_WORDBREAKS` 和 `complete -C`。
 
+#### 给 Bash 补全脚本作者
+
+[本地规则指南](../completions/README.md#给自己的工具写补全)介绍了 `init`、`validate`、`test`、`generate` 和同文件继承。没有显式指定文件时，`query`、`explain` 和交互 Tab 会读取手写规则和生成草稿。Windows 交互会话可用 `--norc` 跳过这两层。
+
+已通过 Windows 普通 Tab 和菜单相关回归的用法如下。
+
+| 用法 | 行为及迁移注意事项 |
+|---|---|
+| `complete -W '"two words" other' show` | 引号保护带空格的候选。`complete -W '$HOME' ship` 插入字面量，词表不做二次 Shell 求值 |
+| `complete -F _service service` | 上面的 `compgen -V COMPREPLY` 可生成数组。也可在回调中设置 `COMPREPLY=(中文)`，用 `compopt -o nospace` 关闭尾随空格 |
+| `complete -W 'other' ship` | 输入 `ship de` 没有匹配，停止补全。用 `complete -r ship` 恢复手写规则 |
+| `shopt -s progcomp_alias` | 简单别名可传递固定参数，直接注册的别名优先。带命令替换或管道的复杂别名无法沿用这一行为 |
+| `FIGNORE=.o:.tmp`、`shopt -s hostcomplete` | 文件后缀过滤配合 `force_fignore`。主机名使用本地 HOSTFILE，显式回调可自行提供候选 |
+| `shopt -s dirspell direxpand complete_fullquote` | 分别控制目录拼写、路径展开和文件名中变量字符的引用。JSON 候选固定按字面引用 |
+
+**仍有差异**。不支持 `complete -C` 和自定义 `COMP_WORDBREAKS`。依赖外部命令生成候选、专用分词或整套 bash-completion 框架的脚本需要逐条迁移。fsh 不自动下载或执行第三方补全脚本。
+
 ### 宿主与限制
 
 - 默认用 `WT_SESSION` 和 `TERM_PROGRAM=vscode` 识别宿主。可设 `FSH_TERMINAL=windows-terminal`、`vscode`，或用 `none` 禁用粘贴协议和集成。只有终端实际发送了 bracketed paste 边界才有多行粘贴保护。对无法确认的宿主，先在编辑器检查多行内容再粘贴。
