@@ -4,6 +4,7 @@ use crate::shell::{Io, Shell};
 #[cfg(windows)]
 use std::collections::BTreeMap;
 
+mod catalog;
 mod context;
 mod rules;
 mod cli;
@@ -14,8 +15,34 @@ use context::Context;
 
 #[cfg(windows)]
 pub(super) struct Candidate {
+    pub kind: &'static str,
+    pub description: String,
+    pub source: &'static str,
+    pub id: String,
+    pub range: std::ops::Range<usize>,
     pub label: String,
     pub insert: String,
+}
+
+#[cfg(windows)]
+impl Candidate {
+    fn new(label: String, insert: String, kind: &'static str, source: &'static str,
+        range: std::ops::Range<usize>) -> Self {
+        let id = format!("{source}:{kind}:{label}");
+        Self { label, insert, kind, source, range, id, description: String::new() }
+    }
+
+    pub fn annotation(&self) -> String {
+        if self.source != "builtin" { return String::new(); }
+        let group = match self.kind {
+            "subcommand" => "子命令",
+            "option" => "选项",
+            "branch" => "分支",
+            "path" => "路径",
+            _ => "值",
+        };
+        if self.description.is_empty() { group.to_string() } else { format!("{group} · {}", self.description) }
+    }
 }
 
 #[cfg(windows)]
@@ -24,6 +51,7 @@ pub(super) struct Matches {
     pub insert: String,
     pub candidates: Vec<Candidate>,
     pub correction: bool,
+    pub truncated: bool,
 }
 
 #[cfg(windows)]
@@ -31,9 +59,10 @@ pub(super) fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_l
     -> Option<(usize, String, Vec<String>)>
 {
     let found = find(sh, io, text, cursor, command_line, None)?;
-    let display = if found.candidates.len() == 1 { Vec::new() } else {
+    let mut display: Vec<String> = if found.candidates.len() == 1 { Vec::new() } else {
         found.candidates.into_iter().take(40).map(|c| c.label).collect()
     };
+    if found.truncated { display.push("… 继续输入缩小范围".into()); }
     Some((found.start, found.insert, display))
 }
 
@@ -126,12 +155,14 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         };
         let insert = if !unique && (len < value.len() || files.prefixes.len() > 1) { text[start..cursor].to_owned() }
             else { render(&first[..len], unique) };
+        let truncated = items.len() > cap;
         let candidates = items.into_iter().take(cap).filter_map(|name| {
             if cancelled() { return None; }
             let insert = if unique { insert.clone() } else { render(&name, true) };
-            Some(Candidate { label: name, insert })
+            let kind = if candidates.options.contains("filenames") { "path" } else { "value" };
+            Some(Candidate::new(name, insert, kind, "complete", start..cursor))
         }).collect();
-        return Some(Matches { start, insert, candidates, correction: false });
+        return Some(Matches { start, insert, candidates, correction: false, truncated });
     }
     // A substitution may contain a word break in the callback view.
     // Only the literal argument view knows the rule's command position.
@@ -152,7 +183,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             let edit = decision.edit(text, cursor, &context, &args);
             if decision.reason == "empty" { return None; }
             if !decision.candidates.is_empty() {
-                return static_matches(&edit, &decision.candidates, cap);
+                return static_matches(&edit, &decision, cap, cursor);
             }
         }
     }
@@ -170,7 +201,6 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             map.entry(key).or_insert((name, directory));
         } else if can_correct && !directory && key.is_ascii() && typo(prefix.as_bytes(), key.as_bytes()) {
             corrections.entry(key).or_insert((name, false));
-            if corrections.len() > 40 { corrections.pop_last(); }
         }
     };
     if command && !value.contains(['/', ':']) {
@@ -234,8 +264,10 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         if corrections.is_empty() { return None; }
         return Some(Matches {
             start, insert: text[start..cursor].into(), correction: true,
-            candidates: corrections.into_values().map(|(name, _)| Candidate {
-                insert: replacement(&name, false), label: name,
+            truncated: corrections.len() > cap,
+            candidates: corrections.into_values().take(cap).map(|(name, _)| {
+                let insert = replacement(&name, false);
+                Candidate::new(name, insert, "command", "correction", start..cursor)
             }).collect(),
         });
     }
@@ -264,8 +296,9 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     } else {
         files.render(&context, matched, false, false, false, true)
     };
-    let make = |(name, directory): &(String, bool)| Candidate {
-        insert: replacement(name, *directory), label: name.clone(),
+    let make = |(name, directory): &(String, bool)| {
+        let kind = if command && bare && !directory { "command" } else { "path" };
+        Candidate::new(name.clone(), replacement(name, *directory), kind, "generic", start..cursor)
     };
     let candidates = if cancel.is_some() && command && bare {
         // Rank command names separately from directories in the current
@@ -275,7 +308,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     } else {
         hits.values().take(cap).map(make).collect()
     };
-    Some(Matches { start, insert, candidates, correction: false })
+    Some(Matches { start, insert, candidates, correction: false, truncated: hits.len() > cap })
 }
 
 #[cfg(windows)]
@@ -283,12 +316,13 @@ fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy) -> rules::Deci
     let offset = rules::command_index(ctx);
     let name = ctx.words.get(offset).map(String::as_str).unwrap_or("");
     let shadowed = ctx.index > offset && (offset == 0 && sh.funcs.contains_key(name)
-        || name == "jq" && !matches!(sh.resolve_command(name), crate::shell::Resolved::Applet));
+        || crate::applets::has(name) && !matches!(sh.resolve_command(name), crate::shell::Resolved::Applet));
     rules::decide(ctx, policy, &[], shadowed)
 }
 
 #[cfg(windows)]
-fn static_matches(ctx: &Context, items: &[String], cap: usize) -> Option<Matches> {
+fn static_matches(ctx: &Context, decision: &rules::Decision, cap: usize, cursor: usize) -> Option<Matches> {
+    let items = &decision.candidates;
     let first = items.first()?;
     let mut prefix = first.as_str();
     for item in &items[1..] {
@@ -298,9 +332,11 @@ fn static_matches(ctx: &Context, items: &[String], cap: usize) -> Option<Matches
     }
     let insert = ctx.render(prefix, false, items.len() == 1, false, false);
     let candidates = items.iter().take(cap).map(|item| Candidate {
+        kind: decision.kind, description: decision.description(item).into(), source: "builtin",
+        id: decision.id(item), range: ctx.start..cursor,
         label: item.clone(), insert: ctx.render(item, false, true, false, false),
     }).collect();
-    Some(Matches { start: ctx.start, insert, candidates, correction: false })
+    Some(Matches { start: ctx.start, insert, candidates, correction: false, truncated: items.len() > cap })
 }
 
 #[cfg(windows)]

@@ -1,4 +1,8 @@
+#[path = "completions/build.rs"]
+mod completions;
 fn main() {
+    println!("cargo:rerun-if-changed=completions/build.rs");
+    completions::compile(std::path::Path::new(&std::env::var_os("OUT_DIR").unwrap()));
     // Windows GNU defaults to a 1 MiB main thread stack, which overflows on deep shell recursion
     // (~250 frames) before the shell's function-nesting limit can report a clean error.
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();

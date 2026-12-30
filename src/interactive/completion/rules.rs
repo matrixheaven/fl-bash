@@ -1,11 +1,12 @@
 //! Literal rule lookup shared by the editor and offline diagnostics.
 //! Only the CLI accepts fixture data. There is no implicit directory scan.
+use super::catalog::builtin;
 use super::Context;
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::BTreeMap};
 
 pub(super) const SOURCES: [&str; 4] = ["user", "installed", "builtin", "generated"];
 
-#[derive(Clone, Default, Debug)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub(super) struct Rule {
     pub source: String,
     pub command: String,
@@ -15,42 +16,16 @@ pub(super) struct Rule {
     pub options: Vec<String>,
     pub value_options: Vec<String>,
     pub values: Vec<String>,
-    pub enum_option: Option<String>,
+    pub enums: BTreeMap<String, Vec<String>>,
+    pub file_options: Vec<String>,
+    pub repeat: Vec<String>,
+    pub exclusive: Vec<Vec<String>>,
+    pub descriptions: BTreeMap<String, String>,
+    pub children: BTreeMap<String, Rule>,
+    pub directories: bool,
     pub positions: Vec<String>,
     pub files: bool,
     pub enabled: bool,
-}
-
-fn words(s: &str) -> Vec<String> {
-    s.split_ascii_whitespace().map(str::to_owned).collect()
-}
-
-// Small reference rules exercise routing before the full S77-S79 inventory.
-fn builtin(command: &str) -> Option<Rule> {
-    let (subs, options, takes) = match command {
-        "git" => ("add branch checkout cherry cherry-pick clone commit diff fetch log push restore status switch", "-C -c --git-dir --work-tree --help --version", "-C -c --git-dir --work-tree"),
-        "npm" => ("install run test", "--prefix --version --help", "--prefix"),
-        "cargo" => ("build check run test", "--help --version --message-format --manifest-path --bin --test", "--message-format --manifest-path --bin --test"),
-        "fsh" | "flash-sh" => ("", "--applets --completions --doctor --help --inspect --norc --noprofile --version --timeout", "--timeout"),
-        "jq" => ("", "-r -c -s -n --raw-output --compact-output", ""),
-        _ => return None,
-    };
-    let mut rule = Rule {
-        source: "builtin".into(),
-        command: command.into(),
-        version: "1".into(),
-        subcommands: words(subs),
-        options: words(options),
-        value_options: words(takes),
-        files: true,
-        enabled: true,
-        ..Rule::default()
-    };
-    if command == "cargo" {
-        rule.enum_option = Some("--message-format".into());
-        rule.values=words("human short json json-diagnostic-short json-diagnostic-rendered-ansi json-render-diagnostics");
-    }
-    Some(rule)
 }
 
 pub(super) fn name(raw: &str) -> Cow<'_, str> {
@@ -104,11 +79,32 @@ pub(super) struct Decision {
     pub version: String,
     pub reason: &'static str,
     pub candidates: Vec<String>,
+    pub kind: &'static str,
+    descriptions: BTreeMap<String, String>,
     pub consumed: usize,
     pub trace: Vec<(&'static str, &'static str)>,
 }
 
 impl Decision {
+    pub fn description(&self, label: &str) -> &str {
+        self.descriptions
+            .get(label)
+            .map(String::as_str)
+            .unwrap_or("")
+    }
+    pub fn id(&self, label: &str) -> String {
+        format!(
+            "{}:{}:{}:{}:{}:{}:{}",
+            self.source,
+            self.command,
+            self.version,
+            self.subcommand.as_deref().unwrap_or(""),
+            self.pending.as_deref().unwrap_or(""),
+            self.kind,
+            label
+        )
+    }
+
     // Keep the original bytes preceding a value (including any option
     // spelling). Never use the offsets of an expanded alias to edit a line.
     pub fn edit<'a>(
@@ -163,7 +159,10 @@ impl Decision {
     }
 
     fn args(&mut self, args: &[String], current: &str, rule: Option<&Rule>) {
-        let takes = |key: &str| rule.is_some_and(|r| r.value_options.iter().any(|k| k == key));
+        let mut active = rule;
+        let takes = |scope: Option<&Rule>, key: &str| {
+            scope.is_some_and(|r| r.value_options.iter().any(|k| k == key))
+        };
         for arg in args {
             if self.pending.take().is_some() {
                 continue;
@@ -172,10 +171,12 @@ impl Decision {
                 self.end_options = true;
                 continue;
             }
-            if !self.end_options && arg.starts_with("--") {
+            if !self.end_options
+                && (arg.starts_with("--") || active.is_some_and(|r| r.options.contains(arg)))
+            {
                 let key = arg.split('=').next().unwrap();
                 self.used.push(key.into());
-                if !arg.contains('=') && takes(key) {
+                if !arg.contains('=') && takes(active, key) {
                     self.pending = Some(key.into());
                 }
             } else if !self.end_options && arg.starts_with('-') && arg.len() > 1 {
@@ -183,7 +184,7 @@ impl Decision {
                 while let Some(flag) = flags.next() {
                     let key = format!("-{flag}");
                     self.used.push(key.clone());
-                    if takes(&key) {
+                    if takes(active, &key) {
                         if flags.peek().is_none() {
                             self.pending = Some(key);
                         }
@@ -196,6 +197,9 @@ impl Decision {
                 && rule.is_some_and(|r| r.subcommands.contains(arg))
             {
                 self.subcommand = Some(arg.clone());
+                if let Some(child) = rule.and_then(|r| r.children.get(arg)) {
+                    active = Some(child);
+                }
             } else {
                 self.positional.push(arg.clone());
             }
@@ -207,7 +211,7 @@ impl Decision {
             } else if !current.starts_with("--") {
                 for (i, c) in current.char_indices().skip(1) {
                     let key = format!("-{c}");
-                    if takes(&key) && i + c.len_utf8() < current.len() {
+                    if takes(active, &key) && i + c.len_utf8() < current.len() {
                         self.consumed = i + c.len_utf8();
                         self.pending = Some(key);
                         break;
@@ -221,7 +225,12 @@ impl Decision {
 pub(super) fn command_index(ctx: &Context) -> usize {
     let before = &ctx.words[..ctx.index];
     let mut offset = 0;
-    if before.first().is_some_and(|v| name(v) == "env") {
+    if before.first().is_some_and(|v| name(v) == "env")
+        && ctx
+            .words
+            .get(1)
+            .is_some_and(|s| !s.starts_with('-') && !s.is_empty())
+    {
         offset = 1;
         while before.get(offset).is_some_and(|s| {
             s.split_once('=')
@@ -261,11 +270,24 @@ pub(super) fn decide(
         d.reason = "command";
         return d;
     }
-    if shadowed || d.command == "jq" && raw != "jq" {
+    if shadowed
+        || (crate::applets::has(&d.command)
+            || crate::builtins::BUILTINS
+                .split_ascii_whitespace()
+                .any(|s| s == d.command))
+            && raw != &d.command
+    {
         d.reason = "shadowed";
         return d;
     }
-    let built = builtin(&d.command);
+    let built = if fixtures
+        .iter()
+        .any(|r| r.source == "builtin" && name(&r.command) == d.command)
+    {
+        None
+    } else {
+        builtin(&d.command)
+    };
     let mut selected = None;
     for source in SOURCES {
         let rule = fixtures
@@ -294,34 +316,75 @@ pub(super) fn decide(
     };
     d.source = rule.source.clone();
     d.version = rule.version.clone();
-    let (items, filter) = if d.pending.is_some() {
-        let values = if rule.enum_option.is_none() || rule.enum_option == d.pending {
-            rule.values.as_slice()
-        } else {
-            &[]
-        };
-        (values, &prefix[d.consumed..])
-    } else if !d.end_options && prefix.starts_with('-') {
-        (rule.options.as_slice(), prefix.as_str())
-    } else if !d.end_options
-        && d.subcommand.is_none()
-        && d.positional.is_empty()
-        && !rule.subcommands.is_empty()
+    let scope = d
+        .subcommand
+        .as_ref()
+        .and_then(|key| rule.children.get(key))
+        .unwrap_or(rule);
+    let mut files = rule.files;
+    let mut items = &scope.positions;
+    let mut filter = prefix.as_str();
+    d.kind = "value";
+    if let Some(key) = &d.pending {
+        filter = &prefix[d.consumed..];
+        items = scope.enums.get(key).unwrap_or(&scope.values);
+        if (scope.value_options.contains(key) || scope.enums.contains_key(key))
+            && rule.source == "builtin"
+        {
+            files = scope.file_options.contains(key);
+        }
+    } else if d.end_options {
+        items = &scope.values;
+    } else if prefix.starts_with('-') {
+        d.kind = "option";
+        items = &scope.options;
+    } else if d.subcommand.is_none() && d.positional.is_empty() && !rule.subcommands.is_empty() {
+        d.kind = "subcommand";
+        items = &rule.subcommands;
+    } else if !d.positional.is_empty()
+        && (d.command == "chmod" || d.subcommand.is_some() && !rule.children.is_empty())
     {
-        (rule.subcommands.as_slice(), prefix.as_str())
-    } else {
-        (rule.positions.as_slice(), prefix.as_str())
+        items = &scope.values;
+    }
+    let allowed = |v: &String| {
+        if !v.starts_with(filter) {
+            return false;
+        }
+        if d.kind != "option" {
+            return true;
+        }
+        if matches!(d.command.as_str(), "python" | "node")
+            && (!d.positional.is_empty()
+                || d.used.iter().any(|key| {
+                    matches!(
+                        key.as_str(),
+                        "-c" | "-m" | "-e" | "--eval" | "-p" | "--print"
+                    )
+                }))
+        {
+            return false;
+        }
+        if d.used.contains(v) && !scope.repeat.contains(v) {
+            return false;
+        }
+        !scope
+            .exclusive
+            .iter()
+            .any(|group| group.contains(v) && group.iter().any(|x| x != v && d.used.contains(x)))
     };
-    d.candidates = items
-        .iter()
-        .filter(|v| v.starts_with(filter))
-        .cloned()
-        .collect();
+    d.candidates = items.iter().filter(|v| allowed(v)).cloned().collect();
+    for v in &d.candidates {
+        if let Some(desc) = scope.descriptions.get(v) {
+            d.descriptions.insert(v.clone(), desc.clone());
+        }
+    }
     d.candidates.sort();
     d.candidates.dedup();
     d.reason = if !d.candidates.is_empty() {
         "matched"
-    } else if rule.files {
+    } else if files && rule.directories {
+        "directories"
+    } else if files {
         "files"
     } else {
         "empty"

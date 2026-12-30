@@ -8,9 +8,9 @@ use crate::{
 };
 use std::io::{Read, Write};
 
-const USAGE:&str="Usage: fsh --completions query --line TEXT [--cursor UTF8_BYTES] [--fixture FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE] [--json]";
+const USAGE: &str = "Usage: fsh --completions query --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
 
-fn string(v: &J) -> Result<String, String> {
+pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
         J::Str(s) if !s.is_empty() && !s.chars().any(char::is_control) => Ok(s.to_string()),
         _ => Err("expected non-empty text without control characters".into()),
@@ -25,14 +25,26 @@ fn fixture(file: &str, command: &str) -> Result<Vec<Rule>, String> {
     if input.len() > 65536 {
         return Err("fixture exceeds 64 KiB".into());
     }
-    let J::Arr(entries) = parse_fixture(&input)? else {
-        return Err("fixture must be an array".into());
+    let parsed = parse_fixture(&input)?;
+    let entries = match &parsed {
+        J::Arr(rows) => rows.as_slice(),
+        J::Obj(_) => std::slice::from_ref(&parsed),
+        _ => return Err("expected rules".into()),
     };
     let mut out = Vec::new();
     for item in entries.iter() {
         let J::Obj(fields) = item else {
             return Err("expected a rule object".into());
         };
+        if fields.iter().any(|(key, _)| &**key == "schema") {
+            if let Some(rule) = super::catalog::parse(item, command)? {
+                if out.iter().any(|r: &Rule| r.source == "builtin") {
+                    return Err("duplicate builtin".into());
+                }
+                out.push(rule);
+            }
+            continue;
+        }
         let mut rule = Rule {
             enabled: true,
             ..Rule::default()
@@ -126,6 +138,7 @@ fn array(values: &[String]) -> String {
 fn run(args: Vec<String>) -> Result<String, String> {
     let mut it = args.into_iter();
     let mut line = None;
+    let mut standalone = false;
     let explain = match it.next().as_deref() {
         Some("query") => false,
         Some("explain") => {
@@ -153,7 +166,10 @@ fn run(args: Vec<String>) -> Result<String, String> {
                         .map_err(|_| "invalid cursor")?,
                 )
             }
-            "--fixture" if file.is_none() => file = Some(it.next().ok_or(USAGE)?),
+            "--fixture" | "--file" if file.is_none() => {
+                standalone = flag == "--file";
+                file = Some(it.next().ok_or(USAGE)?);
+            }
             "--json" if !as_json => as_json = true,
             _ => return Err(USAGE.into()),
         }
@@ -174,6 +190,9 @@ fn run(args: Vec<String>) -> Result<String, String> {
         .map(|path| fixture(path, &command))
         .transpose()?
         .unwrap_or_default();
+    if standalone && (rules.len() != 1 || rules[0].source != "builtin") {
+        return Err("file must contain a matching builtin rule".into());
+    }
     let mode = std::env::var("FSH_COMPLETIONS").unwrap_or_default();
     let disabled = std::env::var("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
     let policy = Policy::new(&mode, &disabled);
@@ -195,6 +214,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
         "matched" | "empty" => "none",
         "command" => "commands",
         "redirect" => "files",
+        "directories" => "directories",
         _ if d.command == "cd" => "directories",
         _ => "files",
     };
@@ -218,6 +238,11 @@ fn run(args: Vec<String>) -> Result<String, String> {
             d.candidates.join("\n")
         });
     }
+    let details = d.candidates.iter().zip(&inserts).map(|(label, insert)| {
+        format!(r#"{{"label":{},"insert":{},"kind":{},"description":{},"source":{},"id":{},"start":{},"end":{}}}"#,
+            json(label), json(insert), json(d.kind), json(d.description(label)),
+            json(&d.source), json(&d.id(label)), edit.start, cursor)
+    }).collect::<Vec<_>>().join(",");
     let opt = |s: Option<&str>| s.map(json).unwrap_or_else(|| "null".into());
     Ok(format!(
         concat!(
@@ -225,7 +250,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
             "\"pending\":{},\"positionals\":{},\"end_options\":{},\"words\":{},\"index\":{},",
             "\"arguments\":{},\"ranges\":[{}],\"argument_index\":{},",
             "\"start\":{},\"end\":{},\"prefix\":{},\"source\":{},\"version\":{},",
-            "\"reason\":{},\"fallback\":{},\"trace\":{},\"candidates\":{},\"inserts\":{}}}"
+            "\"reason\":{},\"fallback\":{},\"trace\":{},\"candidates\":{},\"inserts\":{},\"details\":[{}]}}"
         ),
         json(policy.mode),
         json(&d.command),
@@ -248,7 +273,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
         json(fallback),
         array(&trace),
         array(&d.candidates),
-        array(&inserts)
+        array(&inserts), details
     ))
 }
 

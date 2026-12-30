@@ -58,9 +58,11 @@ def routing(exe, root, menu):
     subprocess.run(["rustc", str(HERE.parent / "windows/argv_v15.rs"), "-o", str(root / "git.exe")],
                    cwd=root, check=True)
     (root / "cargo.exe").write_bytes((root / "git.exe").read_bytes())
+    (root / "gzip.exe").write_bytes((root / "git.exe").read_bytes())
     (root / "jq.exe").write_bytes((root / "git.exe").read_bytes())
     (root / "checkout-file").touch()
     (root / "--raw-fixture").touch()
+    (root / "--decomp-file").touch()
     with Console.open([exe, "--norc", "--noprofile"], root, env, columns=160) as c:
         def run(text):
             send(c, text + "; echo END24")
@@ -81,6 +83,33 @@ def routing(exe, root, menu):
         prompt(c)
         probe("git chec", ["checkout"], "checkout")
         probe("jq --raw", ["--raw-fixture"], "--raw-fixture")
+        run("FLASH_SH_NO_APPLETS=1")
+        probe("gzip --decomp", ["--decomp-file"], "--decomp-file")
+        run("unset FLASH_SH_NO_APPLETS; FLASH_SH_JQ=builtin; hash -r")
+        c.keys(b"jq --raw-o\t")
+        c.expect(b"utput", plain=True)
+        c.interrupt()
+        prompt(c)
+        run("unset FLASH_SH_JQ")
+        if menu:
+            for action, expected in [(b"\x1b", "ch"), (b"\r\x1f", "ch"), (b"\x1b[B\r", "cherry")]:
+                dest = root / "chosen"
+                dest.unlink(missing_ok=True)
+                c.keys(b"git ch\t")
+                c.expect("切换分支或恢复路径".encode(), plain=True)
+                c.keys(action)
+                assert not dest.exists()
+                run(" >chosen")
+                assert bytes.fromhex(dest.read_text().splitlines()[1]).decode() == expected
+            c.keys(b"git ch\t")
+            c.expect("应用选定的提交".encode(), plain=True)
+            c.resize(13, 18)
+            c.keys(b"\x1b[B\x1b[B")
+            c.expect(b"cherry-pi", plain=True)
+            c.keys(b"\r")
+            c.resize(100, 20)
+            run(" >chosen")
+            assert bytes.fromhex(dest.read_text().splitlines()[1]).decode() == "cherry-pick"
         probe("git.exe chec", ["checkout"], "checkout")
         c.keys(b"git -C $(touch side-effect) chec\t")
         if menu:
@@ -91,6 +120,16 @@ def routing(exe, root, menu):
         probe("git che│out after", ["checkout", "after"], "checkout")
         probe("git -C '项目 A' chec", ["-C", "项目 A", "checkout"], "checkout")
         probe("cargo build --message-format=hu", ["build", "--message-format=human"], "human")
+        # Last item lies outside both display limits and changes the common prefix.
+        (root / "many").write_text("complete -W '" + " ".join(f"za{i:03}" for i in range(257)) + " zb' git")
+        run("source ./many")
+        c.keys(b"git z\t")
+        c.expect("继续输入缩小范围".encode(), plain=True)
+        if menu:
+            c.keys(b"\x1b")
+        run(" >chosen")
+        assert bytes.fromhex((root / "chosen").read_text().splitlines()[1]).decode() == "z"
+        run("complete -r git")
         run("alias g='git -Cdir'")
         probe("g chec", ["-Cdir", "checkout"], "checkout")
         run("shopt -u progcomp_alias")

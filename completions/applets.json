@@ -1,0 +1,980 @@
+[
+  {
+    "schema": 1,
+    "command": "awk",
+    "aliases": ["gawk"],
+    "files": "paths",
+    "options": [
+      {"name": "-F", "takes": "text"},
+      {"name": "-v", "repeatable": true, "takes": "text"},
+      {"name": "-f", "repeatable": true, "takes": "file"},
+      {"name": "-e", "repeatable": true, "takes": "text"},
+      "--posix",
+      "--traditional",
+      {"name": "--version", "description": "显示版本"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "base64",
+    "files": "paths",
+    "options": [
+      "-d",
+      "--decode",
+      "-i",
+      "--ignore-garbage",
+      {"name": "-w", "takes": "text"},
+      {"name": "--wrap", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "basename",
+    "files": "paths",
+    "options": [
+      "-a",
+      "--multiple",
+      {"name": "-s", "takes": "text"},
+      {"name": "--suffix", "takes": "text"},
+      "-z",
+      "--zero"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "cat",
+    "files": "paths",
+    "options": [
+      "-A",
+      "-b",
+      "-e",
+      "-E",
+      "-n",
+      "-s",
+      "-t",
+      "-T",
+      "-v",
+      "--number",
+      "--number-nonblank",
+      "--show-all",
+      "--show-ends",
+      "--show-tabs",
+      "--squeeze-blank"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "chmod",
+    "files": "paths",
+    "options": [{"name": "--help", "description": "显示帮助"}],
+    "positions": ["+x", "u+x", "a+x", "a+w", "a-w", "444", "666"]
+  },
+  {
+    "schema": 1,
+    "command": "cmp",
+    "files": "paths",
+    "options": [
+      "-b",
+      {"name": "-i", "takes": "text"},
+      "-l",
+      {"name": "-n", "takes": "text"},
+      "-s",
+      {"name": "--bytes", "takes": "text"},
+      "--silent",
+      {"name": "--verbose", "description": "显示详细信息"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "comm",
+    "files": "paths",
+    "options": [
+      "-1",
+      "-2",
+      "-3",
+      "-z",
+      "--total",
+      "--check-order",
+      "--nocheck-order",
+      {"name": "--output-delimiter", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "cp",
+    "files": "paths",
+    "options": [
+      "-a",
+      "-b",
+      "-d",
+      "-f",
+      "-i",
+      "-n",
+      "-p",
+      "-r",
+      "-R",
+      {"name": "-t", "takes": "file"},
+      "-T",
+      "-u",
+      "-v",
+      "--archive",
+      {"name": "--force", "description": "强制操作"},
+      "--interactive",
+      "--no-clobber",
+      "--parents",
+      {"name": "--recursive", "description": "递归处理"},
+      {"name": "--target-directory", "takes": "file"},
+      {"name": "--verbose", "description": "显示详细信息"}
+    ],
+    "exclusive": [["-f", "-i", "-n"]]
+  },
+  {
+    "schema": 1,
+    "command": "cut",
+    "files": "paths",
+    "options": [
+      {"name": "-b", "takes": "text"},
+      {"name": "-c", "takes": "text"},
+      {"name": "-d", "takes": "text"},
+      {"name": "-f", "takes": "text"},
+      "-s",
+      "-z",
+      {"name": "--bytes", "takes": "text"},
+      {"name": "--characters", "takes": "text"},
+      {"name": "--delimiter", "takes": "text"},
+      {"name": "--fields", "takes": "text"},
+      "--complement",
+      {"name": "--output-delimiter", "takes": "text"},
+      "--zero-terminated"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "cygpath",
+    "aliases": ["unixpath", "winpath"],
+    "files": "paths",
+    "options": [
+      "-u",
+      "-w",
+      "-m",
+      "-a",
+      "-p",
+      "--unix",
+      "--windows",
+      "--mixed",
+      "--absolute",
+      "--path",
+      {"name": "--help", "description": "显示帮助"}
+    ],
+    "exclusive": [["-u", "-m", "-w"], ["--unix", "--windows", "--mixed"]]
+  },
+  {
+    "schema": 1,
+    "command": "date",
+    "files": "never",
+    "options": [
+      {"name": "-d", "takes": "text"},
+      {"name": "-f", "takes": "file"},
+      {"name": "-r", "takes": "file"},
+      "-u",
+      {"name": "--date", "takes": "text"},
+      {"name": "--file", "takes": "file"},
+      {"name": "--reference", "takes": "file"},
+      "--utc",
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "diff",
+    "files": "paths",
+    "options": [
+      "-u",
+      {"name": "-U", "takes": "text"},
+      "-c",
+      {"name": "-C", "takes": "text"},
+      "-q",
+      "-i",
+      "-w",
+      {"name": "-L", "repeatable": true, "takes": "text"},
+      "--brief",
+      "--unified",
+      "--ignore-case",
+      "--ignore-all-space",
+      {"name": "--label", "repeatable": true, "takes": "text"}
+    ]
+  },
+  {"schema": 1, "command": "dirname", "files": "paths", "options": ["-z", "--zero"]},
+  {
+    "schema": 1,
+    "command": "dos2unix",
+    "aliases": ["unix2dos"],
+    "files": "paths",
+    "options": [{"name": "--stdout", "description": "写入标准输出"}, {"name": "--help", "description": "显示帮助"}]
+  },
+  {
+    "schema": 1,
+    "command": "du",
+    "files": "paths",
+    "options": [
+      "-a",
+      "-b",
+      "-c",
+      {"name": "-d", "takes": "text"},
+      "-h",
+      "-k",
+      "-s",
+      "-0",
+      {"name": "--all", "description": "包含所有项目"},
+      "--bytes",
+      "--human-readable",
+      {"name": "--max-depth", "takes": "text"},
+      "--summarize",
+      {"name": "--exclude", "repeatable": true, "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "grep",
+    "aliases": ["egrep", "fgrep"],
+    "files": "paths",
+    "options": [
+      "-E",
+      "-F",
+      "-G",
+      "-P",
+      "-i",
+      "-n",
+      "-v",
+      "-r",
+      "-R",
+      "-c",
+      "-H",
+      "-h",
+      "-l",
+      "-L",
+      "-o",
+      "-q",
+      "-s",
+      "-w",
+      "-x",
+      "-z",
+      "-Z",
+      {"name": "-e", "repeatable": true, "takes": "text"},
+      {"name": "-f", "repeatable": true, "takes": "file"},
+      {"name": "-m", "takes": "text"},
+      {"name": "-A", "takes": "text"},
+      {"name": "-B", "takes": "text"},
+      {"name": "-C", "takes": "text"},
+      "--ignore-case",
+      "--line-number",
+      "--fixed-strings",
+      "--extended-regexp",
+      {"name": "--recursive", "description": "递归处理"},
+      "--count",
+      {"name": "--regexp", "repeatable": true, "takes": "text"},
+      {"name": "--file", "repeatable": true, "takes": "file"},
+      {"name": "--include", "repeatable": true, "takes": "text"},
+      {"name": "--exclude", "repeatable": true, "takes": "text"},
+      {"name": "--exclude-dir", "repeatable": true, "takes": "text"},
+      {"name": "--color", "values": ["always", "auto", "never"], "attached": true}
+    ],
+    "exclusive": [["-E", "-F", "-G", "-P"]]
+  },
+  {
+    "schema": 1,
+    "command": "env",
+    "files": "paths",
+    "options": [
+      "-i",
+      {"name": "-u", "repeatable": true, "takes": "text"},
+      {"name": "-C", "takes": "file"},
+      "-0",
+      "--ignore-environment",
+      {"name": "--unset", "repeatable": true, "takes": "text"},
+      {"name": "--chdir", "takes": "file"},
+      "--null"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "envsubst",
+    "files": "never",
+    "options": [
+      {"name": "-v", "takes": "text", "description": "列出格式中的变量名"},
+      {"name": "--variables", "takes": "text", "description": "列出变量名"},
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "expand",
+    "files": "paths",
+    "options": ["-i", {"name": "-t", "takes": "text"}, "--initial", {"name": "--tabs", "takes": "text"}]
+  },
+  {"schema": 1, "command": "expr", "files": "never"},
+  {
+    "schema": 1,
+    "command": "find",
+    "files": "paths",
+    "options": [
+      {"name": "-name", "repeatable": true, "takes": "text"},
+      {"name": "-iname", "repeatable": true, "takes": "text"},
+      {"name": "-type", "repeatable": true, "values": ["b", "c", "d", "f", "l", "p", "s"]},
+      {"name": "-maxdepth", "takes": "text"},
+      {"name": "-mindepth", "takes": "text"},
+      {"name": "-size", "repeatable": true, "takes": "text"},
+      "-print",
+      "-print0"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "fold",
+    "files": "paths",
+    "options": [
+      "-b",
+      "-s",
+      {"name": "-w", "takes": "text"},
+      "--bytes",
+      "--spaces",
+      {"name": "--width", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "gunzip",
+    "files": "paths",
+    "options": [
+      "-c",
+      "-k",
+      "-t",
+      {"name": "--stdout", "description": "写入标准输出"},
+      {"name": "--keep", "description": "保留输入文件"},
+      "--test",
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "gzip",
+    "files": "paths",
+    "options": [
+      "-c",
+      "-d",
+      "-k",
+      "-n",
+      "-t",
+      "-1",
+      "-9",
+      {"name": "--stdout", "description": "写入标准输出"},
+      {"name": "--decompress", "description": "解压缩"},
+      {"name": "--keep", "description": "保留输入文件"},
+      "--test",
+      "--fast",
+      "--best",
+      "--no-name",
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "head",
+    "files": "paths",
+    "options": [
+      {"name": "-c", "takes": "text"},
+      {"name": "-n", "takes": "text"},
+      "-q",
+      "-v",
+      "-z",
+      {"name": "--bytes", "takes": "text"},
+      {"name": "--lines", "takes": "text", "description": "指定行数"},
+      {"name": "--quiet", "description": "减少输出"},
+      {"name": "--verbose", "description": "显示详细信息"},
+      "--zero-terminated"
+    ],
+    "exclusive": [["--quiet", "-v"]]
+  },
+  {
+    "schema": 1,
+    "command": "hostname",
+    "files": "never",
+    "options": [{"name": "--help", "description": "显示帮助"}]
+  },
+  {
+    "schema": 1,
+    "command": "install",
+    "files": "paths",
+    "options": [
+      "-d",
+      {"name": "-m", "takes": "text"},
+      "--directory",
+      {"name": "--mode", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "join",
+    "files": "paths",
+    "options": [
+      {"name": "-1", "takes": "text"},
+      {"name": "-2", "takes": "text"},
+      {"name": "-a", "repeatable": true, "takes": "text"},
+      {"name": "-e", "takes": "text"},
+      "-i",
+      {"name": "-j", "takes": "text"},
+      {"name": "-o", "takes": "text"},
+      {"name": "-t", "takes": "text"},
+      {"name": "-v", "repeatable": true, "takes": "text"},
+      "-z",
+      "--ignore-case",
+      "--header"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "jq",
+    "files": "paths",
+    "options": [
+      "-r",
+      "-j",
+      "-c",
+      "-e",
+      "-n",
+      "-s",
+      "-R",
+      {"name": "-f", "takes": "file"},
+      {"name": "--raw-output", "description": "直接输出字符串"},
+      "--compact-output",
+      "--null-input",
+      "--slurp",
+      {"name": "--from-file", "takes": "file"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "ln",
+    "files": "paths",
+    "options": [
+      "-f",
+      "-i",
+      "-n",
+      "-r",
+      "-s",
+      {"name": "-t", "takes": "file"},
+      "-T",
+      "-v",
+      {"name": "--force", "description": "强制操作"},
+      "--relative",
+      "--symbolic",
+      {"name": "--target-directory", "takes": "file"},
+      {"name": "--verbose", "description": "显示详细信息"}
+    ],
+    "exclusive": [["-f", "-i", "-n"]]
+  },
+  {
+    "schema": 1,
+    "command": "ls",
+    "files": "paths",
+    "options": [
+      "-1",
+      "-a",
+      "-A",
+      "-d",
+      "-F",
+      "-h",
+      "-i",
+      "-l",
+      "-R",
+      "-r",
+      "-S",
+      "-t",
+      "--all",
+      "--almost-all",
+      "--classify",
+      "--directory",
+      "--human-readable",
+      {"name": "--recursive", "description": "递归处理"},
+      "--reverse",
+      {"name": "--color", "values": ["always", "auto", "never"], "attached": true}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "md5sum",
+    "aliases": ["sha256sum"],
+    "files": "paths",
+    "options": [
+      "-b",
+      "-c",
+      "-t",
+      "-w",
+      "-z",
+      "--binary",
+      "--check",
+      "--text",
+      {"name": "--quiet", "description": "减少输出"},
+      "--status",
+      "--strict",
+      "--zero"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "mkdir",
+    "files": "paths",
+    "options": [
+      {"name": "-m", "takes": "text"},
+      "-p",
+      "-v",
+      {"name": "--mode", "takes": "text"},
+      "--parents",
+      {"name": "--verbose", "description": "显示详细信息"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "mktemp",
+    "files": "paths",
+    "options": [
+      "-d",
+      {"name": "-p", "takes": "file"},
+      "-q",
+      "-u",
+      "--directory",
+      {"name": "--dry-run", "description": "预览操作"},
+      {"name": "--quiet", "description": "减少输出"},
+      {"name": "--suffix", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "mv",
+    "files": "paths",
+    "options": [
+      "-b",
+      "-f",
+      "-i",
+      "-n",
+      {"name": "-t", "takes": "file"},
+      "-T",
+      "-u",
+      "-v",
+      {"name": "--force", "description": "强制操作"},
+      "--interactive",
+      "--no-clobber",
+      {"name": "--target-directory", "takes": "file"},
+      {"name": "--verbose", "description": "显示详细信息"}
+    ],
+    "exclusive": [["-f", "-i", "-n"]]
+  },
+  {
+    "schema": 1,
+    "command": "nl",
+    "files": "paths",
+    "options": [
+      {"name": "-b", "takes": "text"},
+      {"name": "-n", "values": ["ln", "rn", "rz"]},
+      {"name": "-s", "takes": "text"},
+      {"name": "-v", "takes": "text"},
+      {"name": "-w", "takes": "text"},
+      {"name": "--body-numbering", "takes": "text"},
+      {"name": "--number-format", "values": ["ln", "rn", "rz"]},
+      {"name": "--number-width", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "nohup",
+    "files": "paths",
+    "options": [{"name": "--help", "description": "显示帮助"}]
+  },
+  {
+    "schema": 1,
+    "command": "nproc",
+    "files": "never",
+    "options": [
+      {"name": "--all", "description": "包含所有项目"},
+      {"name": "--ignore", "values": ["0", "1", "2", "4"], "description": "忽略指定数量的处理器"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "od",
+    "files": "paths",
+    "options": [
+      {"name": "-A", "values": ["d", "o", "x", "n"]},
+      {"name": "-j", "takes": "text"},
+      {"name": "-N", "takes": "text"},
+      {"name": "-t", "repeatable": true, "takes": "text"},
+      "-v",
+      "-x",
+      {"name": "--endian", "values": ["big", "little"]},
+      {"name": "--format", "repeatable": true, "takes": "text", "description": "选择输出格式"},
+      {"name": "--read-bytes", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "paste",
+    "files": "paths",
+    "options": [
+      {"name": "-d", "takes": "text"},
+      "-s",
+      "-z",
+      {"name": "--delimiters", "takes": "text"},
+      "--serial",
+      "--zero-terminated"
+    ]
+  },
+  {"schema": 1, "command": "printenv", "files": "never", "options": ["-0", "--null"]},
+  {
+    "schema": 1,
+    "command": "readlink",
+    "files": "paths",
+    "options": [
+      "-e",
+      "-f",
+      "-m",
+      "-n",
+      "-q",
+      "-z",
+      "--canonicalize",
+      "--canonicalize-existing",
+      "--canonicalize-missing",
+      "--no-newline",
+      "--zero"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "realpath",
+    "files": "paths",
+    "options": [
+      "-e",
+      "-m",
+      "-L",
+      "-P",
+      "-q",
+      "-s",
+      "-z",
+      {"name": "--relative-to", "takes": "file"},
+      {"name": "--relative-base", "takes": "file"},
+      "--logical",
+      "--physical"
+    ],
+    "exclusive": [["-L", "-P"], ["--logical", "--physical"]]
+  },
+  {
+    "schema": 1,
+    "command": "rev",
+    "files": "paths",
+    "options": [{"name": "--help", "description": "显示帮助"}]
+  },
+  {
+    "schema": 1,
+    "command": "rm",
+    "files": "paths",
+    "options": [
+      "-d",
+      "-f",
+      "-i",
+      "-I",
+      "-r",
+      "-R",
+      "-v",
+      "--dir",
+      {"name": "--force", "description": "强制操作"},
+      "--interactive",
+      {"name": "--recursive", "description": "递归处理"},
+      {"name": "--verbose", "description": "显示详细信息"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "rmdir",
+    "files": "paths",
+    "options": [
+      "-p",
+      "-v",
+      "--parents",
+      {"name": "--verbose", "description": "显示详细信息"},
+      "--ignore-fail-on-non-empty"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "sed",
+    "files": "paths",
+    "options": [
+      "-E",
+      "-n",
+      {"name": "-e", "repeatable": true, "takes": "text"},
+      {"name": "-f", "repeatable": true, "takes": "file"},
+      "-i",
+      "-s",
+      "-z",
+      {"name": "--expression", "repeatable": true, "takes": "text"},
+      {"name": "--file", "repeatable": true, "takes": "file"},
+      "--in-place",
+      {"name": "--quiet", "description": "减少输出"},
+      "--regexp-extended",
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "seq",
+    "files": "never",
+    "options": [
+      {"name": "-f", "takes": "text"},
+      {"name": "-s", "takes": "text"},
+      "-w",
+      {"name": "--format", "takes": "text", "description": "选择输出格式"},
+      {"name": "--separator", "takes": "text"},
+      "--equal-width"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "shuf",
+    "files": "paths",
+    "options": [
+      "-e",
+      {"name": "-i", "takes": "text"},
+      {"name": "-n", "takes": "text"},
+      {"name": "-o", "takes": "file"},
+      "-r",
+      "-z",
+      "--echo",
+      {"name": "--input-range", "takes": "text"},
+      {"name": "--head-count", "takes": "text"},
+      {"name": "--output", "takes": "file"},
+      "--repeat"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "sleep",
+    "files": "never",
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}]
+  },
+  {
+    "schema": 1,
+    "command": "sort",
+    "files": "paths",
+    "options": [
+      "-b",
+      "-c",
+      "-d",
+      "-f",
+      "-g",
+      "-h",
+      {"name": "-k", "repeatable": true, "takes": "text"},
+      "-m",
+      "-n",
+      {"name": "-o", "takes": "file"},
+      "-r",
+      {"name": "-t", "takes": "text"},
+      "-u",
+      "-V",
+      "-z",
+      "--numeric-sort",
+      "--reverse",
+      "--unique",
+      {"name": "--key", "repeatable": true, "takes": "text"},
+      {"name": "--output", "takes": "file"},
+      {"name": "--field-separator", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "split",
+    "files": "paths",
+    "options": [
+      {"name": "-b", "takes": "text"},
+      "-d",
+      {"name": "-l", "takes": "text"},
+      {"name": "-t", "takes": "text"},
+      "-x",
+      {"name": "--bytes", "takes": "text"},
+      {"name": "--lines", "takes": "text", "description": "指定行数"},
+      {"name": "--additional-suffix", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "stat",
+    "files": "paths",
+    "options": [
+      "-L",
+      {"name": "-c", "takes": "text"},
+      "--dereference",
+      {"name": "--format", "takes": "text", "description": "选择输出格式"},
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "tac",
+    "files": "paths",
+    "options": [
+      "-b",
+      "-r",
+      {"name": "-s", "takes": "text"},
+      "--before",
+      "--regex",
+      {"name": "--separator", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "tail",
+    "files": "paths",
+    "options": [
+      {"name": "-c", "takes": "text"},
+      {"name": "-n", "takes": "text"},
+      "-f",
+      "-F",
+      "-q",
+      "-v",
+      "-z",
+      {"name": "--bytes", "takes": "text"},
+      {"name": "--lines", "takes": "text", "description": "指定行数"},
+      "--follow",
+      "--retry",
+      {"name": "--quiet", "description": "减少输出"},
+      {"name": "--verbose", "description": "显示详细信息"},
+      "--zero-terminated"
+    ],
+    "exclusive": [["--quiet", "-v"]]
+  },
+  {
+    "schema": 1,
+    "command": "tee",
+    "files": "paths",
+    "options": ["-a", "-i", "-p", "--append", "--ignore-interrupts"]
+  },
+  {
+    "schema": 1,
+    "command": "timeout",
+    "files": "never",
+    "options": [
+      {"name": "-s", "takes": "text"},
+      {"name": "-k", "takes": "text"},
+      {"name": "--signal", "takes": "text"},
+      {"name": "--kill-after", "takes": "text"},
+      "--preserve-status",
+      {"name": "--verbose", "description": "显示详细信息"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "touch",
+    "files": "paths",
+    "options": [
+      "-a",
+      "-c",
+      {"name": "-d", "takes": "text"},
+      "-m",
+      {"name": "-r", "takes": "file"},
+      {"name": "-t", "takes": "text"},
+      {"name": "--date", "takes": "text"},
+      "--no-create",
+      {"name": "--reference", "takes": "file"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "tr",
+    "files": "never",
+    "options": ["-c", "-d", "-s", "-t", "--complement", "--delete", "--squeeze-repeats", "--truncate-set1"]
+  },
+  {
+    "schema": 1,
+    "command": "uname",
+    "files": "never",
+    "options": [
+      "-a",
+      "-m",
+      "-n",
+      "-r",
+      "-s",
+      "-v",
+      {"name": "--all", "description": "包含所有项目"},
+      "--machine",
+      "--nodename",
+      "--kernel-release",
+      "--kernel-name",
+      {"name": "--help", "description": "显示帮助"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "uniq",
+    "files": "paths",
+    "options": [
+      "-c",
+      "-d",
+      {"name": "-f", "takes": "text"},
+      "-i",
+      {"name": "-s", "takes": "text"},
+      "-u",
+      {"name": "-w", "takes": "text"},
+      "-z",
+      "--count",
+      "--repeated",
+      "--ignore-case",
+      "--unique"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "wc",
+    "files": "paths",
+    "options": [
+      "-c",
+      "-l",
+      "-m",
+      "-w",
+      "-L",
+      "--bytes",
+      "--lines",
+      "--chars",
+      "--words",
+      "--max-line-length",
+      {"name": "--files0-from", "takes": "file"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "whoami",
+    "files": "never",
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}]
+  },
+  {
+    "schema": 1,
+    "command": "xargs",
+    "files": "paths",
+    "options": [
+      "-0",
+      {"name": "-a", "takes": "file"},
+      {"name": "-d", "takes": "text"},
+      {"name": "-I", "takes": "text"},
+      {"name": "-L", "takes": "text"},
+      {"name": "-n", "takes": "text"},
+      {"name": "-P", "takes": "text"},
+      "-r",
+      {"name": "-s", "takes": "text"},
+      "-t",
+      {"name": "--arg-file", "takes": "file"},
+      {"name": "--delimiter", "takes": "text"},
+      {"name": "--max-args", "takes": "text"},
+      {"name": "--max-procs", "takes": "text"}
+    ]
+  },
+  {"schema": 1, "command": "yes", "files": "never"}
+]

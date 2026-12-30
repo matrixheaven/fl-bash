@@ -1,0 +1,572 @@
+[
+  {
+    "schema": 1,
+    "command": "git",
+    "files": "paths",
+    "options": [
+      {"name": "-C", "repeatable": true, "takes": "file", "description": "指定工作目录"},
+      {"name": "-c", "repeatable": true, "takes": "text", "description": "临时设置配置项"},
+      {"name": "--git-dir", "takes": "file"},
+      {"name": "--work-tree", "takes": "file"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"}
+    ],
+    "subcommands": [
+      {
+        "name": "add",
+        "options": ["-p", "--patch", "-u", "--update", "-A", {"name": "--all", "description": "包含所有项目"}]
+      },
+      {
+        "name": "branch",
+        "description": "管理分支",
+        "options": ["-a", {"name": "--all", "description": "包含所有项目"}, "-d", "--delete", "-r"]
+      },
+      {
+        "name": "checkout",
+        "description": "切换分支或恢复路径",
+        "options": [
+          {"name": "-b", "takes": "text"},
+          {"name": "-B", "takes": "text"},
+          "--detach",
+          "--ours",
+          "--theirs"
+        ],
+        "exclusive": [["--ours", "--theirs"], ["-b", "-B", "--detach"]]
+      },
+      {"name": "cherry", "description": "比较两条分支的提交"},
+      {
+        "name": "cherry-pick",
+        "description": "应用选定的提交",
+        "options": ["--continue", "--abort", "--skip", "-n"]
+      },
+      {
+        "name": "clone",
+        "options": [
+          {"name": "--depth", "takes": "text"},
+          {"name": "-b", "takes": "text"},
+          {"name": "--branch", "takes": "text"},
+          {"name": "--recursive", "description": "递归处理"}
+        ]
+      },
+      {
+        "name": "commit",
+        "description": "记录提交",
+        "options": [
+          {"name": "-m", "repeatable": true, "takes": "text"},
+          {"name": "--message", "repeatable": true, "takes": "text"},
+          "-a",
+          {"name": "--all", "description": "包含所有项目"},
+          "--amend",
+          "--no-edit",
+          "-s"
+        ]
+      },
+      {"name": "diff", "options": ["--stat", "--cached", "--staged", "--name-only"]},
+      {"name": "fetch", "options": [{"name": "--all", "description": "包含所有项目"}, "--prune"]},
+      {"name": "init", "options": ["--bare", {"name": "-b", "takes": "text"}]},
+      {
+        "name": "log",
+        "options": [
+          "--oneline",
+          "--graph",
+          {"name": "--all", "description": "包含所有项目"},
+          {"name": "-n", "takes": "text"}
+        ]
+      },
+      {"name": "merge", "options": ["--abort", "--continue", "--squash"]},
+      {"name": "pull", "options": ["--rebase", "--no-rebase"], "exclusive": [["--rebase", "--no-rebase"]]},
+      {"name": "push", "options": ["--force-with-lease", "--tags", "-u", "--set-upstream"]},
+      {"name": "rebase", "options": ["--continue", "--abort", "-i"]},
+      {"name": "restore", "options": ["--staged", "--worktree", {"name": "--source", "takes": "text"}]},
+      {
+        "name": "status",
+        "description": "查看状态",
+        "options": ["--short", "--branch", "--porcelain", "-s", "-b"]
+      },
+      {
+        "name": "switch",
+        "description": "切换分支",
+        "options": [{"name": "-c", "takes": "text"}, {"name": "-C", "takes": "text"}, "--detach"],
+        "exclusive": [["-c", "-C", "--detach"]]
+      },
+      {"name": "tag", "options": ["-a", "-d", "-l"]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "gh",
+    "files": "paths",
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}],
+    "subcommands": [
+      {"name": "auth"},
+      {"name": "browse"},
+      {"name": "config"},
+      {"name": "gist"},
+      {"name": "issue", "positions": ["close", "create", "list", "view", "status"]},
+      {
+        "name": "pr",
+        "positions": ["checkout", "checks", "close", "create", "diff", "list", "merge", "review", "status", "view"]
+      },
+      {"name": "release", "positions": ["create", "download", "list", "view"]},
+      {"name": "repo", "positions": ["clone", "create", "fork", "list", "view"]},
+      {"name": "run", "description": "运行命令", "positions": ["list", "view", "watch"]},
+      {"name": "workflow", "positions": ["list", "run", "view"]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "node",
+    "files": "paths",
+    "options": [
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"},
+      "-v",
+      {"name": "-e", "takes": "text"},
+      {"name": "--eval", "takes": "text"},
+      {"name": "-p", "takes": "text"},
+      {"name": "--print", "takes": "text"},
+      {"name": "-r", "repeatable": true, "takes": "text"},
+      {"name": "--require", "repeatable": true, "takes": "text"},
+      "--inspect",
+      "--inspect-brk",
+      "--check",
+      {"name": "--watch", "description": "监视文件变化"},
+      "--test",
+      {"name": "--input-type", "values": ["commonjs", "module"], "description": "指定输入模块类型"},
+      {"name": "--env-file", "repeatable": true, "takes": "file"}
+    ],
+    "exclusive": [["-e", "--eval", "--check", "-p", "--print"]]
+  },
+  {
+    "schema": 1,
+    "command": "npm",
+    "files": "paths",
+    "options": [
+      {"name": "--prefix", "takes": "file", "description": "指定前缀目录"},
+      {"name": "--version", "description": "显示版本"},
+      {"name": "--help", "description": "显示帮助"}
+    ],
+    "subcommands": [
+      {
+        "name": "ci",
+        "options": ["--ignore-scripts", {"name": "--omit", "values": ["dev", "optional", "peer"]}]
+      },
+      {"name": "init", "options": ["-y", "--yes"]},
+      {
+        "name": "install",
+        "description": "安装软件包",
+        "options": [
+          "-D",
+          {"name": "--save-dev", "description": "添加开发依赖"},
+          "-g",
+          "--global",
+          "--save-exact",
+          "--no-save",
+          {"name": "--dry-run", "description": "预览操作"},
+          "--ignore-scripts"
+        ],
+        "exclusive": [["--save-dev", "--no-save"]]
+      },
+      {
+        "name": "list",
+        "options": [{"name": "--all", "description": "包含所有项目"}, {"name": "--depth", "takes": "text"}]
+      },
+      {
+        "name": "publish",
+        "options": [
+          {"name": "--dry-run", "description": "预览操作"},
+          {"name": "--access", "values": ["public", "restricted"]}
+        ]
+      },
+      {"name": "run", "description": "运行命令", "options": ["--if-present", "--silent"]},
+      {"name": "start"},
+      {"name": "test", "description": "运行测试", "options": ["--if-present"]},
+      {"name": "uninstall", "options": ["-g", "--global"]},
+      {"name": "update"},
+      {"name": "view"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "pnpm",
+    "files": "paths",
+    "options": [
+      {"name": "--dir", "takes": "file"},
+      {"name": "--filter", "repeatable": true, "takes": "text", "description": "筛选工作区项目"},
+      {"name": "--version", "description": "显示版本"},
+      {"name": "--help", "description": "显示帮助"}
+    ],
+    "subcommands": [
+      {
+        "name": "add",
+        "options": ["-D", {"name": "--save-dev", "description": "添加开发依赖"}, "-g", "--global", "--save-exact"]
+      },
+      {"name": "exec"},
+      {"name": "init"},
+      {
+        "name": "install",
+        "description": "安装软件包",
+        "options": ["--frozen-lockfile", "--no-frozen-lockfile", "--ignore-scripts", "--prod", "--offline"],
+        "exclusive": [["--frozen-lockfile", "--no-frozen-lockfile"]]
+      },
+      {"name": "list", "options": [{"name": "--depth", "takes": "text"}]},
+      {"name": "remove"},
+      {"name": "run", "description": "运行命令", "options": ["--if-present", "--parallel"]},
+      {"name": "start"},
+      {"name": "test", "description": "运行测试"},
+      {"name": "update", "options": ["--latest"]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "python",
+    "files": "paths",
+    "options": [
+      "-h",
+      {"name": "--help", "description": "显示帮助"},
+      "-V",
+      {"name": "--version", "description": "显示版本"},
+      "-B",
+      {"name": "-c", "takes": "text"},
+      {"name": "-m", "values": ["asyncio", "http.server", "json.tool", "pip", "unittest", "venv"]},
+      "-i",
+      "-I",
+      {"name": "-O", "repeatable": true},
+      "-q",
+      "-u",
+      {"name": "-v", "repeatable": true},
+      {"name": "-W", "repeatable": true, "takes": "text"},
+      {"name": "-X", "repeatable": true, "takes": "text"}
+    ],
+    "exclusive": [["-c", "-m"]]
+  },
+  {
+    "schema": 1,
+    "command": "pip",
+    "files": "paths",
+    "options": [
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"},
+      {"name": "-v", "repeatable": true},
+      {"name": "--quiet", "description": "减少输出"},
+      "--no-input",
+      "--disable-pip-version-check"
+    ],
+    "exclusive": [["--quiet", "-v"]],
+    "subcommands": [
+      {"name": "cache"},
+      {"name": "check"},
+      {"name": "download", "options": ["--no-deps", {"name": "--dest", "takes": "file"}]},
+      {"name": "freeze", "options": [{"name": "--all", "description": "包含所有项目"}, "--local"]},
+      {
+        "name": "install",
+        "description": "安装软件包",
+        "options": [
+          {"name": "--upgrade", "description": "升级软件包"},
+          "-U",
+          "--user",
+          "--no-deps",
+          {"name": "--dry-run", "description": "预览操作"},
+          {"name": "-r", "repeatable": true, "takes": "file"},
+          {"name": "--requirement", "repeatable": true, "takes": "file"},
+          {"name": "-e", "repeatable": true, "takes": "file"},
+          {"name": "--index-url", "takes": "text"}
+        ]
+      },
+      {
+        "name": "list",
+        "options": [
+          "--outdated",
+          "--uptodate",
+          {"name": "--format", "values": ["columns", "freeze", "json"], "description": "选择输出格式"}
+        ],
+        "exclusive": [["--outdated", "--uptodate"]]
+      },
+      {"name": "show", "options": ["--files"]},
+      {"name": "uninstall", "options": ["-y", "--yes"]},
+      {"name": "wheel", "options": ["--no-deps"]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "uv",
+    "files": "paths",
+    "options": [
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"},
+      "--offline",
+      "--no-cache",
+      {"name": "--directory", "takes": "file"}
+    ],
+    "subcommands": [
+      {
+        "name": "add",
+        "options": ["--dev", {"name": "--optional", "takes": "text"}, {"name": "--group", "takes": "text"}]
+      },
+      {"name": "build", "description": "构建项目"},
+      {"name": "export"},
+      {
+        "name": "init",
+        "options": ["--app", "--lib", "--bare"],
+        "exclusive": [["--app", "--lib", "--bare"]]
+      },
+      {"name": "lock", "options": [{"name": "--upgrade", "description": "升级软件包"}]},
+      {"name": "pip", "positions": ["compile", "freeze", "install", "list", "sync", "uninstall"]},
+      {"name": "python", "positions": ["find", "install", "list", "uninstall"]},
+      {"name": "remove", "options": ["--dev"]},
+      {
+        "name": "run",
+        "description": "运行命令",
+        "options": [
+          {"name": "--frozen", "description": "保持锁文件不变"},
+          {"name": "--locked", "description": "保持锁文件不变"},
+          "--no-sync",
+          {"name": "--with", "repeatable": true, "takes": "text"}
+        ],
+        "exclusive": [["--frozen", "--locked"]]
+      },
+      {
+        "name": "sync",
+        "options": [
+          {"name": "--frozen", "description": "保持锁文件不变"},
+          {"name": "--locked", "description": "保持锁文件不变"},
+          "--no-dev",
+          "--all-extras",
+          {"name": "--extra", "repeatable": true, "takes": "text"}
+        ],
+        "exclusive": [["--frozen", "--locked"]]
+      },
+      {"name": "tool", "positions": ["install", "list", "run", "uninstall"]},
+      {"name": "venv", "options": [{"name": "--python", "takes": "text"}]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "cargo",
+    "files": "paths",
+    "options": [
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"},
+      {"name": "-v", "repeatable": true},
+      {"name": "--quiet", "description": "减少输出"},
+      {"name": "--color", "values": ["auto", "always", "never"], "description": "颜色模式"}
+    ],
+    "exclusive": [["--quiet", "-v"]],
+    "subcommands": [
+      {"name": "add", "options": ["--dev", "--build"], "exclusive": [["--dev", "--build"]]},
+      {
+        "name": "build",
+        "description": "构建项目",
+        "options": [
+          {"name": "--release", "description": "使用发布配置"},
+          {"name": "--profile", "takes": "text"},
+          {
+            "name": "--message-format",
+            "values": [
+              "human",
+              "short",
+              "json",
+              "json-diagnostic-short",
+              "json-diagnostic-rendered-ansi",
+              "json-render-diagnostics"
+            ],
+            "description": "选择编译器输出格式"
+          },
+          {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
+          {"name": "--bin", "repeatable": true, "takes": "text"},
+          {"name": "--features", "repeatable": true, "takes": "text"},
+          "--all-features",
+          "--no-default-features",
+          {"name": "--locked", "description": "保持锁文件不变"},
+          "--offline",
+          {"name": "--target", "takes": "text"},
+          {"name": "-p", "repeatable": true, "takes": "text"}
+        ],
+        "exclusive": [["--release", "--profile"]]
+      },
+      {
+        "name": "check",
+        "options": [
+          {"name": "--release", "description": "使用发布配置"},
+          {"name": "--profile", "takes": "text"},
+          {
+            "name": "--message-format",
+            "values": [
+              "human",
+              "short",
+              "json",
+              "json-diagnostic-short",
+              "json-diagnostic-rendered-ansi",
+              "json-render-diagnostics"
+            ],
+            "description": "选择编译器输出格式"
+          },
+          {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
+          {"name": "--bin", "repeatable": true, "takes": "text"},
+          {"name": "--features", "repeatable": true, "takes": "text"},
+          "--all-features",
+          "--no-default-features",
+          {"name": "--locked", "description": "保持锁文件不变"},
+          "--offline",
+          {"name": "--target", "takes": "text"},
+          {"name": "-p", "repeatable": true, "takes": "text"}
+        ],
+        "exclusive": [["--release", "--profile"]]
+      },
+      {
+        "name": "clean",
+        "options": [
+          {"name": "--release", "description": "使用发布配置"},
+          {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"}
+        ]
+      },
+      {"name": "doc", "options": ["--open", "--no-deps"]},
+      {"name": "fetch", "options": [{"name": "--locked", "description": "保持锁文件不变"}]},
+      {"name": "fmt", "options": ["--check"]},
+      {"name": "init", "options": ["--bin", "--lib"], "exclusive": [["--bin", "--lib"]]},
+      {
+        "name": "install",
+        "description": "安装软件包",
+        "options": [{"name": "--locked", "description": "保持锁文件不变"}, {"name": "--path", "takes": "file"}]
+      },
+      {"name": "new", "options": ["--bin", "--lib"], "exclusive": [["--bin", "--lib"]]},
+      {"name": "publish", "options": [{"name": "--dry-run", "description": "预览操作"}]},
+      {
+        "name": "run",
+        "description": "运行命令",
+        "options": [
+          {"name": "--release", "description": "使用发布配置"},
+          {"name": "--profile", "takes": "text"},
+          {
+            "name": "--message-format",
+            "values": [
+              "human",
+              "short",
+              "json",
+              "json-diagnostic-short",
+              "json-diagnostic-rendered-ansi",
+              "json-render-diagnostics"
+            ],
+            "description": "选择编译器输出格式"
+          },
+          {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
+          {"name": "--bin", "takes": "text"},
+          {"name": "--features", "repeatable": true, "takes": "text"},
+          "--all-features",
+          "--no-default-features",
+          {"name": "--locked", "description": "保持锁文件不变"},
+          "--offline",
+          {"name": "--target", "takes": "text"},
+          {"name": "-p", "repeatable": true, "takes": "text"}
+        ],
+        "exclusive": [["--release", "--profile"]]
+      },
+      {
+        "name": "test",
+        "description": "运行测试",
+        "options": [
+          {"name": "--release", "description": "使用发布配置"},
+          {"name": "--profile", "takes": "text"},
+          {
+            "name": "--message-format",
+            "values": [
+              "human",
+              "short",
+              "json",
+              "json-diagnostic-short",
+              "json-diagnostic-rendered-ansi",
+              "json-render-diagnostics"
+            ],
+            "description": "选择编译器输出格式"
+          },
+          {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
+          {"name": "--bin", "repeatable": true, "takes": "text"},
+          {"name": "--features", "repeatable": true, "takes": "text"},
+          "--all-features",
+          "--no-default-features",
+          {"name": "--locked", "description": "保持锁文件不变"},
+          "--offline",
+          {"name": "--target", "takes": "text"},
+          {"name": "-p", "repeatable": true, "takes": "text"},
+          {"name": "--test", "repeatable": true, "takes": "text"}
+        ],
+        "exclusive": [["--release", "--profile"]]
+      },
+      {"name": "update", "options": [{"name": "--dry-run", "description": "预览操作"}]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "winget",
+    "files": "paths",
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}, "--info"],
+    "subcommands": [
+      {"name": "export", "options": [{"name": "--output", "takes": "file"}]},
+      {"name": "import", "options": [{"name": "--import-file", "takes": "file"}]},
+      {
+        "name": "install",
+        "description": "安装软件包",
+        "options": [
+          {"name": "--id", "takes": "text"},
+          {"name": "--name", "takes": "text"},
+          {"name": "--exact", "description": "精确匹配"},
+          {"name": "--source", "takes": "text"},
+          {"name": "--scope", "values": ["user", "machine"], "description": "选择安装范围"},
+          "--silent",
+          "--interactive",
+          {"name": "--version", "takes": "text", "description": "显示版本"}
+        ],
+        "exclusive": [["--silent", "--interactive"]]
+      },
+      {
+        "name": "list",
+        "options": [
+          {"name": "--id", "takes": "text"},
+          {"name": "--name", "takes": "text"},
+          {"name": "--exact", "description": "精确匹配"},
+          {"name": "--source", "takes": "text"}
+        ]
+      },
+      {
+        "name": "search",
+        "options": [
+          {"name": "--id", "takes": "text"},
+          {"name": "--name", "takes": "text"},
+          {"name": "--exact", "description": "精确匹配"},
+          {"name": "--source", "takes": "text"}
+        ]
+      },
+      {
+        "name": "show",
+        "options": [
+          {"name": "--id", "takes": "text"},
+          {"name": "--name", "takes": "text"},
+          {"name": "--exact", "description": "精确匹配"},
+          "--versions"
+        ]
+      },
+      {"name": "source", "positions": ["add", "list", "remove", "update"]},
+      {
+        "name": "uninstall",
+        "options": [
+          {"name": "--id", "takes": "text"},
+          {"name": "--name", "takes": "text"},
+          {"name": "--exact", "description": "精确匹配"},
+          "--silent",
+          "--interactive"
+        ],
+        "exclusive": [["--silent", "--interactive"]]
+      },
+      {
+        "name": "upgrade",
+        "options": [
+          {"name": "--id", "takes": "text"},
+          {"name": "--all", "description": "包含所有项目"},
+          "--silent",
+          "--interactive"
+        ],
+        "exclusive": [["--silent", "--interactive"], ["--all", "--id"]]
+      }
+    ]
+  }
+]

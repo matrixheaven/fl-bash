@@ -187,7 +187,7 @@ struct Decor {
     colors: Option<Theme>,
     spans: Vec<(std::ops::Range<usize>, Preview, bool)>,
     ghost: Option<String>,
-    menu: Vec<String>,
+    menu: Vec<(String, String)>,
     selected: usize,
     correction: bool,
     git: Option<String>,
@@ -247,9 +247,10 @@ impl Features<'_> {
                 let end = (start + rows).min(menu.matches.candidates.len());
                 decor.selected = menu.selected - start;
                 decor.correction = menu.matches.correction;
-                decor.menu = menu.matches.candidates[start..end].iter().map(|c| c.label.clone()).collect();
+                decor.menu = menu.matches.candidates[start..end].iter().map(|c| (c.label.clone(), c.annotation())).collect();
                 if end < menu.matches.candidates.len() || start > 0 {
-                    decor.menu.push(format!("  {}-{} / {}", start + 1, end, menu.matches.candidates.len()));
+                    let more = if menu.matches.truncated { "+ 继续输入缩小范围" } else { "" };
+                    decor.menu.push((format!("  {}-{} / {}{}", start + 1, end, menu.matches.candidates.len(), more), String::new()));
                 }
             } else if self.settings.suggest && !self.skip_suggestion && line.cursor == line.text.len() {
                 decor.ghost = super::history::suggestion(sh, &line.text);
@@ -515,14 +516,19 @@ impl Screen<'_> {
             if decor.colors.is_some() { out.push_str("\x1b[0m"); }
             else { shown.advance("›", width, &mut out); }
         }
-        for (i, label) in decor.menu.iter().enumerate() {
+        for (i, (label, note)) in decor.menu.iter().enumerate() {
+            // Recompute at paint time, including after resize. Never truncate
+            // the insertion text or show a partial description.
+            let show_note = !note.is_empty() && 4 + label.width() + note.width() < width;
+            let extra = if show_note { note.as_str() } else { "" };
             shown.advance("\n", width, &mut out);
             if i == decor.selected && decor.colors.is_some() { out.push_str("\x1b[7m"); }
             let prefix = if i == decor.selected {
                 if decor.correction { "? " } else { "> " }
             } else { "  " };
             let mut cells = 0;
-            for g in prefix.graphemes(true).chain(label.graphemes(true)) {
+            for g in prefix.graphemes(true).chain(label.graphemes(true))
+                .chain((if show_note { "  " } else { "" }).graphemes(true)).chain(extra.graphemes(true)) {
                 let n = g.width();
                 if cells + n >= width { break; }
                 shown.advance(g, width, &mut out);
@@ -813,9 +819,10 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                 (0x21, _) => menu.page(screen.menu_rows(), -1),
                 (0x0d, _) | (_, '\r' | '\n') => {
                     remember(&mut undo, &line);
-                    let choice = &menu.matches.candidates[menu.selected].insert;
-                    line.text.replace_range(menu.matches.start..line.cursor, choice);
-                    line.cursor = menu.matches.start + choice.len();
+                    let choice = &menu.matches.candidates[menu.selected];
+                    debug_assert!(!choice.id.is_empty());
+                    line.text.replace_range(choice.range.clone(), &choice.insert);
+                    line.cursor = choice.range.start + choice.insert.len();
                     line.align_cursor();
                     features.menu = None;
                 }
