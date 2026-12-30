@@ -1,5 +1,5 @@
 use super::completion::Matches;
-use super::keymap::META;
+use super::keymap::{BACK_TAB, META};
 use super::modern::{GitKey, Session, Settings, Theme};
 use super::output::{Capture, Output};
 use super::paste::{Action, Paste};
@@ -164,17 +164,37 @@ impl Position {
 
 struct Menu {
     matches: Matches,
+    visible: Vec<usize>,
+    opened_at: usize,
     selected: usize,
 }
 
 impl Menu {
+    fn choice(&self) -> &super::completion::Candidate {
+        &self.matches.candidates[self.visible[self.selected]]
+    }
+
+    // Narrow the already-rendered insertions, never rerun a provider while typing.
+    // Backspace may widen the list only as far as the original query.
+    fn filter(&mut self, line: &Buffer) -> bool {
+        if line.cursor < self.opened_at { return false; }
+        let prefix = &line.text[self.matches.start..line.cursor];
+        let previous = self.visible[self.selected];
+        self.visible.clear();
+        for (i, candidate) in self.matches.candidates.iter().enumerate() {
+            if candidate.insert.starts_with(prefix) { self.visible.push(i); }
+        }
+        self.selected = self.visible.iter().position(|&i| i == previous).unwrap_or(0);
+        !self.visible.is_empty()
+    }
+
     fn step(&mut self, amount: isize) {
         self.selected = (self.selected as isize + amount)
-            .rem_euclid(self.matches.candidates.len() as isize) as usize;
+            .rem_euclid(self.visible.len() as isize) as usize;
     }
 
     fn page(&mut self, rows: usize, direction: isize) {
-        let last = self.matches.candidates.len() - 1;
+        let last = self.visible.len() - 1;
         let page = (self.selected / rows) as isize;
         let count = last / rows + 1;
         self.selected = ((page + direction).rem_euclid(count as isize) as usize * rows
@@ -250,13 +270,16 @@ impl Features<'_> {
             if let Some(menu) = &self.menu {
                 let rows = screen.menu_rows();
                 let start = menu.selected / rows * rows;
-                let end = (start + rows).min(menu.matches.candidates.len());
+                let end = (start + rows).min(menu.visible.len());
                 decor.selected = menu.selected - start;
                 decor.correction = menu.matches.correction;
-                decor.menu = menu.matches.candidates[start..end].iter().map(|c| (c.label.clone(), c.annotation())).collect();
-                if end < menu.matches.candidates.len() || start > 0 {
+                decor.menu = menu.visible[start..end].iter().map(|&i| {
+                    let c = &menu.matches.candidates[i];
+                    (c.label.clone(), c.annotation())
+                }).collect();
+                if end < menu.visible.len() || start > 0 {
                     let more = if menu.matches.truncated { "+ 继续输入缩小范围" } else { "" };
-                    decor.menu.push((format!("  {}-{} / {}{}", start + 1, end, menu.matches.candidates.len(), more), String::new()));
+                    decor.menu.push((format!("  {}-{} / {}{}", start + 1, end, menu.visible.len(), more), String::new()));
                 }
             } else if self.settings.suggest && !self.skip_suggestion && line.cursor == line.text.len() {
                 decor.ghost = super::history::suggestion(sh, &line.text);
@@ -714,6 +737,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
     let mut index = None;
     let mut draft = Buffer::default();
     let mut search: Option<(String, usize, Buffer)> = None;
+    let mut pending_steps = 0isize;
     let mut key_prefix = Vec::new();
     let mut literal = false;
     let mut high = None;
@@ -811,10 +835,13 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                             line.align_cursor();
                         } else if !matches.candidates.is_empty() {
                             let selected = features.menu.as_ref().and_then(|m| {
-                                let id = &m.matches.candidates[m.selected].id;
+                                let id = &m.choice().id;
                                 matches.candidates.iter().position(|c| &c.id == id)
                             }).unwrap_or(0);
-                            features.menu = Some(Menu { matches, selected });
+                            let visible = (0..matches.candidates.len()).collect();
+                            let mut menu = Menu { matches, selected, visible, opened_at: line.cursor };
+                            menu.step(std::mem::take(&mut pending_steps));
+                            features.menu = Some(menu);
                         }
                     }
                 }
@@ -885,27 +912,35 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         };
         let previous_edit = last_edit.take();
         let c = if key == META { c.to_ascii_lowercase() } else { c };
+        let mut filtering = None;
+        if key != META && !vi_command && line.cursor == line.text.len()
+            && (c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ':' | '\x08' | '\x7f'))
+            && features.menu.as_ref().is_some_and(|m| !m.matches.correction && !m.matches.truncated
+                && matches!(m.choice().source, "builtin" | "project" | "user" | "installed" | "generated"))
+        {
+            filtering = features.menu.take();
+        }
         if let Some(menu) = &mut features.menu {
             if matches!(key, 0x0d | 0x1b) || matches!(c, '\r' | '\n' | '\x1b') {
                 if let Some(s) = &mut features.session { s.invalidate_completion(); }
             }
             match (key, c) {
                 (0x09, _) | (_, '\t') | (0x28 | 0x27, _) => {
-                    menu.step(1);
+                    menu.step(if key == BACK_TAB { -(count as isize) } else { count as isize });
                     // Refresh an open project menu on explicit Tab only. The
                     // new snapshot can reorder entries while the user moves.
                     if (key == 0x09 || c == '\t') && menu.matches.candidates[0].source == "project" {
                         if let Some(s) = &mut features.session { s.complete(sh, io, &line.text, line.cursor); }
                     }
                 }
-                (0x26 | 0x25, _) => menu.step(-1),
+                (0x26 | 0x25, _) => menu.step(-(count as isize)),
                 (0x22, _) => menu.page(screen.menu_rows(), 1),
                 (0x21, _) => menu.page(screen.menu_rows(), -1),
                 (0x0d, _) | (_, '\r' | '\n') => {
                     remember(&mut undo, &line);
-                    let choice = &menu.matches.candidates[menu.selected];
+                    let choice = menu.choice();
                     debug_assert!(!choice.id.is_empty());
-                    line.text.replace_range(choice.range.clone(), &choice.insert);
+                    line.text.replace_range(choice.range.start..line.cursor, &choice.insert);
                     line.cursor = choice.range.start + choice.insert.len();
                     line.align_cursor();
                     features.menu = None;
@@ -921,6 +956,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
             features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
             continue;
         }
+        if filtering.is_some() { pending_steps = 0; }
         if c != '\t' && key != 0x09 {
             if let Some(session) = &mut features.session { session.invalidate_completion(); }
         }
@@ -986,6 +1022,9 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
             continue;
         }
         let (key, c) = if let Some(binding) = sh.rare.as_ref().and_then(|r| r.keymaps.mapped(vi, vi_command, &mut key_prefix, super::keymap::Key(key, c))) {
+            if filtering.take().is_some() {
+                features.draw(&mut screen, prompt, &line, sh, true, !vi_command);
+            }
             let Some(super::keymap::Key(key, c)) = binding else { continue };
             (key, c)
         } else if vi && c == '\x1b' {
@@ -1167,7 +1206,15 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
             (_, '\t') | (0x09, _) => {
                 if settings.menu && wake.is_some() {
                     if let Some(session) = &mut features.session {
-                        session.complete(sh, io, &line.text, line.cursor);
+                        // Key events can outrun the worker. Apply all queued
+                        // navigation once to the first result for this line.
+                        let steps = if key == BACK_TAB { -(count as isize) } else { count as isize };
+                        if session.completion_pending() {
+                            pending_steps = pending_steps.saturating_add(steps);
+                        } else {
+                            pending_steps = if steps > 0 { steps - 1 } else { steps };
+                            session.complete(sh, io, &line.text, line.cursor);
+                        }
                     }
                     continue;
                 }
@@ -1200,13 +1247,16 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                 for _ in 0..count {
                     line.insert(c.encode_utf8(&mut [0; 4]));
                 }
-                if at_end && count == 1 && !settings.highlight && !settings.suggest && screen.append(c) {
+                if filtering.is_none() && at_end && count == 1 && !settings.highlight && !settings.suggest && screen.append(c) {
                     continue;
                 }
             }
             _ => continue,
         }
         if vi_command && line.cursor == line.text.len() { line.cursor = line.previous(); }
+        if let Some(mut menu) = filtering {
+            if menu.filter(&line) { features.menu = Some(menu); }
+        }
         let horizontal_move = matches!((key, c), (0x25 | 0x27, _) | (META, 'b' | 'f')) || matches!(c, '\x02' | '\x06');
         if horizontal_move
             && !screen.decorated

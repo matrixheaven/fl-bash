@@ -355,6 +355,11 @@ impl Session {
         });
     }
 
+    pub fn completion_pending(&self) -> bool {
+        self.queued_completion.is_some()
+            || self.completion.as_ref().is_some_and(|task| !task.cancel.load(Relaxed))
+    }
+
     // Enter can arrive in the same console read as Tab. Give a fast local
     // result a bounded chance to arrive. Never submit an unfinished command
     // if a slow query is still pending.

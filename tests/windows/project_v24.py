@@ -61,6 +61,16 @@ def test(root):
                 if menu:
                     c.keys(b"\r")
 
+            if menu:
+                package.write_text('{"scripts":{"build":"noop","预览 页面":"noop","发布":"noop"}}',
+                                   encoding="utf8")
+                c.keys(b"npm run \t")
+                c.expect(b"build", plain=True)
+                c.keys("预".encode())
+                c.expect("> 预览".encode(), plain=True)
+                c.keys(b"\r")
+                execute(["run", "预览 页面"])
+
             for name in ("汉", "字"):
                 package.write_text('{"scripts":{"build:' + name + ' A":"never execute"}}', encoding="utf8")
                 c.keys(b"npm run build:\t")

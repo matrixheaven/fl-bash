@@ -570,6 +570,18 @@ def menu(exe, root):
         file_text(root / "corrected", "ok\n")
         prompt(c)
 
+        # The worker can't return until after all three Tabs have arrived.
+        send(c, r"""_delayed() { touch pending; until test -f go; do sleep .02; done; COMPREPLY=(aa ab ac ad); }; complete -F _delayed show""")
+        prompt(c)
+        c.keys(b"show a\t\t\t")
+        until((root / "pending").exists, "completion did not start")
+        (root / "go").touch()
+        c.expect(b"> ac", plain=True)
+        c.keys(b"\x1b[Z")
+        c.expect(b"> ab", plain=True)
+        c.keys(b"\x03")
+        prompt(c)
+
         send(c, r"""_slow() { touch started; until test -f release; do sleep .05; done; COMPREPLY=(outdated); }; complete -F _slow show""")
         prompt(c)
         c.keys(b"show out\t")

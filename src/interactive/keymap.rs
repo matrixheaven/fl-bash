@@ -27,6 +27,8 @@ pub(super) struct Key(pub u16, pub char);
 // Outside the Windows virtual-key range. Both console Alt and VT ESC
 // prefixes use this identity, including when a binding targets a Meta action.
 pub(super) const META: u16 = 0x100;
+#[cfg(windows)]
+pub(super) const BACK_TAB: u16 = 0x101;
 
 #[derive(Clone, Default)]
 pub(crate) struct Keymaps {

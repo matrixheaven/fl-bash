@@ -504,7 +504,9 @@ pub(super) mod win {
                         // Some hosts report only the virtual key for Alt+letter.
                         let letter = if unit == 0 && (0x41..=0x5a).contains(&vk) { vk } else { unit };
                         let repeat = key.wRepeatCount.max(1);
-                        if alt && letter < 128 && (letter as u8).is_ascii_alphabetic() {
+                        if vk == 0x09 && mods & SHIFT_PRESSED != 0 {
+                            Event::Key(super::super::keymap::BACK_TAB, 9, repeat)
+                        } else if alt && letter < 128 && (letter as u8).is_ascii_alphabetic() {
                             Event::Key(META, letter, repeat)
                         } else {
                             Event::Key(vk, unit, repeat)

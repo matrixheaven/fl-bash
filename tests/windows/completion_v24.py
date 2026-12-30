@@ -76,7 +76,8 @@ def routing(exe, root, menu):
             sequence += 1
             marker = f"END24_{sequence}"
             send(c, text + "; echo " + marker)
-            c.expect(rb"\r?\n" + marker.encode() + rb"\r?\n", plain=True)
+            # ConPTY pads repainted lines to the full viewport width.
+            c.expect(rb"\r?\n" + marker.encode() + rb" *\r?\n", plain=True)
             prompt(c)
 
         def probe(line, expected, visible=None):
@@ -102,6 +103,38 @@ def routing(exe, root, menu):
         prompt(c)
         run("unset FLASH_SH_JQ")
         if menu:
+            for keys, selection, expected in [
+                (b"cargo \t\t\t", b"check", "check"),
+                (b"git ch\x1b[Z", b"cherry-pick", "cherry-pick"),
+            ]:
+                c.keys(keys)
+                c.expect(b"> " + selection, plain=True)
+                c.keys(b"\r")
+                run(" >chosen")
+                assert bytes.fromhex((root / "chosen").read_text().splitlines()[1]).decode() == expected
+
+            c.keys(b"git ch\t")
+            c.expect(b"> checkout", plain=True)
+            c.keys(b"er")
+            c.expect(b"> cherry ", plain=True)
+            c.keys(b"\x1b[Z")
+            c.expect(b"> cherry-pick", plain=True)
+            c.keys(b"\r\x1f")
+            run(" >chosen")
+            assert bytes.fromhex((root / "chosen").read_text().splitlines()[1]).decode() == "cher"
+
+            c.keys(b"cargo \t")
+            c.expect(b"1-5 / 14", plain=True)
+            c.keys(b"b")
+            c.expect(b"> build", plain=True)
+            c.keys(b"\x7f")
+            c.expect(b"1-5 / 14", plain=True)
+            c.keys(b"cl")
+            c.expect(b"> clean", plain=True)
+            c.keys(b"\x1b")
+            run(" >chosen")
+            assert bytes.fromhex((root / "chosen").read_text().splitlines()[1]).decode() == "cl"
+
             for action, expected in [(b"\x1b", "ch"), (b"\r\x1f", "ch"), (b"\x1b[B\r", "cherry")]:
                 dest = root / "chosen"
                 dest.unlink(missing_ok=True)
