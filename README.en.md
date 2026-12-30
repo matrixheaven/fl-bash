@@ -15,7 +15,7 @@ The source version is **2.3.0**. Interactive Windows sessions support Unicode ed
 
 See [2.3 migration notes](docs/ROADMAP-v2.3.md) for native PATH, text pipes, permission mapping and UTF-16 scripts. Run `fsh --doctor --tools` to inspect tool sources.
 
-Set `FSH_MODERN=all` in `~/.fshrc` to enable the optional Windows editor features. Highlighting, history suggestions, completion menus, Git status, bracketed paste, terminal integration, and background output redraw can also be enabled individually. See the [configuration guide](docs/MODERN_TERMINAL.md) for host profiles and limits.
+The 2.4 development build enables Windows syntax highlighting, history suggestions, completion menus and integration with recognized terminals by default. Local project completion is automatic. Git status, bracketed paste and background output redraw remain opt-in. Set `FSH_MODERN=off` or `FSH_MODERN=all` in `~/.fshrc` to disable or enable all editor enhancements. See the [configuration guide](docs/MODERN_TERMINAL.md) for host profiles and limits.
 
 Build from source for **2.3.0**. Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0). Use the [installation guide](docs/RELEASE_CANDIDATE.md) to try, upgrade, or roll back the standalone `fsh.exe`. The Windows release uses MSVC x64 and leaves existing Bash entries in place.
 

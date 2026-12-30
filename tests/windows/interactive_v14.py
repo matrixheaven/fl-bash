@@ -156,6 +156,10 @@ def main():
                 line("KEY-REBOUND")
                 prompt()
 
+                # Exercise legacy synchronous common-prefix insertion with
+                # queued keystrokes, then restore the default menu.
+                send("FSH_MODERN=off")
+                prompt()
                 send(r"""show() { printf '[%s]\n' "$@"; }; complete -W '"two words" other' show""")
                 prompt()
                 keys("show tw\tNEXT\r")
@@ -189,6 +193,8 @@ def main():
                 expect(rb"\[thi\]\r?\n\[after\]\r?\n")
                 prompt()
 
+                send("unset FSH_MODERN")
+                prompt()
                 send("IFS= read -er -i '中é😀' -p 'read-edit> ' answer")
                 expect(rb"read-edit>")
                 keys("\x7f\x7f文\r")

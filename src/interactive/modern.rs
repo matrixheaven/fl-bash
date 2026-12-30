@@ -34,9 +34,10 @@ pub(super) enum Host {
 
 impl Settings {
     pub fn read(sh: &Shell) -> Self {
-        let Some(value) = sh.get_str("FSH_MODERN") else {
-            return Self::default();
-        };
+        // Apply the interactive default only when unset. An explicit list
+        // (including the empty string) replaces it, and never changes the environment.
+        let configured = sh.get_str("FSH_MODERN");
+        let value = configured.as_deref().unwrap_or("highlight,suggest,menu,integration");
         let flags: Vec<_> = value.split(',').map(str::trim).collect();
         let on =
             |flag| !flags.contains(&"off") && (flags.contains(&"all") || flags.contains(&flag));
@@ -352,6 +353,31 @@ impl Session {
                 request.cursor,
             )
         });
+    }
+
+    // Enter can arrive in the same console read as Tab. Give a fast local
+    // result a bounded chance to arrive. Never submit an unfinished command
+    // if a slow query is still pending.
+    pub fn enter_after_tab(&mut self) -> Option<bool> {
+        if self.queued_completion.is_some() {
+            return Some(false);
+        }
+        let task = self.completion.as_ref()?;
+        if task.cancel.load(Relaxed) {
+            return None;
+        }
+        match task.response.recv_timeout(Duration::from_millis(30)) {
+            Ok(result) => {
+                self.completion = None;
+                if result.0 == self.generation {
+                    self.ready_completion = Some(result);
+                    return Some(true);
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => self.completion = None,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+        }
+        Some(false)
     }
 
     pub fn take_completion(&mut self, text: &str, cursor: usize) -> Option<completion::Matches> {

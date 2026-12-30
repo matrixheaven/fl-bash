@@ -547,6 +547,11 @@ impl Screen<'_> {
         let at_end_without_preview = line.cursor == line.text.len()
             && decor.ghost.is_none()
             && decor.menu.is_empty();
+        // A menu or suggestion can scroll the input up even when the
+        // input itself fits. Anchor the next redraw to the visible prompt.
+        if self.decorated && self.origin_row + shown.row >= height {
+            self.origin_row = live_end_row.saturating_sub(shown.row);
+        }
         if at_end_without_preview {
             // Hosts may scroll the entire edit up when the last row fills.
             self.origin_row = self.origin_row.min(live_end_row.saturating_sub(end.row));
@@ -723,8 +728,21 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         }
         let paste_ms = if settings.paste { paste.timeout() } else { u32::MAX };
         let timeout = if poll { paste_ms.min(80) } else { paste_ms };
-        let (key, unit, count) = match console.input(wake.as_ref().map(|w| w.handle()), timeout)
-        {
+        let mut event = console.input(wake.as_ref().map(|w| w.handle()), timeout);
+        if settings.menu && features.menu.is_none() {
+            if let Event::Key(key, 13 | 10, count) = event {
+                match features.session.as_mut().and_then(|s| s.enter_after_tab()) {
+                    Some(true) => {
+                        // Process the completion before dispatching this Enter.
+                        replay.push_front((key, '\r', count));
+                        event = Event::Wake;
+                    }
+                    Some(false) => continue,
+                    None => {}
+                }
+            }
+        }
+        let (key, unit, count) = match event {
             Event::Key(k, ch, n) => (k, ch, n),
             Event::Interrupt => {
                 screen.end_line(prompt, &line, "^C");

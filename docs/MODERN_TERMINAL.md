@@ -1,10 +1,10 @@
-# 可选的现代终端体验
+# Windows 交互终端与补全设置
 
 [终端兼容性矩阵与独立终端评估](TERMINAL-MATRIX.md)记录了恢复逐键宽度检查后的性能、缩放压力测试和光标异常恢复结果。
 
-fl-bash 1.6 将这些功能放在 Windows 原生行编辑器里。默认全部关闭。`-c`、脚本、重定向输入、`--standby`、`--nolineediting` 和其它平台保留原有行为。命令行上的增强功能也不应用到 `read -e` 的输入框。
+2.4 开发版的 Windows 原生行编辑器在未设置 `FSH_MODERN` 时默认使用 `highlight,suggest,menu,integration`。语法高亮、历史建议和 Tab 菜单开箱可用，只有识别到 Windows Terminal 或 VS Code 才发送终端集成标记。Git 状态、粘贴保护和异步输出重绘仍需手动开启。补全规则默认为 `FSH_COMPLETIONS=auto`，只读取本地数据，不自动下载扩展。`-c`、脚本、重定向输入、`--standby`、`--nolineediting` 和其它平台保留原有行为。命令行上的增强功能也不应用到 `read -e` 的输入框。
 
-在 `~/.fshrc` 里启用。重新打开交互会话，或在当前会话执行同样的赋值。
+显式列表会替换默认组合。空字符串与 `off` 都会关闭增强。执行 `unset FSH_MODERN` 恢复默认值。若想开启全部功能，在 `~/.fshrc` 中加入以下设置，重新打开交互会话即可。
 
 ```bash
 FSH_MODERN=all
@@ -76,7 +76,7 @@ fsh --completions explain git --fixture tests/completions/layers.json --json
 
 最后一行从仓库根目录读取[离线夹具](../tests/completions/layers.json)，最多 64 KiB。按 user、installed、builtin、generated 顺序选第一份启用的规则，`trace` 列出各层状态。用 `extends` 显式继承同文件同来源的另一命令时合并列表，最多八层，版本与文件回退由子规则决定。夹具仅供诊断。输入有误返回 2，输出管道提前关闭返回 141。
 
-启用 `FSH_MODERN=menu`，输入 `git ch` 后按 Tab，菜单会显示子命令及可用的中文说明。Tab 或方向键切换，PgUp/PgDn 翻页，Esc 取消。多项菜单中首次 Enter 只接受选择，下一次 Enter 才执行。Ctrl+_ 可一次撤销。窄窗口先隐藏说明，再裁切显示名，接受时始终插入完整候选。普通列表最多 40 项，菜单最多 256 项，超过时提示继续输入。
+在默认界面输入 `git ch` 后按 Tab，菜单会显示子命令及可用的中文说明。Tab 或方向键切换，PgUp/PgDn 翻页，Esc 取消。多项菜单中首次 Enter 只接受选择，下一次 Enter 才执行。Ctrl+_ 可一次撤销。窄窗口先隐藏说明，再裁切显示名，接受时始终插入完整候选。普通列表最多 40 项，菜单最多 256 项，超过时提示继续输入。
 
 ```bash
 fsh --completions query --line 'cargo build --message-format=js' --json
@@ -88,7 +88,7 @@ fsh --completions query --line 'git ch' --file completions/external.json --json
 
 #### 在项目中补全
 
-普通 Tab 首次查询在后台准备数据，再按 Tab 取结果。首次结果不会改动输入。开启 `FSH_MODERN=menu` 后，第一次 Tab 就会在结果就绪时显示菜单。即使只有一个项目候选，也要按 Enter 接受。菜单中再按 Tab 会切换选择并刷新，候选重新排序时保留选中的那一项。Esc 取消，Ctrl+_ 撤销插入。
+普通 Tab 首次查询在后台准备数据，再按 Tab 取结果。首次结果不会改动输入。在默认菜单模式下，第一次 Tab 就会在结果就绪时显示菜单。即使只有一个项目候选，也要按 Enter 接受。菜单中再按 Tab 会切换选择并刷新，候选重新排序时保留选中的那一项。Esc 取消，Ctrl+_ 撤销插入。紧接 Tab 按 Enter 时，编辑器最多等待 30 毫秒。查询仍在进行时，此次 Enter 不提交命令，等结果出现后再确认。
 
 | 输入 | 数据来源 |
 |---|---|
@@ -158,7 +158,7 @@ compgen -F _service -- sta
 
 ### Windows Terminal
 
-在 `profiles.list` 增加条目。使用上面的 `~/.fshrc` 开关启用增强。其它配置和默认终端入口保持原样。
+在 `profiles.list` 增加条目。如需调整增强功能，可使用上面的 `~/.fshrc` 开关。其它配置和默认终端入口保持原样。
 
 ```json
 {

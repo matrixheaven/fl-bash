@@ -15,7 +15,7 @@
 
 [2.3 迁移说明](docs/ROADMAP-v2.3.md)涵盖原生子进程 PATH、文本管道、权限兼容和 UTF-16 脚本。运行 `fsh --doctor --tools` 可查看内置与外部工具来源。
 
-启用可选终端功能时，在 `~/.fshrc` 设置 `FSH_MODERN=all`。高亮、历史建议、补全菜单、Git 状态、粘贴保护、终端集成和后台输出重绘都可单独开关。参见[配置与限制](docs/MODERN_TERMINAL.md)。
+2.4 开发版的 Windows 交互界面默认开启高亮、历史建议、补全菜单和识别宿主后的终端集成。项目补全默认读取本地清单。Git 状态、粘贴保护和后台输出重绘可单独开启。在 `~/.fshrc` 设置 `FSH_MODERN=off` 关闭增强界面，或设置 `FSH_MODERN=all` 全部启用。参见[配置与限制](docs/MODERN_TERMINAL.md)。
 
 如需 **2.3.0**，请从源码构建。从 [v2.0.0 正式版](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) 下载 Windows x64 压缩包。参见 [安装与迁移指南](docs/RELEASE_CANDIDATE.md)，可用独立的 `fsh.exe` 试用、升级和回退。Windows 版使用 MSVC x64，并保留现有 Bash 入口。
 

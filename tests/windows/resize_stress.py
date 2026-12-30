@@ -66,13 +66,47 @@ def exercise(case, work, keys, check):
         old = new
 
 
-def run(exe, host, case):
+def menu_scroll(work, keys, assert_screen):
+    def check(label, predicate):
+        assert_screen(label, predicate, absolute=True)
+
+    # Leave the prompt at the bottom so displaying the menu scrolls the buffer.
+    keys("\r" * 9 + "echo sentinel\rcargo ")
+    check("bottom", lambda w, p, r: p == (9, 11) and r[10].rstrip() == "sentinel")
+
+    def selected(name, page):
+        check(name, lambda w, p, r: p == (9, 5) and r[4].rstrip() == "sentinel"
+              and r[5].rstrip() == "U> cargo" and sum("cargo" in s for s in r) == 1
+              and [s.split()[1] for s in r if s.startswith("> ")] == [name]
+              and r[11].strip() == page)
+
+    for name in ("add", "build", "check", "clean", "doc"):
+        keys("\t", 9)
+        selected(name, "1-5 / 14")
+    keys("\t" * 10, 9)
+    selected("add", "1-5 / 14")
+    keys("\x1b", 27)
+    check("dismiss", lambda w, p, r: p == (9, 5) and r[5].rstrip() == "U> cargo"
+          and not any(s.strip() for s in r[6:]))
+    keys("\x15")
+
+
+def run(exe, host, case, mode):
     with tempfile.TemporaryDirectory(prefix="fsh-resize-") as directory:
         work = Path(directory)
         command = [sys.executable, str(Path(__file__).resolve()), "--fixture", exe, case]
-        with Console.open(command, work, dict(os.environ, FSH_MODERN="off"),
+        env = dict(os.environ)
+        if mode != "default":
+            env["FSH_MODERN"] = mode
+        else:
+            env.pop("FSH_MODERN", None)
+        with Console.open(command, work, env,
                           columns=width(case, -1), rows=12, host=host) as term:
             error = work / "error"
+            if case == "menu":
+                assert term.exit_code() == 0, error.read_text(encoding="utf-8") if error.exists() else case
+                print(f"{mode} menu scroll passed")
+                return
             for i in range(ROUNDS):
                 until(lambda: error.exists() or (work / f"go{i}").exists(), f"{case} round {i}")
                 if error.exists():
@@ -86,13 +120,16 @@ def run(exe, host, case):
                     term.keys(TAIL.encode() + (b"Q\x7f!" if case == "margin" else b""))
                 (work / f"done{i}").touch()
             assert term.exit_code() == 0, error.read_text(encoding="utf-8") if error.exists() else case
-    print(f"{case}: {ROUNDS} resize cycles passed")
+    print(f"{mode} {case}: {ROUNDS} resize cycles passed")
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--fixture"]:
         try:
-            fixture(sys.argv[2], Path.cwd(), lambda *args: exercise(sys.argv[3], *args))
+            if sys.argv[3] == "menu":
+                fixture(sys.argv[2], Path.cwd(), menu_scroll)
+            else:
+                fixture(sys.argv[2], Path.cwd(), lambda *args: exercise(sys.argv[3], *args))
         except Exception:
             Path("error").write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
@@ -102,5 +139,8 @@ if __name__ == "__main__":
         parser.add_argument("--conpty-dll", type=Path)
         args = parser.parse_args()
         host = Host(args.conpty_dll.resolve(strict=True) if args.conpty_dll else None)
-        for case in CASES:
-            run(str(args.exe.resolve(strict=True)), host, case)
+        for mode in ("all", "default", "menu"):
+            run(str(args.exe.resolve(strict=True)), host, "menu", mode)
+        for mode in ("off", "default"):
+            for case in CASES:
+                run(str(args.exe.resolve(strict=True)), host, case, mode)

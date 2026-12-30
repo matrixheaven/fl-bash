@@ -52,8 +52,10 @@ def fixture(exe, work, stress=None, compact=False):
             cells.append(buf[:n.value])
         return info.size.x, (info.cursor.x, info.cursor.y), cells
 
-    def assert_screen(label, predicate):
+    def assert_screen(label, predicate, *, absolute=False):
         def matches(width, cursor, rows):
+            if absolute:
+                return predicate(width, cursor, rows)
             if rows[0].rstrip() != "previous":
                 return False
             return predicate(width, (cursor[0], cursor[1] - 1), rows[1:])

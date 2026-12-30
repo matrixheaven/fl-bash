@@ -108,11 +108,15 @@ def routing(exe, root, menu):
             c.expect("应用选定的提交".encode(), plain=True)
             c.resize(13, 18)
             c.keys(b"\x1b[B\x1b[B")
-            c.expect(b"cherry-pi", plain=True)
+            # Wait for the selected row, then for the accepted text to wrap.
+            # Otherwise the second resize can race the first Enter in ConPTY.
+            c.expect(b"> cherry-pi", plain=True)
             c.keys(b"\r")
+            c.expect(b"ry-pick", plain=True)
             c.resize(100, 20)
             run(" >chosen")
-            assert bytes.fromhex(dest.read_text().splitlines()[1]).decode() == "cherry-pick"
+            argv = [bytes.fromhex(v).decode() for v in dest.read_text().splitlines()[1:]]
+            assert argv == ["cherry-pick"], (argv, c.raw_output()[-700:])
         probe("git.exe chec", ["checkout"], "checkout")
         c.keys(b"git -C $(touch side-effect) chec\t")
         if menu:

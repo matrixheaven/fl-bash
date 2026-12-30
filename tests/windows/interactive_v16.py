@@ -1,4 +1,4 @@
-"""Regression coverage for the opt-in Windows editor and terminal protocols."""
+"""Regression coverage for the Windows editor and terminal protocols."""
 
 import _winapi as win
 import os
@@ -53,6 +53,60 @@ def file_text(path, expected):
           f"{path.name} did not receive {expected!r}", timeout=5)
 
 
+def defaults(exe, root):
+    # Exercise a genuinely unset variable, distinct from an explicit empty list.
+    env = environment(root, "")
+    for k in ("FSH_MODERN", "FSH_TERMINAL", "WT_SESSION", "TERM_PROGRAM"):
+        env.pop(k, None)
+    (root / "history").write_text("echo history-default > accepted\n")
+    (root / "package.json").write_text('{"scripts":{"build:fixture":"never execute"}}')
+    with Console.open([exe], root, env, columns=120) as c:
+        prompt(c)
+        c.keys(b"echo hist")
+        c.expect(b"ory-default", plain=True)
+        assert not (root / "accepted").exists()
+        c.keys(b"\x1b[C\r")
+        file_text(root / "accepted", "history-default\n")
+        prompt(c)
+        send(c, "if true; then :; fi")
+        prompt(c)
+        assert ESC + b"[96m" in raw(c)
+        c.keys(b"git ch\t")
+        c.expect(b"cherry-pick", plain=True)
+        c.keys(b"\x03")
+        prompt(c)
+        c.keys(b"npm run build:\t")
+        c.expect(b"fixture", plain=True)
+        c.keys(b"\x03")
+        prompt(c)
+        send(c, """show() { printf '[%s]\\n' "$@"; }; complete -W '"two words" other' show""")
+        prompt(c)
+        c.keys(b"show tw\t")
+        c.expect(b"words", plain=True)
+        send(c, "NEXT")
+        c.expect(rb"\[two words\]\r?\n\[NEXT\]\r?\n", plain=True)
+        prompt(c)
+        assert not (root / ".fsh/completions-store").exists()
+        assert not any(token in raw(c) for token in (ENABLE, b"]633;", b"]133;"))
+        send(c, "exit 0")
+        assert c.exit_code() == 0
+    for overrides, marker in [
+        (dict(WT_SESSION="test"), b"]133;"),
+        (dict(TERM_PROGRAM="vscode", WT_SESSION="test"), b"]633;"),
+        (dict(WT_SESSION="test", FSH_TERMINAL="none"), None),
+        (dict(TERM_PROGRAM="vscode", FSH_MODERN="off"), None),
+        (dict(TERM_PROGRAM="vscode", FSH_MODERN="menu"), None),
+    ]:
+        with Console.open([exe, "--norc"], root, dict(env, **overrides)) as c:
+            prompt(c)
+            send(c, "exit 0")
+            assert c.exit_code() == 0
+            assert ENABLE not in raw(c)
+            for token in (b"]633;", b"]133;"):
+                assert (token in raw(c)) == (token == marker), (overrides, raw(c)[-500:])
+    print("2.4 defaults, host detection and explicit overrides")
+
+
 def semantics(exe, root):
     outputs = []
     for flags in ("", "all"):
@@ -81,7 +135,7 @@ def semantics(exe, root):
                 assert ESC + b"]633;C\x07" in raw(c)
                 assert ESC + b"]633;D;7\x07" in raw(c)
     assert outputs == [(b"<\xe4\xb8\xad \xe6\x96\x87>\n<e\xcc\x81\xf0\x9f\x99\x82>\n<a;b>\n<>\n", b"1\n")] * 2
-    print("default and opt-in command, argv and status parity")
+    print("empty and all command, argv and status parity")
 
 
 def highlight(exe, root):
@@ -489,6 +543,10 @@ def menu(exe, root):
         prompt(c)
         c.keys(b"show out\t")
         until((root / "started").exists, "completion did not start")
+        # Enter before the slow callback returns must not run "show out".
+        c.keys(b"\r")
+        time.sleep(.08)
+        assert (root / "choice").read_text() == "<ax>"
         c.keys(b"come\r")
         file_text(root / "choice", "<outcome>")
         prompt(c)
@@ -682,7 +740,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestions, menu, git_status, notifications, output)}
+    tests = {test.__name__: test for test in (defaults, semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestions, menu, git_status, notifications, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))
