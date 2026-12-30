@@ -97,7 +97,9 @@ def completion(exe, root, flags):
                 check(token + "/报", str(folder / "报告 one.txt"), wait="one")
                 run(c, " history -w snapshot")
                 last = (root / "snapshot").read_bytes().decode().splitlines()[-1]
-                assert (token in last) == (not expand), (token, expand, last)
+                # A Windows 8.3 path can contain a literal tilde inside a component.
+                preserved = last.startswith("probe ~/") if token == "~" else token in last
+                assert preserved == (not expand), (token, expand, last)
         check('"$V/报', str(root / "中 文/报告 one.txt"), wait="one")
         run(c, "unset FSH_ABSENT_22")
         check('"$FSH_ABSENT_22/报', "/报", extra='"')
