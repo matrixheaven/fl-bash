@@ -933,6 +933,8 @@ impl CallFrame {
 
 #[derive(Clone, Default)]
 pub struct RareShell {
+    #[cfg(windows)]
+    pub(crate) no_user_providers: bool,
     pub(crate) history: Option<std::sync::Arc<crate::interactive::history::History>>,
     pub bash_command: String,
     pub temp_saved: Vec<(usize, Option<Fd>)>,

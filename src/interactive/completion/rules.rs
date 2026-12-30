@@ -81,11 +81,16 @@ pub(super) struct Decision {
     pub candidates: Vec<String>,
     pub kind: &'static str,
     descriptions: BTreeMap<String, String>,
+    pub kinds: BTreeMap<String, &'static str>,
+    pub values: Vec<(String, String)>,
     pub consumed: usize,
     pub trace: Vec<(&'static str, &'static str)>,
 }
 
 impl Decision {
+    pub fn category(&self, label: &str) -> &'static str {
+        self.kinds.get(label).copied().unwrap_or(self.kind)
+    }
     pub fn description(&self, label: &str) -> &str {
         self.descriptions
             .get(label)
@@ -100,7 +105,7 @@ impl Decision {
             self.version,
             self.subcommand.as_deref().unwrap_or(""),
             self.pending.as_deref().unwrap_or(""),
-            self.kind,
+            self.category(label),
             label
         )
     }
@@ -164,7 +169,8 @@ impl Decision {
             scope.is_some_and(|r| r.value_options.iter().any(|k| k == key))
         };
         for arg in args {
-            if self.pending.take().is_some() {
+            if let Some(key) = self.pending.take() {
+                self.values.push((key, arg.clone()));
                 continue;
             }
             if !self.end_options && arg == "--" {
@@ -176,7 +182,9 @@ impl Decision {
             {
                 let key = arg.split('=').next().unwrap();
                 self.used.push(key.into());
-                if !arg.contains('=') && takes(active, key) {
+                if let Some((_, value)) = arg.split_once('=') {
+                    self.values.push((key.into(), value.into()));
+                } else if takes(active, key) {
                     self.pending = Some(key.into());
                 }
             } else if !self.end_options && arg.starts_with('-') && arg.len() > 1 {
@@ -187,6 +195,8 @@ impl Decision {
                     if takes(active, &key) {
                         if flags.peek().is_none() {
                             self.pending = Some(key);
+                        } else {
+                            self.values.push((key, flags.collect()));
                         }
                         break;
                     }

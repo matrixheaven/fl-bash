@@ -59,7 +59,7 @@ $endif
 # 在当前交互会话中选择一种设置
 FSH_COMPLETIONS=off                 # 回到 2.3 补全
 FSH_COMPLETIONS=static              # 只允许新增静态规则
-FSH_COMPLETIONS=auto                # 默认，目前与 static 相同
+FSH_COMPLETIONS=auto                # 默认，允许本地项目补全
 FSH_COMPLETIONS_DISABLE='git,npm@builtin'  # 禁用 git 全部新规则和 npm 内置规则
 unset FSH_COMPLETIONS_DISABLE
 ```
@@ -86,6 +86,32 @@ fsh --completions query --line 'git ch' --file completions/external.json --json
 
 `details` 中每个候选都有稳定标识、类别、来源、说明、替换区间和插入文本。最后一例从源码目录显式读取规则，方便与单文件内置结果对照。
 
+#### 在项目中补全
+
+普通 Tab 首次查询在后台准备数据，再按 Tab 取结果。首次结果不会改动输入。开启 `FSH_MODERN=menu` 后，第一次 Tab 就会在结果就绪时显示菜单。即使只有一个项目候选，也要按 Enter 接受。菜单中再按 Tab 会切换选择并刷新，候选重新排序时保留选中的那一项。Esc 取消，Ctrl+_ 撤销插入。
+
+| 输入 | 数据来源 |
+|---|---|
+| `npm run build:`、`pnpm run ` | 最近的 `package.json` 中的 `scripts` 键名。支持 npm 的 `--prefix` 和 pnpm 的 `--dir`、`-C` 指定目录 |
+| `cargo run --bin `、`cargo test --test=` | 最近或 `--manifest-path` 指定的 `Cargo.toml` 中显式命名的 `[[bin]]`、`[[test]]`。不扫描源码、推断包名或遍历工作区 |
+| `git -C "项目 A" checkout fe`、`git switch fe`、`git branch -d fe` | 启用下方 Git 提供者后查询本地引用。checkout 中与分支同名的标签显示为 `refs/tags/名称` |
+| `git push o`、`git push origin HEAD:fe` | 远程名或本地已有的 origin 跟踪分支。保留 `HEAD:`，只补右侧 |
+| `git restore --source=`、`git checkout -- src/` | 前者查引用，后者补文件 |
+
+```bash
+# 替换成自己信任的 Git 程序的绝对路径
+fsh --completions provider enable git --exe 'C:/Program Files/Git/cmd/git.exe'
+fsh --completions query --project --line 'git switch fe' --json
+fsh --completions query --project --line 'npm run build:' --json
+fsh --completions provider disable git
+```
+
+默认 `query` 只看静态规则。`--project` 显式读取项目数据，不能搭配夹具。Git 补全默认关闭，独立于提示符的 `FSH_MODERN=git`。启用时在用户主目录的 `.fsh-completion-git` 保存路径与 SHA-256。程序升级后需重新启用。只指定可信程序，它仍有当前用户权限。`--norc` 跳过该提供者。内置查询只调用 `for-each-ref` 或 `remote`，遇到配置包含、对象替代库、部分克隆等情况会跳过查询。
+
+查找清单最多向上 8 层，遇到 Git、Mercurial 或 Subversion 根目录停止。指定目录只读该目录。清单限 1 MiB，解析失败、重复键、共享路径或链接会跳过。不会运行 npm、pnpm、Cargo 或脚本正文。单个外部查询限 300 毫秒，标准输出和错误合计限 64 KiB。每会话内存缓存上限 1 MiB，清单按内容校验，Git 结果最多保留 2 秒。用 `FSH_COMPLETIONS=static` 关闭项目查询。
+
+#### 引用和回调
+
 普通 Tab 和 `menu` 使用同一套分词与引用规则。`cd` 默认只查目录，`>`、`>>`、`<` 的文件目标跳过命令自己的补全函数。输入 `--file="报.txt"` 后把光标移到「报」后按 Tab，若唯一候选为 `报告 O'Brien.txt`，最终参数为 `--file=报告 O'Brien.txt`。已有的 `.txt`、闭引号和后面的参数都保留。路径中使用反斜杠时，回填会按引号环境转义，屏幕上的双反斜杠可以对应参数中的一个反斜杠。
 
 ```bash
@@ -109,7 +135,7 @@ compgen -F _service -- sta
 ### 宿主与限制
 
 - 默认用 `WT_SESSION` 和 `TERM_PROGRAM=vscode` 识别宿主。可设 `FSH_TERMINAL=windows-terminal`、`vscode`，或用 `none` 禁用粘贴协议和集成。只有终端实际发送了 bracketed paste 边界才有多行粘贴保护。对无法确认的宿主，先在编辑器检查多行内容再粘贴。
-- 同时最多运行一个目录补全任务和一个 Git 查询。输入或光标变化会使旧补全请求失效。已进入 Windows 文件系统调用的网络查询可能要等系统返回，编辑器继续接收输入。通过 `complete -F` 显式配置的函数仍会在按 Tab 时运行。
+- 同时最多运行一个补全任务和一个独立的提示符 Git 查询。输入或光标变化会使旧补全请求失效。已进入 Windows 文件系统调用的网络查询可能要等系统返回，编辑器继续接收输入。通过 `complete -F` 显式配置的函数仍会在按 Tab 时运行。
 - Git 子进程的查询预算为 750 ms，读取输出最多约 64 KiB，超时终止该查询。进入系统调用的 PATH 查找可能更久。长分支名会截断。
 - ConPTY 自动化覆盖 VT 上的 Unicode、缩放、粘贴协议及输出协调。真实中文输入法的候选提交仍由路线图 I09 跟踪。保留原生子程序直接写控制台时的行为，独立的输出转发留到后续版本。
 

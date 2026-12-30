@@ -8,7 +8,7 @@ use crate::{
 };
 use std::io::{Read, Write};
 
-const USAGE: &str = "Usage: fsh --completions query --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
+const USAGE: &str = "Usage: fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions query [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
 
 pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
@@ -138,8 +138,10 @@ fn array(values: &[String]) -> String {
 fn run(args: Vec<String>) -> Result<String, String> {
     let mut it = args.into_iter();
     let mut line = None;
+    let mut project = false;
     let mut standalone = false;
     let explain = match it.next().as_deref() {
+        Some("provider") => return super::project::provider(it.collect()),
         Some("query") => false,
         Some("explain") => {
             let cmd = it
@@ -157,6 +159,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
     let (mut cursor, mut file, mut as_json) = (None, None, false);
     while let Some(flag) = it.next() {
         match flag.as_str() {
+            "--project" if !explain && !project => project = true,
             "--line" if line.is_none() => line = Some(it.next().ok_or(USAGE)?),
             "--cursor" if !explain && cursor.is_none() => {
                 cursor = Some(
@@ -198,6 +201,13 @@ fn run(args: Vec<String>) -> Result<String, String> {
     let policy = Policy::new(&mode, &disabled);
     let ctx = Context::parse(&line, cursor);
     let mut d = rules::decide(&args, &policy, &rules, false);
+    if project {
+        if file.is_some() { return Err("--project cannot load fixtures".into()); }
+        if let Some(req) = super::project::request(&d, &policy, &args.prefix, true) {
+            req.apply(&mut d, &args.prefix, &std::env::current_dir().map_err(|e|e.to_string())?,
+                &policy, &Default::default(), &false.into());
+        }
+    }
     let edit = d.edit(&line, cursor, &ctx, &args);
     let ranges = args
         .ranges
@@ -240,19 +250,19 @@ fn run(args: Vec<String>) -> Result<String, String> {
     }
     let details = d.candidates.iter().zip(&inserts).map(|(label, insert)| {
         format!(r#"{{"label":{},"insert":{},"kind":{},"description":{},"source":{},"id":{},"start":{},"end":{}}}"#,
-            json(label), json(insert), json(d.kind), json(d.description(label)),
+            json(label), json(insert), json(d.category(label)), json(d.description(label)),
             json(&d.source), json(&d.id(label)), edit.start, cursor)
     }).collect::<Vec<_>>().join(",");
     let opt = |s: Option<&str>| s.map(json).unwrap_or_else(|| "null".into());
     Ok(format!(
         concat!(
-            "{{\"mode\":{},\"static_only\":true,\"command\":{},\"subcommand\":{},\"options\":{},",
+            "{{\"mode\":{},\"static_only\":{},\"command\":{},\"subcommand\":{},\"options\":{},",
             "\"pending\":{},\"positionals\":{},\"end_options\":{},\"words\":{},\"index\":{},",
             "\"arguments\":{},\"ranges\":[{}],\"argument_index\":{},",
             "\"start\":{},\"end\":{},\"prefix\":{},\"source\":{},\"version\":{},",
             "\"reason\":{},\"fallback\":{},\"trace\":{},\"candidates\":{},\"inserts\":{},\"details\":[{}]}}"
         ),
-        json(policy.mode),
+        json(policy.mode), !project,
         json(&d.command),
         opt(d.subcommand.as_deref()),
         array(&d.used),

@@ -229,8 +229,7 @@ type CompletionResult = (u64, Option<completion::Matches>, String, usize);
 type LookupResult = (u64, String, bool);
 
 struct CompletionRequest {
-    sh: Shell,
-    io: Io,
+    work: completion::Work,
     text: String,
     cursor: usize,
     generation: u64,
@@ -239,6 +238,7 @@ struct CompletionRequest {
 #[derive(Default)]
 pub(super) struct Session {
     wake: Option<Arc<Wake>>,
+    cache: completion::project::Cache,
     completion: Option<Task<CompletionResult>>,
     ready_completion: Option<CompletionResult>,
     queued_completion: Option<CompletionRequest>,
@@ -309,6 +309,16 @@ impl Session {
     }
 
     pub fn complete(&mut self, sh: &Shell, io: &Io, text: &str, cursor: usize) {
+        if self.completion.as_ref().is_some_and(|task| !task.cancel.load(Relaxed)) { return; }
+        let sh = sh.clone();
+        let io = io.clone();
+        let line = text.to_owned();
+        self.enqueue(text, cursor, Box::new(move |cancel, cache| {
+            completion::find(&sh, &io, &line, cursor, true, Some(cancel), None, Some(cache))
+        }));
+    }
+
+    pub fn enqueue(&mut self, text: &str, cursor: usize, work: completion::Work) {
         if self
             .completion
             .as_ref()
@@ -317,8 +327,7 @@ impl Session {
             return;
         }
         let request = CompletionRequest {
-            sh: sh.clone(),
-            io: io.clone(),
+            work,
             text: text.into(),
             cursor,
             generation: self.generation,
@@ -331,20 +340,14 @@ impl Session {
     }
 
     fn start_completion(&mut self, request: CompletionRequest) {
+        let cache = self.cache.clone();
         let Some(wake) = self.wake() else {
             return;
         };
         self.completion = Task::start(wake, move |cancel| {
             (
                 request.generation,
-                completion::find(
-                    &request.sh,
-                    &request.io,
-                    &request.text,
-                    request.cursor,
-                    true,
-                    Some(cancel),
-                ),
+                (request.work)(cancel, &cache),
                 request.text,
                 request.cursor,
             )
@@ -579,7 +582,7 @@ mod tests {
         let io = Io::from_std();
         let line = "cd sr";
         let result = |epoch| {
-            let matches = completion::find(&sh, &io, line, line.len(), true, None).unwrap();
+            let matches = completion::find(&sh, &io, line, line.len(), true, None, None, None).unwrap();
             assert_eq!(matches.insert, "src/");
             (epoch, Some(matches), line.to_owned(), line.len())
         };

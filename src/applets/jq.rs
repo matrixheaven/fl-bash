@@ -303,6 +303,7 @@ pub enum J {
 /// Decode a bounded data fixture without invoking the jq evaluator.
 pub(crate) fn parse_fixture(input: &str) -> Result<J, String> {
     let mut parser = Parser::new(input.as_bytes());
+    parser.unique_keys = true;
     let value = parser.value(MAX_PARSE_DEPTH - 16)?;
     parser.ws();
     if parser.i != input.len() { return Err("trailing JSON data".into()); }
@@ -494,6 +495,7 @@ fn str_cache_slot(b: &[u8], mask: usize) -> usize {
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
+    unique_keys: bool,
     valid_utf8: bool,
     keys: crate::shell::HashMap<Rc<str>, ()>,
     key_cache: Box<[Option<Rc<str>>; 64]>,
@@ -1334,6 +1336,7 @@ impl<'a> Parser<'a> {
         Self {
             s,
             i: 0,
+            unique_keys: false,
             valid_utf8: std::str::from_utf8(s).is_ok(),
             keys: crate::shell::HashMap::default(),
             key_cache: Box::new(std::array::from_fn(|_| None)),
@@ -1406,6 +1409,7 @@ impl<'a> Parser<'a> {
                     // jq's parser stack holds the object and then its pending key: 2 slots
                     let val = self.value(depth + 2)?;
                     // a repeated key keeps its first position and takes the last value (like jq)
+                    if self.unique_keys && v.get(&k).is_some() { return self.err("duplicate JSON key"); }
                     v.insert(k, val);
                     self.ws();
                     match self.s.get(self.i) {

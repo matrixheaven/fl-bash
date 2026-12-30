@@ -8,6 +8,7 @@ mod catalog;
 mod context;
 mod rules;
 mod cli;
+pub(super) mod project;
 pub(crate) use cli::completion_cli;
 #[cfg(windows)]
 mod files;
@@ -33,11 +34,17 @@ impl Candidate {
     }
 
     pub fn annotation(&self) -> String {
-        if self.source != "builtin" { return String::new(); }
+        if !matches!(self.source, "builtin" | "project") { return String::new(); }
         let group = match self.kind {
             "subcommand" => "子命令",
             "option" => "选项",
             "branch" => "分支",
+            "remote-branch" => "远程跟踪分支",
+            "remote" => "远程",
+            "tag" => "标签",
+            "script" => "脚本",
+            "bin" => "二进制目标",
+            "test" => "测试目标",
             "path" => "路径",
             _ => "值",
         };
@@ -55,20 +62,29 @@ pub(super) struct Matches {
 }
 
 #[cfg(windows)]
-pub(super) fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool)
+pub(super) type Work = Box<dyn FnOnce(&std::sync::atomic::AtomicBool, &project::Cache) -> Option<Matches> + Send>;
+
+#[cfg(windows)]
+pub(super) fn complete(session: Option<&mut super::modern::Session>, sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool)
     -> Option<(usize, String, Vec<String>)>
 {
-    let found = find(sh, io, text, cursor, command_line, None)?;
+    let found = find(sh, io, text, cursor, command_line, None, session, None)?;
+    Some(display(found))
+}
+
+#[cfg(windows)]
+pub(super) fn display(found: Matches) -> (usize, String, Vec<String>) {
     let mut display: Vec<String> = if found.candidates.len() == 1 { Vec::new() } else {
         found.candidates.into_iter().take(40).map(|c| c.label).collect()
     };
     if found.truncated { display.push("… 继续输入缩小范围".into()); }
-    Some((found.start, found.insert, display))
+    (found.start, found.insert, display)
 }
 
 #[cfg(windows)]
 pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool,
     cancel: Option<&std::sync::atomic::AtomicBool>,
+    session: Option<&mut super::modern::Session>, cache: Option<&project::Cache>,
 ) -> Option<Matches> {
     let cancelled = || cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
     if cancelled() { return None; }
@@ -166,6 +182,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     }
     // A substitution may contain a word break in the callback view.
     // Only the literal argument view knows the rule's command position.
+    let mut lookup_shell = None;
     if use_rules && command_line && !context.redirect
         && sh.opts.shopt_enabled("progcomp") && !cancelled()
     {
@@ -180,6 +197,30 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
                     decision = editor_rule(sh, &Context::arguments(&line, point), &policy);
                 }
             }
+            let users = !sh.rare.as_ref().is_some_and(|r| r.no_user_providers);
+            if let Some(req) = project::request(&decision, &policy, &args.prefix, users) {
+                let cwd = sh.cwd.clone();
+                let line = text.to_owned();
+                let ordinary = cancel.is_none();
+                let work: Work = Box::new(move |stop, cache| {
+                    let policy = rules::Policy::new(&mode, &disabled);
+                    let hit = req.apply(&mut decision, &args.prefix, &cwd, &policy, cache, stop);
+                    if ordinary && !hit || stop.load(std::sync::atomic::Ordering::Relaxed) { return None; }
+                    let ctx = Context::parse(&line, cursor);
+                    let edit = decision.edit(&line, cursor, &ctx, &args);
+                    static_matches(&edit, &decision, cap, cursor)
+                });
+                if let Some(s) = session { s.enqueue(text, cursor, work); return None; }
+                return work(cancel?, cache?);
+            }
+            if decision.command == "git" && decision.source == "builtin" && decision.reason == "files"
+                && matches!(decision.subcommand.as_deref(), Some("restore" | "checkout"))
+                && decision.values.iter().any(|(key, _)| key == "-C")
+            {
+                let mut local = sh.clone();
+                local.cwd = project::local(&project::directory(&decision, &sh.cwd)?)?;
+                lookup_shell = Some(local);
+            }
             let edit = decision.edit(text, cursor, &context, &args);
             if decision.reason == "empty" { return None; }
             if !decision.candidates.is_empty() {
@@ -187,6 +228,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             }
         }
     }
+    let sh = lookup_shell.as_ref().unwrap_or(sh);
     let command = context.index == 0 && !context.redirect && command_line;
     let value = value.replace('\\', "/");
     let prefix = value.to_lowercase();
@@ -332,7 +374,8 @@ fn static_matches(ctx: &Context, decision: &rules::Decision, cap: usize, cursor:
     }
     let insert = ctx.render(prefix, false, items.len() == 1, false, false);
     let candidates = items.iter().take(cap).map(|item| Candidate {
-        kind: decision.kind, description: decision.description(item).into(), source: "builtin",
+        kind: decision.category(item), description: decision.description(item).into(),
+        source: if decision.source == "project" { "project" } else { "builtin" },
         id: decision.id(item), range: ctx.start..cursor,
         label: item.clone(), insert: ctx.render(item, false, true, false, false),
     }).collect();

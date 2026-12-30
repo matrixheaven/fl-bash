@@ -73,6 +73,8 @@ impl Startup {
     }
 
     fn start(&self, sh: &mut Shell, io: &mut Io) -> Option<i32> {
+        #[cfg(windows)]
+        if self.no_rc { sh.rare.get_or_insert_with(Default::default).no_user_providers = true; }
         let home = home(sh);
         if self.login {
             if !self.no_profile {

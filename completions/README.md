@@ -56,16 +56,18 @@ fsh --completions query --line 'nproc --ignore=' --json
 
 | 工具 | 参考版本 | 已覆盖的代表位置 | 未覆盖示例 |
 |---|---|---|---|
-| git | 2.56.1.windows.2 | -C、-c、checkout、commit、switch 等 | 本地分支、标签、别名 |
+| git | 2.56.1.windows.2 | -C、-c、checkout、commit、switch、本地引用和远程名 | Git 自定义别名 |
 | gh | 2.108.0 | pr、repo、issue 等动作 | 远端对象、动作下的选项 |
 | node | 22.23.5 | 输入类型、预加载、脚本前参数 | V8 参数、模块清单 |
-| npm | 10.9.9 | install、ci、run、publish | scripts、包名 |
-| pnpm | 12.31.0 | add、install、run、过滤参数 | 工作区包、脚本名 |
+| npm | 10.9.9 | install、ci、run、publish、scripts | 包名 |
+| pnpm | 12.31.0 | add、install、run、过滤参数、脚本名 | 工作区包 |
 | python | 3.12.10 | -m 常见模块、解释器参数 | 环境模块发现、脚本参数 |
 | pip | 25.0.1 | install、list、freeze、需求文件 | 索引、安装包清单 |
 | uv | [0.8.15](https://github.com/astral-sh/uv/blob/0.8.15/crates/uv-cli/src/lib.rs) | sync、run、pip、python | 环境与依赖发现 |
-| cargo | 1.100.1 | build、run、test、消息格式 | 工作区、目标自动发现 |
+| cargo | 1.100.1 | build、run、test、消息格式、显式目标 | 工作区、目标自动发现 |
 | winget | 1.30.320 | install、search、upgrade、安装范围 | 软件源、包 ID |
+
+[项目补全](../docs/MODERN_TERMINAL.md#在项目中补全)由 Rust 固定绑定。JSON 只能提供静态规则。`query --project` 可预览内置项目来源，不加载外部规则。Git 需要用户显式启用。
 
 ## 构建和复验
 
@@ -76,6 +78,8 @@ cargo test --locked -j 2 -- --test-threads=1
 python tests/completions/packed.py target/release/flash-sh.exe
 python tests/completions/catalog.py target/release/flash-sh.exe
 python tests/windows/completion_v24.py target/release/flash-sh.exe
+python tests/completions/project.py target/release/flash-sh.exe
+python tests/windows/project_v24.py target/release/flash-sh.exe
 ```
 
 `packed.py` 独立重建三个段并逐字节比较。Rust 单测核对规则解码和 applet 清单。离线测试比较源数组、单命令文件和内置输出，Windows 测试检查真实 argv、取消、撤销、选项来源和窄屏选择。

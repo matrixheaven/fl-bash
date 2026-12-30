@@ -42,7 +42,10 @@ def replay(exe, root, menu, mode):
                 if menu:
                     c.keys(b"\x1b")
             elif candidates and menu:
-                c.expect(re.escape(case["insert"].strip('" ').encode()), plain=True)
+                # ConPTY may emit only the changed suffix after the cursor.
+                before = raw[case["start"]:case["cursor"]].decode()
+                changed = case["insert"].removeprefix(before).strip('" ')
+                c.expect(re.escape(changed.encode()), plain=True)
             assert not out.exists()
             run("\x05")
             assert json.loads(out.read_bytes()) == case["argv"], (case, c.raw_output()[-600:])

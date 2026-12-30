@@ -77,7 +77,7 @@
       {"name": "pull", "options": ["--rebase", "--no-rebase"], "exclusive": [["--rebase", "--no-rebase"]]},
       {"name": "push", "options": ["--force-with-lease", "--tags", "-u", "--set-upstream"]},
       {"name": "rebase", "options": ["--continue", "--abort", "-i"]},
-      {"name": "restore", "options": ["--staged", "--worktree", {"name": "--source", "takes": "text"}]},
+      {"name": "restore", "options": ["--staged", "--worktree", {"name": "-s", "takes": "text"}, {"name": "--source", "takes": "text"}]},
       {
         "name": "status",
         "description": "查看状态",
@@ -178,7 +178,7 @@
           {"name": "--access", "values": ["public", "restricted"]}
         ]
       },
-      {"name": "run", "description": "运行命令", "options": ["--if-present", "--silent"]},
+      {"name": "run", "description": "运行命令", "options": [{"name": "--prefix", "takes": "file"}, "--if-present", "--silent"]},
       {"name": "start"},
       {"name": "test", "description": "运行测试", "options": ["--if-present"]},
       {"name": "uninstall", "options": ["-g", "--global"]},
@@ -192,6 +192,7 @@
     "files": "paths",
     "options": [
       {"name": "--dir", "takes": "file"},
+      {"name": "-C", "takes": "file"},
       {"name": "--filter", "repeatable": true, "takes": "text", "description": "筛选工作区项目"},
       {"name": "--version", "description": "显示版本"},
       {"name": "--help", "description": "显示帮助"}
@@ -211,7 +212,7 @@
       },
       {"name": "list", "options": [{"name": "--depth", "takes": "text"}]},
       {"name": "remove"},
-      {"name": "run", "description": "运行命令", "options": ["--if-present", "--parallel"]},
+      {"name": "run", "description": "运行命令", "options": [{"name": "--dir", "takes": "file"}, "--if-present", "--parallel"]},
       {"name": "start"},
       {"name": "test", "description": "运行测试"},
       {"name": "update", "options": ["--latest"]}

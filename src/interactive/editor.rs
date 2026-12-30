@@ -222,6 +222,12 @@ struct Features<'a> {
     ghost: Option<String>,
 }
 
+impl Drop for Features<'_> {
+    fn drop(&mut self) {
+        if let Some(session) = &mut self.session { session.invalidate_completion(); }
+    }
+}
+
 impl Features<'_> {
     fn draw(&mut self, screen: &mut Screen<'_>, prompt: &Prompt, line: &Buffer, sh: &Shell,
         redraw: bool, normal: bool)
@@ -657,7 +663,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
 ) -> Option<Input> {
     let _editing = console.edit(settings.paste)?;
     let notify = sh.opts.notify && session.is_some() && !sh.jobs.list.is_empty();
-    let wake = if settings.needs_event() || notify {
+    let wake = if settings.needs_event() || notify || command_line {
         session.as_mut().and_then(|s| s.wake()).cloned()
     } else { None };
     if let Some(s) = &mut session { s.begin_edit(); s.collect(); }
@@ -734,13 +740,33 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                     session.collect();
                     if let Some(matches) = session.take_completion(&line.text, line.cursor) {
                         last_edit = None;
-                        if matches.candidates.len() == 1 && !matches.correction {
+                        if !settings.menu {
+                            let (start, insert, labels) = super::completion::display(matches);
+                            if line.text[start..line.cursor] != insert {
+                                remember(&mut undo, &line);
+                                line.text.replace_range(start..line.cursor, &insert);
+                                line.cursor = start + insert.len();
+                                line.align_cursor();
+                            }
+                            if !labels.is_empty() {
+                                screen.end_line(prompt, &line, "");
+                                console.write(&labels.join("  "));
+                                console.write("\r\n");
+                                features.draw(&mut screen, prompt, &line, sh, false, !vi_command);
+                                continue;
+                            }
+                        } else if matches.candidates.len() == 1 && !matches.correction
+                            && matches.candidates[0].source != "project" {
                             remember(&mut undo, &line);
                             line.text.replace_range(matches.start..line.cursor, &matches.insert);
                             line.cursor = matches.start + matches.insert.len();
                             line.align_cursor();
                         } else if !matches.candidates.is_empty() {
-                            features.menu = Some(Menu { matches, selected: 0 });
+                            let selected = features.menu.as_ref().and_then(|m| {
+                                let id = &m.matches.candidates[m.selected].id;
+                                matches.candidates.iter().position(|c| &c.id == id)
+                            }).unwrap_or(0);
+                            features.menu = Some(Menu { matches, selected });
                         }
                     }
                 }
@@ -812,8 +838,18 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         let previous_edit = last_edit.take();
         let c = if key == META { c.to_ascii_lowercase() } else { c };
         if let Some(menu) = &mut features.menu {
+            if matches!(key, 0x0d | 0x1b) || matches!(c, '\r' | '\n' | '\x1b') {
+                if let Some(s) = &mut features.session { s.invalidate_completion(); }
+            }
             match (key, c) {
-                (0x09, _) | (_, '\t') | (0x28 | 0x27, _) => menu.step(1),
+                (0x09, _) | (_, '\t') | (0x28 | 0x27, _) => {
+                    menu.step(1);
+                    // Refresh an open project menu on explicit Tab only. The
+                    // new snapshot can reorder entries while the user moves.
+                    if (key == 0x09 || c == '\t') && menu.matches.candidates[0].source == "project" {
+                        if let Some(s) = &mut features.session { s.complete(sh, io, &line.text, line.cursor); }
+                    }
+                }
                 (0x26 | 0x25, _) => menu.step(-1),
                 (0x22, _) => menu.page(screen.menu_rows(), 1),
                 (0x21, _) => menu.page(screen.menu_rows(), -1),
@@ -1088,7 +1124,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                     continue;
                 }
                 if let Some((start, insert, candidates)) =
-                    super::completion::complete(sh, io, &line.text, line.cursor, command_line)
+                    super::completion::complete(features.session.as_deref_mut(), sh, io, &line.text, line.cursor, command_line)
                 {
                     remember(&mut undo, &line);
                     line.text.replace_range(start..line.cursor, &insert);

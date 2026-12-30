@@ -2157,6 +2157,9 @@ echo end # hidden
 fn s02_unsupported_modes_never_claim_protection() {
     let w = Work::new();
     let rbash = w.0.join(if cfg!(windows) { "RBASH.EXE" } else { "rbash" });
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_flash-sh"), &rbash).unwrap();
+    #[cfg(windows)]
     fs::copy(env!("CARGO_BIN_EXE_flash-sh"), &rbash).unwrap();
     let out = Command::new(rbash).args(["-c", "echo unexpected"]).output().unwrap();
     assert_eq!(out.status.code(), Some(2));
