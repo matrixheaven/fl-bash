@@ -422,7 +422,9 @@ test ! -e work
     try:
         rows = checked(sh("cd -L junction; pwd -L; pwd -P; cwdprobe; cd ..; cd -P junction; cwdprobe")).decode().splitlines()
         link = cwd / "junction"
-        assert rows == [logical(link), logical(sub)] + state(link, cwd) + state(sub, cwd), rows
+        # The runner's TEMP may use an 8.3 spelling. Only -P resolves it.
+        physical = sub.resolve(strict=True)
+        assert rows == [logical(link), logical(physical)] + state(link, cwd) + state(physical, cwd), rows
         checked(sh("printf j > junction/from-link; cat folder/from-link; stat -L -c %F junction"),
                 out=b"jdirectory\n")
     finally:
