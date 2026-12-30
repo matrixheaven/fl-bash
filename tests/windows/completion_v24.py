@@ -67,9 +67,16 @@ def routing(exe, root, menu):
     (root / "--raw-fixture").touch()
     (root / "--decomp-file").touch()
     with Console.open([exe, "--norc", "--noprofile"], root, env, columns=160) as c:
+        # ConPTY may replay older output when the viewport changes. Only
+        # the current command's marker proves its redirected file is ready.
+        sequence = 0
+
         def run(text):
-            send(c, text + "; echo END24")
-            c.expect(rb"\r?\nEND24\r?\n", plain=True)
+            nonlocal sequence
+            sequence += 1
+            marker = f"END24_{sequence}"
+            send(c, text + "; echo " + marker)
+            c.expect(rb"\r?\n" + marker.encode() + rb"\r?\n", plain=True)
             prompt(c)
 
         def probe(line, expected, visible=None):
