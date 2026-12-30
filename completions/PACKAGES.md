@@ -1,6 +1,6 @@
 # 补全包 v1
 
-开发版提供社区包、单文件和离线迁移。官方目录尚未发布，当前构建没有正式公钥，`catalog refresh` 会拒绝同步。以下官方命令供启用公钥后的构建使用。`min_fsh` 对照 2.4.0 补全引擎，开发分支的程序版本仍为 2.3.0。
+开发版已接入[官方目录](https://github.com/matrixheaven/fsh-completions/releases/latest)和[贡献模板](https://github.com/matrixheaven/fsh-completions)。首期 catalog-1 有效至 2027-06-28 08:54:20 UTC。正式公钥原始 32 字节的 SHA-256 为 `aaf843cef1e83cbc4357877669ff9c8fdf55d058271fcad68e73c410c7358c0a`。请使用包含该公钥的构建。`min_fsh` 对照 2.4.0 补全引擎，开发分支的程序版本仍为 2.3.0。
 
 ## 使用本地文件或社区 Release
 
