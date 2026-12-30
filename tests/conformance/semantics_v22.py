@@ -149,7 +149,8 @@ def paths():
             if not WINDOWS or error.winerror != 1314:
                 raise
             print("file symlink unavailable, testing hard link and junction")
-        script = """set -CeP; shopt -s cdable_vars; base=$PWD
+        # TEMP can use short names or casing different from cd -P.
+        script = """set -CeP; shopt -s cdable_vars; base=$(pwd -P)
 for p in %s; do if echo wrong > "$p"; then exit 10; fi; done
 cd via
 [[ $PWD == "$base/real/child" ]]
