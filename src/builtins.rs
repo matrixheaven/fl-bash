@@ -3852,7 +3852,7 @@ fn describe_var(name: &str, v: &Var) -> String {
 // ------------------------------------------------------------------ set
 
 // Prefix '+' = default on, '-' = default off (packed into one &str to avoid static pointer/reloc tables).
-const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend -histverify +extquote +progcomp +promptvars +sourcepath +globasciiranges +cmdhist +complete_fullquote +force_fignore +hostcomplete +interactive_comments +patsub_replacement -shift_verbose -assoc_expand_once -localvar_inherit -extdebug -gnu_errfmt -dirspell -cdspell -autocd -cdable_vars -checkhash -checkjobs -direxpand -execfail +globskipdots -huponexit -lithist -login_shell -mailwarn -no_empty_cmd_completion -noexpand_translation +progcomp_alias -restricted_shell -strict_line_endings";
+const SHOPT_MISC: &str = "-extglob +checkwinsize -histappend -histverify +extquote +progcomp +promptvars +sourcepath +globasciiranges +cmdhist +complete_fullquote +force_fignore +hostcomplete +interactive_comments +patsub_replacement -shift_verbose -assoc_expand_once -localvar_inherit -extdebug -gnu_errfmt -dirspell -cdspell -autocd -cdable_vars -checkhash -checkjobs -direxpand -execfail +globskipdots -huponexit -lithist -login_shell -mailwarn -no_empty_cmd_completion -noexpand_translation -posix_path +progcomp_alias -restricted_shell -strict_line_endings";
 
 pub fn shopt_is_enabled(opts: &crate::shell::Opts, name: &str) -> bool {
     match name {
@@ -4216,6 +4216,20 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                     }
                     continue;
                 }
+                if path::IS_WIN && n == "posix_path" && v != sh.opts.shopt_enabled(n) {
+                    if let Some(value) = sh.get_str("PATH") {
+                        let converted = path::path_style(&value, v);
+                        if let Some(var) = sh.lookup_mut_raw("PATH") {
+                            if var.readonly || !matches!(var.val, crate::shell::Value::Str(_)) {
+                                sh.err_kv(io, "shopt", "posix_path requires a writable scalar PATH");
+                                st = 1;
+                                continue;
+                            }
+                            var.val = crate::shell::Value::Str(converted);
+                            sh.clear_command_hash();
+                        }
+                    }
+                }
                 if n == "extdebug" {
                     sh.opts.functrace = v;
                     sh.opts.errtrace = v;
@@ -4265,7 +4279,10 @@ fn source(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             Some(f) => {
                 let mut buf = Vec::new();
                 match (&**f).read_to_end(&mut buf) {
-                    Ok(_) => crate::shell::encode_raw_vec(buf),
+                    Ok(_) => match crate::shell::script_text(buf) {
+                        Ok(text) => text,
+                        Err(msg) => { sh.err_kv(io, file, msg); return Ok(126); }
+                    },
                     Err(e) => {
                         sh.errf(io, format_args!("{}: {}", file, crate::shell::io_err_text(&e)));
                         return if sh.opts.posix { Err(Flow::Exit(1)) } else { Ok(1) };
@@ -4293,7 +4310,10 @@ fn source(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             }
         }
         match std::fs::read(&p) {
-            Ok(b) => crate::shell::encode_raw_vec(b),
+            Ok(b) => match crate::shell::script_text(b) {
+                Ok(text) => text,
+                Err(msg) => { sh.err_kv(io, file, msg); return Ok(126); }
+            },
             Err(e) => {
                 sh.errf(io, format_args!("{}: {}", file, crate::shell::io_err_text(&e)));
                 return if sh.opts.posix { Err(Flow::Exit(1)) } else { Ok(1) };
@@ -7094,7 +7114,10 @@ fn mapfile(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             return Ok(1);
         }
     }
+    let normalize = trim && delim == b'\n' && sh.opts.strip_data_cr()
+        && sh.get_str("FLASH_SH_MAPFILE_CRLF").as_deref() == Some("1");
     let value = |rec: &[u8]| {
+        let rec = if normalize { rec.strip_suffix(b"\r\n").unwrap_or(rec) } else { rec };
         let rec = if trim { rec.strip_suffix(&[delim]).unwrap_or(rec) } else { rec };
         // Bash stores C strings: a NUL truncates the value, not the input record.
         crate::shell::encode_raw_bytes(rec.split(|&b| b == 0).next().unwrap_or_default())
@@ -7109,7 +7132,7 @@ fn mapfile(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             if !data.is_empty() {
                 // Fast SIMD path: valid UTF-8 with no NUL bytes and no 0xF4 (the common text-file case).
                 // Avoids byte-by-byte split_inclusive + per-line NUL scan + per-line UTF-8 validation.
-                if delim < 0x80 && memchr::memchr(0, &data).is_none() && memchr::memchr(0xF4, &data).is_none() {
+                if !normalize && delim < 0x80 && memchr::memchr(0, &data).is_none() && memchr::memchr(0xF4, &data).is_none() {
                     if let Ok(text) = std::str::from_utf8(&data) {
                         let bytes = text.as_bytes();
                         items.reserve(bytes.len() / 64 + 16);

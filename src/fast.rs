@@ -173,7 +173,7 @@ pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io)
         "mktemp" => Some(fs_ops::mktemp(args, io, cwd)),
         "du" => Some(fs_ops::du_with_block_env(args, io, cwd, tz)),
         "stat" => Some(crate::applets::metadata::stat(args, io, cwd)),
-        "chmod" => Some(crate::applets::metadata::chmod(args, io, cwd)),
+        "chmod" => Some(crate::applets::metadata::chmod(args, io, cwd, tz == Some("1"))),
         "install" => Some(crate::applets::metadata::install(args, io, cwd)),
         // System & time utilities
         "date" => Some(sys_ops::date(args, io, cwd, tz)),
@@ -239,6 +239,7 @@ fn shell_locale_cat(sh: &Shell, cat: &str, temps: &[(String, String)]) -> Option
 
 pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<String> {
     match name {
+        "chmod" => sh.get_exported("FLASH_SH_CHMOD_COMPAT", temps),
         "date" | "touch" => sh.get_exported("TZ", temps).or_else(|| sh.get_str("TZ")),
         "du" => ["DU_BLOCK_SIZE", "BLOCK_SIZE", "BLOCKSIZE"].iter().find_map(|k| {
             temps.iter().rev().find(|(tk, _)| tk == k).map(|(_, v)| v.clone()).or_else(|| sh.get_str(k))
@@ -311,6 +312,9 @@ pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<
 
 /// Try to run `argv` in-process. `None` = fall back to spawning the applet process.
 pub fn try_run(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
+    crate::applets::pipe_text::scoped(sh.opts.strict_line_endings, || try_run_inner(sh, argv, temps, io))
+}
+fn try_run_inner(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
     let args = &argv[1..];
     match argv[0].as_str() {
         "sleep" if crate::jobs::current().is_some_and(|job| job.cooperative || job.wait_for_foreground_input) => {

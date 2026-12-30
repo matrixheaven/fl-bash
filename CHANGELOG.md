@@ -4,6 +4,14 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-30
+
+- Convert mixed PATH lists for native Windows children. Add optional posix_path and system variable read aliases.
+- Support common chmod +x scripts, UTF-16 BOM input and explicit extensionless text scripts on Windows.
+- Normalize CRLF in Windows sed and awk text pipes. Keep byte-oriented pipelines and file edits unchanged.
+- Add envsubst, nohup, gzip and gunzip applets plus optional tool directories and tool diagnostics.
+- Recover the interactive prompt and cursor after Windows resize and cursor drift. See [migration and validation](docs/ROADMAP-v2.3.md).
+
 - Honor DEBUG inheritance and RETURN locations for sourced scripts. Toggling `extdebug` also toggles function and error tracing. A DEBUG handler returning 2 leaves the current function or sourced script with status 2.
 - Expand simple parameters in `PS4` and mark nested source levels in xtrace output.
 - Keep inherited nameref targets local as plain values and distinguish `[[ -v ]]` from `test -v` when expanding associative subscripts.

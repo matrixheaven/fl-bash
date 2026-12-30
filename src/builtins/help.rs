@@ -104,7 +104,7 @@ fn support(group: &str, name: &str) -> Option<&'static str> {
             "expand_aliases" | "extdebug" | "extglob" | "globstar" | "histappend" | "histverify" |
             "lithist" | "localvar_inherit" | "localvar_unset" | "no_empty_cmd_completion" |
             "nocaseglob" | "nocasematch" | "progcomp" | "progcomp_alias" | "promptvars" |
-            "strict_line_endings") => "partial",
+            "strict_line_endings" | "posix_path") => "partial",
         _ => return None,
     })
 }

@@ -531,13 +531,13 @@ fn write_raw(f: &Fd, data: &[u8]) -> bool {
 }
 
 #[cfg(unix)]
-fn is_pipe(f: &File) -> bool {
+pub(crate) fn is_pipe(f: &File) -> bool {
     use std::os::unix::fs::FileTypeExt;
     f.metadata().map(|m| m.file_type().is_fifo() || m.file_type().is_socket()).unwrap_or(false)
 }
 
 #[cfg(windows)]
-fn is_pipe(f: &File) -> bool {
+pub(crate) fn is_pipe(f: &File) -> bool {
     use std::os::windows::io::AsRawHandle;
     unsafe { windows_sys::Win32::Storage::FileSystem::GetFileType(f.as_raw_handle() as _) == 3 /* FILE_TYPE_PIPE */ }
 }
@@ -1198,6 +1198,22 @@ impl Shell {
             var.exported = true;
             sh.globals.insert(k, var);
         }
+        // Explicit, trusted fallback directories only. Preserve an empty PATH
+        // without adding an implicit current-directory entry.
+        if let Some(extra) = sh.get_str("FLASH_SH_TOOLS") {
+            let mut paths = sh.get_str("PATH").unwrap_or_default();
+            for dir in split_path_list(&extra) {
+                let native = path::to_native(&dir);
+                let p = std::path::Path::new(&native);
+                if p.is_absolute() && p.is_dir() && !split_path_list(&paths).contains(&dir) {
+                    if !paths.is_empty() { paths.push(if path::IS_WIN { ';' } else { ':' }); }
+                    paths.push_str(&dir);
+                }
+            }
+            let mut var = Var::new(paths);
+            var.exported = true;
+            sh.globals.insert("PATH".into(), var);
+        }
         let no_auto_home = sh.globals.remove("FLASH_SH_NO_HOME").is_some();
         if path::IS_WIN {
             // Like Git Bash: a native HOME (C:\Users\x) is shown to scripts as /c/Users/x, so
@@ -1260,7 +1276,14 @@ impl Shell {
                 return Some(v);
             }
         }
-        self.globals.get(name)
+        self.globals.get(name).or_else(|| {
+            if !path::IS_WIN || !matches!(name, "SystemRoot" | "SYSTEMROOT" | "ComSpec" | "COMSPEC" |
+                "ProgramFiles" | "PROGRAMFILES" | "ProgramData" | "PROGRAMDATA" | "UserProfile" |
+                "USERPROFILE" | "LocalAppData" | "LOCALAPPDATA" | "AppData" | "APPDATA" | "WinDir" | "WINDIR") {
+                return None;
+            }
+            self.globals.iter().find(|(k,v)| v.exported && k.eq_ignore_ascii_case(name)).map(|(_,v)| v)
+        })
     }
 
     /// Follow nameref hops, returning `None` if a circular name reference is detected.
@@ -1531,6 +1554,9 @@ impl Shell {
     }
 
     fn set_scalar_mode(&mut self, name: &str, val: String, global: bool, append: bool) -> Result<(), String> {
+        let val = if path::IS_WIN && name == "PATH" && self.opts.shopt_enabled("posix_path") {
+            path::path_style(&val, true)
+        } else { val };
         if !global && self.is_circular_ref(name) {
             return Err(format!("warning: {}: circular name reference", name));
         }
@@ -2386,7 +2412,14 @@ impl Shell {
                 crate::builtins::note_other_reader();
                 let line_opt = read_one_stdin_line(io);
                 let eof = match line_opt {
-                    Some(raw) => {
+                    Some(mut raw) => {
+                        if first_line && (raw.starts_with(&[0xff, 0xfe]) || raw.starts_with(&[0xfe, 0xff])) {
+                            while let Some(line) = read_one_stdin_line(io) { raw.extend(line); }
+                            match script_text(raw) {
+                                Ok(text) => return self.run_source_incremental(&text, io, true, false, None),
+                                Err(msg) => { self.errmsg(io, msg); return Ok(126); }
+                            }
+                        }
                         let mut s = encode_raw_vec(raw);
                         if first_line {
                             first_line = false;
@@ -2784,6 +2817,7 @@ impl Shell {
         if !crate::fast::is_stateless_applet(name, &argv[1..]) {
             return Ok(None);
         }
+        if self.opts.strict_line_endings && matches!(name.as_str(), "awk" | "gawk" | "sed") { return Ok(None); }
         let tz = crate::fast::applet_ctx(self, name.as_str(), &[]);
         Ok(Some((argv, tz)))
     }
@@ -2791,6 +2825,8 @@ impl Shell {
     /// Run a single pure in-memory pipeline stage (`&[u8]` -> `Vec<u8>`) without OS pipes or threads.
     /// Returns `None` if the applet or its arguments require files, external env, or fallback.
     pub fn try_run_in_mem_stage(&self, name: &str, args: &[String], input: &[u8], io: &Io) -> Option<(Vec<u8>, i32)> {
+        if self.opts.strip_data_cr() && matches!(name, "awk" | "gawk" | "sed")
+            && input.contains(&b'\r') { return None; }
         let ctx = crate::fast::applet_ctx(self, name, &[]);
         match name {
             "tr" => Some(match crate::applets::text::tr_in_mem(args, input, io) {
@@ -7507,6 +7543,7 @@ impl Shell {
             if let Some(f) = find_exe(&p, exe_extensions(lookup_ext().as_deref())) {
                 return Resolved::Path(f);
             }
+            if plain_script(&p) { return Resolved::Path(p); }
             if let Some(cmd) = win_unix_bin_cmd(&name_dec) {
                 cmd
             } else {
@@ -7753,6 +7790,7 @@ impl Shell {
             apply_env(&mut cmd, k, v);
         }
         if is_applet {
+            if self.opts.strict_line_endings { cmd.env("FLASH_SH_STRICT_PIPE", "1"); }
             cmd.env("FLASH_SH_APPLET", "1");
             cmd.env_remove("FLASH_SH_ENCODED");
         } else if is_self_shell {
@@ -10363,10 +10401,44 @@ fn native_extension(ext: &str) -> bool {
     ["exe", "com", "bat", "cmd", "ps1"].iter().any(|s| s.eq_ignore_ascii_case(ext))
 }
 
+pub fn script_text(bytes: Vec<u8>) -> Result<String, &'static str> {
+    if bytes.starts_with(&[0xff, 0xfe]) || bytes.starts_with(&[0xfe, 0xff]) {
+        let err = "invalid UTF-16 script";
+        if bytes.len() % 2 != 0 { return Err(err); }
+        let little = bytes[0] == 0xff;
+        let words = bytes[2..].chunks_exact(2).map(|w| {
+            if little { u16::from_le_bytes([w[0],w[1]]) } else { u16::from_be_bytes([w[0],w[1]]) }
+        });
+        let text: String = char::decode_utf16(words).collect::<Result<_, _>>().map_err(|_| err)?;
+        if text.contains('\0') { return Err(err); }
+        Ok(encode_raw_vec(text.into_bytes()))
+    } else {
+        let mut text = encode_raw_vec(bytes);
+        if text.starts_with('\u{feff}') { text.remove(0); }
+        Ok(text)
+    }
+}
+
+// Only explicitly addressed extensionless files and shell scripts qualify.
+// Never turn arbitrary data on PATH into a command.
+fn plain_script(p: &std::path::Path) -> bool {
+    if !path::IS_WIN || p.extension().is_some_and(|e| !["sh","bash","fsh"].iter().any(|x| e.eq_ignore_ascii_case(x)))
+        || !p.is_file() { return false; }
+    let Ok(file) = File::open(p) else { return false };
+    // Bound speculative reads of unknown binaries before falling back.
+    let mut bytes = Vec::new();
+    if file.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes).is_err()
+        || bytes.len() > 16 * 1024 * 1024 { return false; }
+    if bytes.starts_with(b"MZ") || bytes.starts_with(b"\x7fELF") || bytes.starts_with(b"PK\x03\x04") { return false; }
+    let Ok(text) = script_text(bytes) else { return false };
+    !has_raw_bytes(&text) && !text.contains('\0') && !text.trim().is_empty()
+}
+
 fn shebang_line(p: &std::path::Path) -> Option<String> {
     let mut buf = [0; 1024];
     let n = File::open(p).ok()?.read(&mut buf).ok()?;
     let bytes = &buf[..n];
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     let line = bytes.strip_prefix(b"#!")?.split(|&b| b == b'\n').next()?;
     if n == buf.len() && !bytes.contains(&b'\n') {
         return None;
@@ -10438,6 +10510,10 @@ fn native_command(
             }
             cmd = Command::new(interp);
             cmd.args(args).arg(p);
+        } else if plain_script(p) {
+            cmd = Command::new(self_exe()?);
+            cmd.arg(p);
+            own_script = true;
         } else {
             cmd = Command::new(p);
         }

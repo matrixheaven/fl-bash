@@ -94,6 +94,7 @@
 | shopt | `noexpand_translation` | off | `-s/-u` | 部分 | `translation.rs、expand.rs` | 跨平台 | `rust/s41_offline_translations_and_fallback` | 仅UTF-8单数消息 | 命中本地 MO 译文时，开启后原样保留变量，关闭后展开简单变量 |
 | shopt | `nullglob` | off | `-s/-u` | 完整 | `expand.rs/nullglob` | 跨平台 | `rust/s55_full_behaviors` | 表内无已知差异 | 无匹配时 `set -- absent_s02*; echo $#` 从 1 变为 0 |
 | shopt | `patsub_replacement` | on | `-s/-u` | 完整 | `expand.rs/patsub_replacement` | 跨平台 | `rust/s55_full_behaviors` | 表内无已知差异 | `x=abc; echo "${x/b/[&]}"` 开时打印 a[b]c，关时打印 a[&]c |
+| shopt | `posix_path` | off | `-s/-u` | 部分 | `path.rs/path_style` | Windows | `interop/s63_s66_scripts` | 仅标量 PATH | 开启后转换为冒号列表，关闭恢复本机格式 |
 | shopt | `progcomp` | on | `-s/-u` | 部分 | `interactive/programmable.rs/progcomp` | Windows | `pty/aliases` | 仅支持部分补全规范 | 注册 `complete -W 'a b' demo` 后输入 demo 和空格，Tab 出现自定义候选 |
 | shopt | `progcomp_alias` | on | `-s/-u` | 部分 | `interactive/completion.rs` | Windows | `pty/aliases` | 限字面别名链64层 | Windows 下简单别名继承原命令补全并计入固定参数 |
 | shopt | `promptvars` | on | `-s/-u` | 部分 | `interactive/prompt.rs/promptvars` | Windows | `pty/editing` | 仅简单变量 | `PS1='$USER> '` 开时展开变量，受提示符实现范围限制 |
@@ -158,4 +159,4 @@
 - `interactive-comments` 和 `interactive_comments` 共享状态，同时反映到 `SHELLOPTS` 和 `BASHOPTS`。曾关闭该选项又依赖行尾注释的交互配置应恢复 `shopt -s interactive_comments`。要传字面井号请引用 `'#'`。已解析的同一行不追溯修改，非交互脚本始终识别注释。
 - 以前 `set -p` 会静默成功，`shopt -s restricted_shell` 可能显示已受限。现在启动参数 `-p`、`-r`、`--restricted`、`-o privileged`、`-O restricted_shell` 和以 rbash 文件名启动都在运行用户命令前返回 2。运行中 `set` 拒绝时返回 2，`shopt` 返回 1。脚本如需隔离必须使用宿主权限控制并在失败时停止。仅为复原关闭状态可用 `set +p` 和 `shopt -u restricted_shell`。
 
-[黑盒回归](../tests/compat_regressions.rs)中 `s25_option_support` 核对全部 77 个入口的查询结果。 `s02_option_inventory_matches_both_startup_modes` 核对两种启动方式的完整选项列表和默认值。`s02_option_round_trips` 逐项核对可写入口，noexec 通过启动时切换验证。`s55_behavior_registry` 检查 77 项的测试函数及平台登记，完整项通过四组行为测试覆盖。终端和文件系统的未测范围见第五批记录。
+[黑盒回归](../tests/compat_regressions.rs)中 `s25_option_support` 核对全部 78 个入口的查询结果。 `s02_option_inventory_matches_both_startup_modes` 核对两种启动方式的完整选项列表和默认值。`s02_option_round_trips` 逐项核对可写入口，noexec 通过启动时切换验证。`s55_behavior_registry` 检查 78 项的测试函数及平台登记，完整项通过四组行为测试覆盖。终端和文件系统的未测范围见第五批记录。

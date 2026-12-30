@@ -3525,6 +3525,7 @@ impl<'a> LineSource<'a> {
             match entry {
                 None => {
                     if let Some(f) = stdin.take() {
+                        let f = super::pipe_text::Lines::new(f, self.sep == b'\n');
                         self.cur_name = name;
                         self.cur = Some(Box::new(BufReader::with_capacity(64 * 1024, f)));
                         return Ok(true);
@@ -9491,7 +9492,8 @@ pub fn run_with_env(
     }
 
     let mut unterminated_out = false;
-    let r = match if has_non_stdin_dev_fd {
+    let text_pipe = sep == b'\n' && stdin_f.as_ref().is_some_and(super::pipe_text::active);
+    let r = match if has_non_stdin_dev_fd || text_pipe {
         None
     } else {
         try_fast_subst(&cmds, quiet, sep, &fast_inputs, stdin_f.as_ref().and_then(|f| f.try_clone().ok()), &mut out, io, false)

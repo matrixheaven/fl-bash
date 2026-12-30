@@ -52,8 +52,16 @@ options:
   --doctor [--json]  report the native environment without launching programs
   --json             emit JSON output for --check=read-only
   --applets          list built-in commands (coreutils/grep/sed/find/xargs)
+  --doctor --tools   list migration tools and their sources
   --version          print version
 ";
+
+fn decode_script(bytes: Vec<u8>, name: &str) -> String {
+    shell::script_text(bytes).unwrap_or_else(|msg| {
+        eprintln!("flash-sh: {name}: {msg}");
+        std::process::exit(126)
+    })
+}
 
 fn main() {
     #[cfg(windows)]
@@ -98,10 +106,14 @@ fn main() {
     let mut arg = args.next();
     if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
         let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {
+            (Some("--doctor"), Some("--tools"), None) => {
+                doctor::tools();
+                return;
+            }
             (Some("--doctor"), None, None) => false,
             (Some("--doctor"), Some("--json"), None) | (Some("--doctor=json"), None, None) => true,
             _ => {
-                eprintln!("Usage: fsh --doctor [--json]");
+                eprintln!("Usage: fsh --doctor [--json|--tools]");
                 std::process::exit(2);
             }
         };
@@ -262,11 +274,11 @@ fn main() {
                 eprintln!("flash-sh: stdin: {}", shell::io_err_text(&e));
                 std::process::exit(2);
             }
-            shell::encode_raw_vec(buf)
+            decode_script(buf, "stdin")
         } else {
             let script_arg = arg.unwrap();
             match std::fs::read(path::resolve(&sh.cwd, &script_arg)) {
-                Ok(b) => shell::encode_raw_vec(b),
+                Ok(b) => decode_script(b, &script_arg),
                 Err(e) => {
                     eprintln!("flash-sh: {}: {}", script_arg, shell::io_err_text(&e));
                     std::process::exit(2);
@@ -321,7 +333,7 @@ fn main() {
             call_line: 0,
         });
         match std::fs::read(path::resolve(&sh.cwd, &sh.arg0)) {
-            Ok(b) => shell::encode_raw_vec(b),
+            Ok(b) => decode_script(b, &sh.arg0),
             Err(e) => {
                 eprintln!("flash-sh: {}: {}", sh.arg0, shell::io_err_text(&e));
                 std::process::exit(127);
@@ -341,7 +353,7 @@ fn run_bash_env(sh: &mut Shell, io: &mut Io) {
         if let Some(env_path) = sh.get_str("BASH_ENV").filter(|s| !s.is_empty()) {
             let p = path::resolve(&sh.cwd, &env_path);
             if let Ok(b) = std::fs::read(&p) {
-                let env_src = shell::encode_raw_vec(b);
+                let env_src = decode_script(b, &env_path);
                 let env_src = env_src.strip_prefix('\u{feff}').unwrap_or(&env_src);
                 sh.source_depth += 1;
                 let result = sh.run_source_mode(env_src, io, true);
@@ -486,7 +498,7 @@ fn run_standby() -> ! {
     let Some(timeout_ms) = read_u64(&mut stdin) else { std::process::exit(2); };
     let Some(cwd) = read_str(&mut stdin, 64 * 1024, &mut frame_rem, None) else { std::process::exit(2); };
     let Some(cmd_buf) = read_bytes(&mut stdin, 64 * 1024 * 1024, &mut frame_rem, None) else { std::process::exit(2); };
-    let cmd = shell::encode_raw_vec(cmd_buf);
+    let cmd = decode_script(cmd_buf, "standby");
     let Some(env_count) = read_u32(&mut stdin) else { std::process::exit(2); };
     if env_count > 65536 {
         std::process::exit(2);

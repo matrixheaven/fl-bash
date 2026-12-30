@@ -2,6 +2,7 @@
 //! Most run in-process via `crate::fast::try_run` (zero Windows process-spawn overhead);
 //! commands that spawn children or are invoked externally via `FLASH_SH_APPLET=1` enter here.
 pub mod awk;
+pub mod pipe_text;
 pub mod diff;
 pub mod find;
 pub mod fs_ops;
@@ -14,9 +15,10 @@ pub mod sums;
 pub mod sys_ops;
 pub mod text;
 pub mod workflow;
+mod interop;
 pub mod xargs;
 
-const BUILTIN_APPLETS: &str = "awk base64 basename cat chmod cmp comm cp cut cygpath date diff dirname dos2unix du egrep env expand expr fgrep find fold gawk grep head hostname install join jq ln ls md5sum mkdir mktemp mv nl nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
+const BUILTIN_APPLETS: &str = "awk base64 basename cat chmod cmp comm cp cut cygpath date diff dirname dos2unix du egrep env envsubst expand expr fgrep find fold gawk grep gunzip gzip head hostname install join jq ln ls md5sum mkdir mktemp mv nl nohup nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
 
 /// Applets that only stand in when the real program is not on PATH (a minimal jq must never
 /// shadow a real one). `FLASH_SH_JQ=builtin` forces flash-sh's own.
@@ -27,7 +29,7 @@ pub fn path_first(name: &str) -> bool {
 pub fn has(name: &str) -> bool {
     matches!(
         name,
-        "awk" | "base64" | "basename" | "cat" | "chmod" | "cmp" | "comm" | "cp" | "cut" | "cygpath" | "date"
+        "envsubst" | "nohup" | "gzip" | "gunzip" | "awk" | "base64" | "basename" | "cat" | "chmod" | "cmp" | "comm" | "cp" | "cut" | "cygpath" | "date"
             | "diff" | "dirname" | "du" | "egrep" | "env" | "expand" | "expr" | "fgrep" | "find" | "fold"
             | "gawk" | "grep" | "head" | "install" | "join" | "jq" | "ln" | "ls" | "md5sum" | "mkdir"
             | "mktemp" | "mv" | "nl" | "nproc" | "od" | "paste" | "printenv" | "readlink" | "realpath" | "rm"
@@ -149,6 +151,7 @@ fn env_locale_cat(cat: &str) -> Option<String> {
 }
 
 pub fn env_applet_ctx(name: &str) -> Option<String> {
+    if name == "chmod" { return std::env::var("FLASH_SH_CHMOD_COMPAT").ok(); }
     if matches!(name, "date" | "touch") {
         std::env::var("TZ").ok()
     } else if name == "du" {
@@ -202,6 +205,11 @@ pub fn env_applet_ctx(name: &str) -> Option<String> {
 
 /// Entry point in the applet process. `args[0]` is the applet name.
 pub fn run(args: Vec<String>) -> i32 {
+    let strict = std::env::var_os("FLASH_SH_STRICT_PIPE").is_some();
+    std::env::remove_var("FLASH_SH_STRICT_PIPE");
+    pipe_text::scoped(strict, || run_inner(args))
+}
+fn run_inner(args: Vec<String>) -> i32 {
     let name = args[0].as_str();
     let io = crate::shell::Io::from_std();
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -216,6 +224,7 @@ pub fn run(args: Vec<String>) -> i32 {
         "find" => find::main(rest.to_vec()),
         "xargs" => xargs::main(rest.to_vec()),
         "jq" => jq::main(rest.to_vec()),
+        "envsubst" | "nohup" | "gzip" | "gunzip" => interop::run(name, rest),
         "timeout" => {
             crate::proc::init_applet_tree();
             let mut sh = crate::shell::Shell::new("timeout", vec![]);

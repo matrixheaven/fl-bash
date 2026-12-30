@@ -11356,13 +11356,14 @@ fn s55_behavior_registry() {
         assert!(!cols[9].is_empty() && !cols[10].is_empty(), "{line}");
         let (suite, case) = cols[8].trim_matches('`').split_once('/').unwrap();
         let (source, keyword) = match suite {
+            "interop" => (include_str!("interop_v23.rs"), "fn"),
             "rust" => (include_str!("compat_regressions.rs"), "fn"),
             "shell" => (include_str!("conformance/semantics_v22.py"), "def"),
             "pty" => (include_str!("windows/partial_v22.py"), "def"),
             "win" => (include_str!("windows/interactive_v22.py"), "def"),
             _ => panic!("{line}"),
         };
-        assert_eq!(cols[7] == "Windows", matches!(suite, "pty" | "win"), "{line}");
+        assert_eq!(cols[7] == "Windows", matches!(suite, "pty" | "win" | "interop"), "{line}");
         let signature = format!("{keyword} {case}(");
         assert!(source.lines().any(|s| s.starts_with(&signature)), "{line}");
         if cols[5] == "完整" {
@@ -11371,7 +11372,7 @@ fn s55_behavior_registry() {
                 | "s02_interactive_comments_shared_state" | "s02_shift_verbose_preserves_parameters"), "{line}");
         }
     }
-    assert_eq!((names.len(), full), (77, 20));
+    assert_eq!((names.len(), full), (78, 20));
 }
 
 #[test]

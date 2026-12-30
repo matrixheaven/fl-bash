@@ -11,7 +11,9 @@ A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) wr
 
 This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
-The source version is **2.2.0**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP-v1.0.md#v14) for interactive and Bash semantics.
+The source version is **2.3.0**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP-v1.0.md#v14) for interactive and Bash semantics.
+
+See [2.3 migration notes](docs/ROADMAP-v2.3.md) for native PATH, text pipes, permission mapping and UTF-16 scripts. Run `fsh --doctor --tools` to inspect tool sources.
 
 Set `FSH_MODERN=all` in `~/.fshrc` to enable the optional Windows editor features. Highlighting, history suggestions, completion menus, Git status, bracketed paste, terminal integration, and background output redraw can also be enabled individually. See the [configuration guide](docs/MODERN_TERMINAL.md) for host profiles and limits.
 
@@ -234,5 +236,5 @@ pwsh -File winsuite/run.ps1 -FlashSh target/release/flash-sh.exe -NoBench
 ## License & Third-Party Notices
 
 - `flash-sh` is licensed under the [MIT License](./LICENSE).
-- See [NOTICE](./NOTICE), [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md), and [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt) for the 19 third-party crates linked in the Windows x64 binary and their licenses. `Cargo.lock` lists 20 third-party crates including Unix-only `libc`.
+- See [NOTICE](./NOTICE), [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md), and [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt) for the 24 third-party crates linked in the Windows x64 binary and their licenses. `Cargo.lock` lists 25 third-party crates including Unix-only `libc`.
 - See [SECURITY.md](./SECURITY.md) for the process-isolation model and vulnerability reporting, and [CHANGELOG.md](./CHANGELOG.md) for release history.

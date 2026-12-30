@@ -172,7 +172,7 @@ fn octal(s: &str) -> Option<u32> {
     u32::from_str_radix(s, 8).ok().filter(|&m| m <= 0o7777)
 }
 
-pub fn chmod(args: &[String], io: &Io, cwd: &Path) -> i32 {
+pub fn chmod(args: &[String], io: &Io, cwd: &Path, compat: bool) -> i32 {
     let args = if args.first().is_some_and(|a| a == "--") {
         &args[1..]
     } else {
@@ -180,7 +180,7 @@ pub fn chmod(args: &[String], io: &Io, cwd: &Path) -> i32 {
     };
     if args.first().is_some_and(|a| a == "--help") {
         return if io.out("Usage: chmod MODE [--] FILE...
-Accepts an octal mode or a+w/a-w. Windows supports only the regular file read-only attribute (444/666 or a-w/a+w).
+Accepts an octal mode, a+w/a-w or +x/u+x/a+x. Windows accepts +x without changing ACLs. FLASH_SH_CHMOD_COMPAT=1 also maps 644/755 to writable. Windows supports only the regular file read-only attribute (444/666 or a-w/a+w).
 ") { 0 } else { 141 };
     }
     let Some(m) = args.first() else {
@@ -197,11 +197,13 @@ Accepts an octal mode or a+w/a-w. Windows supports only the regular file read-on
         return 1;
     }
     let bits = octal(m);
-    if bits.is_none() && !matches!(m.as_str(), "a+w" | "a-w") {
-        err_msg(io, "chmod", "expected an octal mode or a+w/a-w");
+    let add_exec = matches!(m.as_str(), "+x" | "u+x" | "a+x");
+    if !add_exec && bits.is_none() && !matches!(m.as_str(), "a+w" | "a-w") {
+        err_msg(io, "chmod", "expected an octal mode, a+w/a-w or +x/u+x/a+x");
         return 1;
     }
-    if path::IS_WIN && bits.is_some_and(|m| !matches!(m, 0o444 | 0o666)) {
+    let compat = matches!(bits, Some(0o644 | 0o755)) && compat;
+    if path::IS_WIN && !compat && bits.is_some_and(|m| !matches!(m, 0o444 | 0o666)) {
         err_msg(io, "chmod", "this Unix mode cannot be enforced with Windows ACLs; use a-w/a+w for the read-only attribute");
         return 1;
     }
@@ -215,7 +217,11 @@ Accepts an octal mode or a+w/a-w. Windows supports only the regular file read-on
                     Some(bits) => bits,
                     None => {
                         let prev = mode(&fs::metadata(&p)?);
-                        if m == "a+w" {
+                        if add_exec {
+                            prev | match m.as_str() {
+                                "u+x" => 0o100, "a+x" => 0o111, _ => 0o111 & !crate::umask::override_mask().unwrap_or_else(crate::umask::process_umask)
+                            }
+                        } else if m == "a+w" {
                             prev | 0o222
                         } else {
                             prev & !0o222
@@ -232,6 +238,7 @@ Accepts an octal mode or a+w/a-w. Windows supports only the regular file read-on
                         "only regular non-reparse files support this attribute change",
                     ));
                 }
+                if add_exec { return Ok(()); }
                 let mut perms = meta.permissions();
                 perms.set_readonly(bits == Some(0o444) || m == "a-w");
                 fs::set_permissions(p, perms)

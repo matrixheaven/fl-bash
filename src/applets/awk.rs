@@ -4180,7 +4180,7 @@ enum OutStream {
 }
 
 enum AwkRd {
-    File(std::io::BufReader<std::fs::File>),
+    File(std::io::BufReader<super::pipe_text::Lines>),
     Mem(std::io::Cursor<Vec<u8>>),
 }
 
@@ -4349,7 +4349,9 @@ struct AwkInput {
 }
 
 impl AwkInput {
-    fn new(f: std::fs::File, cap: usize) -> Self {
+    fn new(f: std::fs::File, cap: usize) -> Self { Self::open(f, cap, false) }
+    fn open(f: std::fs::File, cap: usize, lf: bool) -> Self {
+        let f = super::pipe_text::Lines::new(f, lf);
         Self {
             rd: AwkRd::File(std::io::BufReader::with_capacity(cap, f)),
             pending: String::new(),
@@ -10745,7 +10747,8 @@ impl<'a> Interp<'a> {
                 return Ok(true);
             }
             if let Some(h) = opened {
-                self.cur = Some(AwkInput::new(h, 256 * 1024));
+                let lf = cfg!(windows) && self.sget_slot(self.sp.rs).as_str() == "\n";
+                self.cur = Some(AwkInput::open(h, 256 * 1024, lf));
                 self.file_active = true;
                 return Ok(true);
             }

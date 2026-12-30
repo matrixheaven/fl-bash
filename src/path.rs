@@ -185,6 +185,12 @@ pub fn native_to_posix_w(s: &str, win: bool) -> String {
     s.replace('\\', "/")
 }
 
+pub fn path_style(v: &str, posix: bool) -> String {
+    crate::shell::split_windows_path_list(v).iter().map(|p|
+        if posix { native_to_posix_w(p, true) } else { to_native(p).replace('/', "\\") }
+    ).collect::<Vec<_>>().join(if posix { ":" } else { ";" })
+}
+
 pub fn to_native(s: &str) -> String {
     let decoded = decode_native_path(s);
     posix_to_native_w(&decoded, IS_WIN, None)
@@ -613,8 +619,25 @@ pub fn convert_env_val_with_env(k: &str, v: &str, no_pathconv: bool, excl: Optio
     if !IS_WIN || no_pathconv || v.is_empty() || arg_conv_excluded(v, false, excl) {
         return v.to_string();
     }
-    if k.eq_ignore_ascii_case("PATH")
-        || k.eq_ignore_ascii_case("PWD")
+    if k.eq_ignore_ascii_case("PATH") {
+        // Native PATHs are common. Avoid parsing them on each spawn.
+        if !v.contains('/') && !v.split(';').any(|p| p.bytes().enumerate().any(|(i,c)| c == b':' && i != 1)) {
+            return v.to_owned();
+        }
+        // A pipeline thread keeps at most one conversion. /tmp follows
+        // the process temp directory and is deliberately not cached.
+        if v.contains("/tmp") || v.len() > 32768 { return path_style(v, false); }
+        thread_local! {
+            static LAST: std::cell::RefCell<(String,String)> = const {
+                std::cell::RefCell::new((String::new(),String::new()))
+            };
+        }
+        return LAST.with_borrow_mut(|entry| {
+            if entry.0 != v { *entry = (v.to_owned(), path_style(v, false)); }
+            entry.1.clone()
+        });
+    }
+    if k.eq_ignore_ascii_case("PWD")
         || k.eq_ignore_ascii_case("OLDPWD")
         || k.eq_ignore_ascii_case("HOME")
         || k.eq_ignore_ascii_case("SHLVL")

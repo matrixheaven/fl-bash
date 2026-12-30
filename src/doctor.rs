@@ -61,6 +61,18 @@ fn vt_output() -> bool {
     io::stdout().is_terminal() && std::env::var("TERM").is_ok_and(|t| t != "dumb")
 }
 
+pub fn tools() {
+    let sh = shell::Shell::new("fsh", vec![]);
+    for name in ["gzip", "gunzip", "nohup", "envsubst", "openssl", "perl", "bzip2",
+                 "xz", "patch", "jq", "python", "node", "npm", "cmd.exe"] {
+        match sh.resolve_command(name) {
+            shell::Resolved::Applet => println!("{name}\tbuiltin"),
+            shell::Resolved::Path(p) => println!("{name}\texternal\t{}", p.display()),
+            _ => println!("{name}\tmissing\tadd its trusted bin directory to PATH or FLASH_SH_TOOLS"),
+        }
+    }
+}
+
 pub fn run(json: bool) -> io::Result<i32> {
     let program = std::env::current_exe()?;
     let cwd = std::env::current_dir()?;

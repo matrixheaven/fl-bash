@@ -742,7 +742,8 @@ impl Shell {
             argv.extend(args);
             let broken = crate::shell::PIPE_BROKEN.with(|b| b.replace(false));
             let ctx = crate::fast::applet_ctx(self, cmd, &[]);
-            let st_opt = crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2);
+            let st_opt = crate::applets::pipe_text::scoped(self.opts.strict_line_endings, ||
+                crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2));
             crate::shell::flush_out();
             crate::shell::PIPE_BROKEN.with(|b| b.set(broken));
             drop(io2);
@@ -974,7 +975,8 @@ impl Shell {
         argv.extend(args1);
         let broken = crate::shell::PIPE_BROKEN.with(|b| b.replace(false));
         let ctx = crate::fast::applet_ctx(self, cmd1, &[]);
-        let st_opt = crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2);
+        let st_opt = crate::applets::pipe_text::scoped(self.opts.strict_line_endings, ||
+                crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2));
         crate::shell::flush_out();
         crate::shell::PIPE_BROKEN.with(|b| b.set(broken));
         drop(io2);
