@@ -2,9 +2,10 @@ fl-bash / flash-sh
 Copyright (c) 2026 LarryE135
 
 flash-sh is licensed under the MIT License (see LICENSE in this repository).
-Source code: https://github.com/LarryE135/fl-bash
+Source code: https://github.com/matrixheaven/fl-bash
+Upstream: https://github.com/LarryE135/fl-bash (v1.2.3)
 
-Windows x64 binaries built from these sources (`flash-sh.exe`, target `x86_64-pc-windows-gnu`) statically link
+Windows x64 binaries built from these sources (MSVC and GNU) statically link
 24 permissive open-source Rust crates with an MIT license option,
 covering regex matching (`regex`, `regex-automata`, `regex-syntax`, `aho-corasick`, `memchr`),
 gzip compression (flate2, miniz_oxide, crc32fast, adler2, simd-adler32),

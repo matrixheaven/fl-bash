@@ -1,15 +1,15 @@
 # fl-bash（`flash-sh`）
 
-[CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) · [上游发行版](https://github.com/LarryE135/fl-bash/releases) ·
+[CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) · [本项目发行版](https://github.com/matrixheaven/fl-bash/releases) ·
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **简体中文** | [English](./README.en.md)
 
-[fsh 路线图 v2.2 · 选项行为与完善计划](./docs/ROADMAP-v2.2.md) · [历版路线图](./docs/ROADMAP.md)
+[源码构建](#快速开始) · [2.3 迁移指南](docs/ROADMAP-v2.3.md) · [Shell 选项](docs/SHELL-OPTIONS.md) · [历版路线图](docs/ROADMAP.md) · [更新日志](CHANGELOG.md)
 
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell**（`flash-sh`）。支持原生交互终端，也可运行脚本、CLI 和 AI Agent 工具调用。无需安装 Git Bash、WSL 或 MSYS2。
 
-本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立私有仓库。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
+本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立项目。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
 
 当前源码版本为 **2.3.0**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。Windows 原生工具新增 `stat`、`chmod`、`install`、`rev`、换行转换和路径转换。运行 `fsh --doctor --json` 可检查 PATH 冲突、终端和可选依赖。Windows 的权限映射和 PowerShell 脚本运行条件见 [v1.5 支持范围](docs/ROADMAP-v1.0.md#v15)。交互与 Bash 语义见 [v1.4 兼容矩阵](docs/ROADMAP-v1.0.md#v14)。
 
@@ -17,13 +17,13 @@
 
 启用可选终端功能时，在 `~/.fshrc` 设置 `FSH_MODERN=all`。高亮、历史建议、补全菜单、Git 状态、粘贴保护、终端集成和后台输出重绘都可单独开关。参见[配置与限制](docs/MODERN_TERMINAL.md)。
 
-从 [v2.0.0 正式版](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) 下载 Windows x64 压缩包。参见 [安装与迁移指南](docs/RELEASE_CANDIDATE.md)，可用独立的 `fsh.exe` 试用、升级和回退。Windows 版使用 MSVC x64，并保留现有 Bash 入口。
+如需 **2.3.0**，请从源码构建。从 [v2.0.0 正式版](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) 下载 Windows x64 压缩包。参见 [安装与迁移指南](docs/RELEASE_CANDIDATE.md)，可用独立的 `fsh.exe` 试用、升级和回退。Windows 版使用 MSVC x64，并保留现有 Bash 入口。
 
 ---
 
 ## 核心特性
 
-- **单文件静态产物**：`x86_64-pc-windows-gnu` 目标静态链接 **19 个**宽松许可（MIT / Apache-2.0 / Unlicense）Rust crate，零 uutils / ICU4X / MinGW 运行时 DLL，也不链接任何网络 DLL。
+- **单文件程序**。Windows 构建静态链接 [24 个 Rust 依赖](THIRD_PARTY_LICENSES.md)，包含 gzip 支持。
   - v2.0 采用标准 MSVC x64 构建（`cargo build --release --locked`），静态链接 Visual C++ 运行库。
   - Nightly `build-std` 体积优化构建（`BUILD_STD=1 ./build-dist.sh`）：**3.12 MiB**（`v1.2.3` 实测 `3,276,800 B`）
 - **高兼容 Bash 语法子集**：增量逐行解析、管道、重定向、Heredoc 与 Here-string、进程替换 `<(cmd)`、命令替换 `$(...)`、参数展开（`${var:-x}` / `${#v}` / `${v%x}` / `${v//a/b}` / `${v:1:2}` / `${v@a}`）、算术展开 `$((...))`、索引与关联数组、函数与 `local` / `readonly -f` / `export -f`、`alias` / `unalias` / `BASH_ALIASES`、`[[ ]]` 与 `=~` 正则、`trap`、`set -euo pipefail`、`shopt`、`read`（无过读管道/文件）、`mapfile` / `readarray`、`eval`、`source`、`getopts`、`time` 及流式 `-s` 标准输入。
@@ -33,7 +33,7 @@
 - **Windows 优先体验与进程隔离**：
   - 自动双向路径转换（`/c/x` ↔ `C:\x`、路径列表 `/c/a:/d/b` → `C:\a;D:\b`、`~`、`/tmp`、`/dev/null`、`/dev/zero`、`/dev/urandom`、`/dev/stdin`/`/dev/stdout`/`/dev/stderr`，并兼容 `MSYS_NO_PATHCONV=1` / `MSYS2_ARG_CONV_EXCL` 与常见 `/bin/*`、`/usr/bin/*` 命令映射）。
   - Windows Job Object 整树回收：前台命令结束、`--timeout` 超时、Ctrl+C 或父进程退出时自动清理全部遗留子孙进程，防止 `$(...)` / 管道被孤儿进程占管卡死。若前台脚本需要启动并在返回后继续存活的后台服务（如 `.cmd` 内 `start /b`），可设置 `FLASH_SH_KEEP_DESCENDANTS=1`（支持父进程环境、`export` 或单条命令前缀 `FLASH_SH_KEEP_DESCENDANTS=1 ./start.cmd`），或直接使用 Bash 后台语法 `cmd &`。
-  - **行尾（CRLF）约定**：`sed` 与 `awk` 默认遵循 Linux/GNU 字节精确语义（`\r` 视为行内容而不静默剥离，确保 `sed -i` 不会破坏 Windows CRLF 文件原有行尾、且跨平台行为一致）；处理 CRLF 文本时可按需显式使用 `tr -d '\r'`、`sed 's/\r$//'` 或 `awk -v RS='\r?\n'`。
+  - **Windows 换行处理**。2.3 的 `sed` 和 `awk` 默认行模式将管道中的 CRLF 视为一个换行。用 `shopt -s strict_line_endings` 保留 CR。`sed -i` 原地编辑保留文件原有行尾。
   - 预热待命单次执行模式（`--standby`：`FSHR` 就绪握手 + `FSH1` 帧协议，并将命令 stdin 重定向到 `NUL` / `/dev/null`），在保持每条命令独立 OS 进程隔离的前提下显著压低 Windows 冷启动开销。
   - 静态只读分析与 AST 检查（`--check=read-only [--json]` / `--inspect`）：直接复用真实 `flash-sh` 解析器在不执行命令的前提下提供默认拒绝（fail-closed）的只读判定与结构化 JSON 摘要（供上层 Agent 审批层使用，非 OS 沙箱，边界见 [SECURITY.md](./SECURITY.md)）。
 
@@ -118,10 +118,10 @@
 
 ### 构建并运行 `fsh.exe`（Windows x64）
 
-在 PowerShell 7 中运行以下命令。构建使用 Rust stable 的 Windows MSVC 工具链和 Visual Studio C++ Build Tools。克隆私有仓库前，请通过 GitHub CLI 登录有访问权限的账号。
+在 PowerShell 7 中运行以下命令。构建使用 Rust stable 的 Windows MSVC 工具链和 Visual Studio C++ Build Tools。
 
 ```powershell
-gh repo clone matrixheaven/fl-bash
+git clone https://github.com/matrixheaven/fl-bash.git
 Set-Location fl-bash
 cargo build --release --locked
 Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe

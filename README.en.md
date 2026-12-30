@@ -1,15 +1,15 @@
 # fl-bash (`flash-sh`)
 
-[CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) · [Upstream releases](https://github.com/LarryE135/fl-bash/releases) ·
+[CI](https://github.com/matrixheaven/fl-bash/actions/workflows/ci.yml) · [Releases](https://github.com/matrixheaven/fl-bash/releases) ·
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 [简体中文](./README.md) | **English**
 
-[fsh roadmap v2.2 · Shell option behavior and follow-up work (Chinese)](./docs/ROADMAP-v2.2.md) · [Roadmap archive](./docs/ROADMAP.md)
+[Build from source](#quick-start) · [2.3 migration guide](docs/ROADMAP-v2.3.md) · [Shell options](docs/SHELL-OPTIONS.md) · [Roadmaps](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust. It supports native interactive terminals, scripts, and CLI and AI agent workloads. It requires no Git Bash, WSL, or MSYS2.
 
-This standalone private repository is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
+This independently maintained project is based on [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3. The upstream interpreter powers the `fl-bash` plugin in [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets) (DeepSeek Harness).
 
 The source version is **2.3.0**. Interactive Windows sessions support Unicode editing, programmable Tab completion, Emacs and Vi keybindings, cooperative job control, and streaming process substitution. Run the development build at `target\release\flash-sh.exe` or use `fsh.exe` for a standalone installation. Native Windows tools now include `stat`, `chmod`, `install`, `rev`, line-ending filters, and path conversion. Run `fsh --doctor --json` to inspect PATH conflicts, terminal state, and optional dependencies. See the [v1.5 support notes](docs/ROADMAP-v1.0.md#v15) for Windows permissions and PowerShell script requirements, and the [v1.4 compatibility matrix](docs/ROADMAP-v1.0.md#v14) for interactive and Bash semantics.
 
@@ -17,13 +17,13 @@ See [2.3 migration notes](docs/ROADMAP-v2.3.md) for native PATH, text pipes, per
 
 Set `FSH_MODERN=all` in `~/.fshrc` to enable the optional Windows editor features. Highlighting, history suggestions, completion menus, Git status, bracketed paste, terminal integration, and background output redraw can also be enabled individually. See the [configuration guide](docs/MODERN_TERMINAL.md) for host profiles and limits.
 
-Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0). Use the [installation guide](docs/RELEASE_CANDIDATE.md) to try, upgrade, or roll back the standalone `fsh.exe`. The Windows release uses MSVC x64 and leaves existing Bash entries in place.
+Build from source for **2.3.0**. Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0). Use the [installation guide](docs/RELEASE_CANDIDATE.md) to try, upgrade, or roll back the standalone `fsh.exe`. The Windows release uses MSVC x64 and leaves existing Bash entries in place.
 
 ---
 
 ## Highlights
 
-- **Single static binary** with **19** permissively licensed Rust crate dependencies on `x86_64-pc-windows-gnu`. It requires no uutils, ICU4X, MinGW runtime DLLs, or network DLLs.
+- **Single executable**. Windows builds statically link [24 Rust dependencies](THIRD_PARTY_LICENSES.md), including gzip support.
   - The v2.0 release uses the standard MSVC x64 build (`cargo build --release --locked`) and statically links the Visual C++ runtime.
   - Nightly `build-std` size-optimized build (`BUILD_STD=1 ./build-dist.sh`): **3.12 MiB** (`3,276,800 B` in `v1.2.3`)
 - **Bash-compatible subset**: incremental line-by-line parsing, pipelines, redirections, heredocs & here-strings, process substitution `<(cmd)`, command substitution `$(...)`, parameter expansion (`${var:-x}`, `${#v}`, `${v%x}`, `${v//a/b}`, `${v:1:2}`, `${v@a}`), arithmetic `$((...))`, indexed & associative arrays, functions & `local` / `readonly -f` / `export -f`, `alias` / `unalias` / `BASH_ALIASES`, `[[ ]]` with `=~`, `trap`, `set -euo pipefail`, `shopt`, `read` (peek + deferred-drain without over-reading pipes/files), `mapfile` / `readarray`, `eval`, `source`, `getopts`, `time`, and streaming `-s` stdin.
@@ -33,7 +33,7 @@ Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/f
 - **Windows-first ergonomics & process isolation**:
   - Automatic POSIX/Windows path bridging (`/c/x` ↔ `C:\x`, colon-separated path lists `/c/a:/d/b` → `C:\a;D:\b`, `~`, `/tmp`, `/dev/null`, `/dev/zero`, `/dev/urandom`, `/dev/stdin`/`/dev/stdout`/`/dev/stderr`), with `MSYS_NO_PATHCONV=1` / `MSYS2_ARG_CONV_EXCL` opt-out and `/bin/*` / `/usr/bin/*` fallback mapping.
   - Windows Job Object process-tree cleanup on foreground command exit, `--timeout`, Ctrl+C, or parent death to prevent orphaned grandchildren from hanging `$(...)` or pipelines. To keep detached descendants started by a foreground script (e.g. `start /b` inside a `.cmd` wrapper), set `FLASH_SH_KEEP_DESCENDANTS=1` (via parent env, `export`, or per-command `FLASH_SH_KEEP_DESCENDANTS=1 ./start.cmd`), or launch directly with Bash background syntax `cmd &`.
-  - **CRLF line endings**: `sed` and `awk` intentionally follow Linux/GNU byte-exact semantics (`\r` is kept as part of the line so `sed -i` never silently rewrites CRLF source files to LF and cross-platform behavior stays identical); for CRLF input, strip explicitly with `tr -d '\r'`, `sed 's/\r$//'`, or `awk -v RS='\r?\n'`.
+  - **Windows line endings**. In 2.3, line-oriented `sed` and `awk` treat CRLF as one newline on pipes. Use `shopt -s strict_line_endings` to keep CR. In-place `sed -i` edits preserve file line endings.
   - Pre-warmed one-shot worker mode (`--standby`, with `FSHR` readiness handshake + `FSH1` frame protocol and stdin redirected to `NUL` / `/dev/null`) to cut repeated Windows cold-start latency while preserving full per-command OS process isolation.
   - Static fail-closed read-only & AST inspection (`--check=read-only [--json]`, `--inspect`): uses the real `flash-sh` parser without executing commands to emit read-only verdicts and structured JSON AST summaries for agent approval layers (advisory classifier only, not an OS sandbox; see [SECURITY.md](./SECURITY.md)).
 
@@ -118,10 +118,10 @@ End-to-end round-trip over the `FSHR` + `FSH1` pipe frame protocol (same per-com
 
 ### Build and Run `fsh.exe` (Windows x64)
 
-Run the following in PowerShell 7 with the stable Rust Windows MSVC toolchain and Visual Studio C++ Build Tools installed. Sign in to GitHub CLI with an account that can access this private repository before cloning.
+Run the following in PowerShell 7 with the stable Rust Windows MSVC toolchain and Visual Studio C++ Build Tools installed.
 
 ```powershell
-gh repo clone matrixheaven/fl-bash
+git clone https://github.com/matrixheaven/fl-bash.git
 Set-Location fl-bash
 cargo build --release --locked
 Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
