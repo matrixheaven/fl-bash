@@ -15,7 +15,8 @@ DOCS = ("LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md", "THIRD_PARTY_LICENSE_TEX
         "CHANGELOG.md", "README.md", "README.en.md", "SECURITY.md", "docs/RELEASE_CANDIDATE.md",
         "docs/compat/remaining-diffs.md", "docs/MODERN_TERMINAL.md", "docs/ROADMAP.md",
         "docs/ROADMAP-v1.0.md", "docs/ROADMAP-v2.0.md", "docs/ROADMAP-v2.1.md",
-        "docs/ROADMAP-v2.2.md", "docs/ROADMAP-v2.3.md", "docs/SHELL-OPTIONS.md")
+        "docs/ROADMAP-v2.2.md", "docs/ROADMAP-v2.3.md", "docs/ROADMAP-v2.4.md",
+        "docs/SHELL-OPTIONS.md")
 TARGETS = {"x86_64-pc-windows-msvc": "fsh.exe", "x86_64-unknown-linux-gnu": "flash-sh"}
 
 
