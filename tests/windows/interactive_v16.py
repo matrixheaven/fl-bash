@@ -482,6 +482,37 @@ def paste_and_integration(exe, root):
     print("bracketed paste, cancellation, foreground handoff and both OSC profiles")
 
 
+def suggestion_cursor(exe, root):
+    (root / "history").write_text("whoami\n")
+    for mode in ("all", "suggest"):
+        with Console.open([exe, "--norc"], root, environment(root, mode), columns=80) as c:
+            prompt(c)
+            start = len(raw(c))
+            c.keys(b"who")
+            c.expect(b"ami", plain=True)
+            # Include asynchronous highlight updates and consecutive deletes.
+            for _ in range(8):
+                for key in (b"\x7f", b"\x7f", b"h", b"o"):
+                    c.keys(key)
+                    time.sleep(.025)
+            c.keys(b"\x7f\x7fho" * 8)
+            c.keys(b"\x1b[D")
+            time.sleep(.1)
+            frames = raw(c)[start:]
+            # ConPTY may end a frame by showing the cursor, or leave it
+            # visible until the next frame hides it. Neither transition
+            # should occur at the suggestion's end before repositioning.
+            bad = re.search(rb"ami(?:\x1b\[[0-9;]*[Km])*\x1b\[\?25[hl]", frames)
+            assert not bad, (mode, frames[max(0, bad.start()-50):bad.end()+50])
+            # Insert at wh|o and check the actual command, without accepting ami.
+            c.keys(b"X\x01echo \r")
+            line(c, "whXo")
+            prompt(c)
+            send(c, "exit 0")
+            assert c.exit_code() == 0
+    print("history cursor during repeated Backspace and Left")
+
+
 def suggestions(exe, root):
     env = environment(root, "suggest")
     env.update(FSH_THEME="none", HISTIGNORE="*private-suggestion*")
@@ -740,7 +771,7 @@ def output(exe, root):
 
 def main():
     exe = str(Path(sys.argv[1]).resolve(strict=True))
-    tests = {test.__name__: test for test in (defaults, semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestions, menu, git_status, notifications, output)}
+    tests = {test.__name__: test for test in (defaults, semantics, words, history, expansion, multiline, highlight, paste_and_integration, suggestion_cursor, suggestions, menu, git_status, notifications, output)}
     for name in sys.argv[2:] or tests.keys():
         with tempfile.TemporaryDirectory(prefix=f"fsh-v16-{name}-") as path:
             tests[name](exe, Path(path))

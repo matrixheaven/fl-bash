@@ -481,6 +481,10 @@ impl Screen<'_> {
             out.push_str(&std::mem::take(&mut self.marker));
             self.prompt.clone_from(&prompt.styled);
         }
+        // Wrapped previews and measured clusters need multiple writes.
+        // Preserve an already hidden cursor and restore visibility on return.
+        let preview = self.decorated || decor.ghost.is_some() || !decor.menu.is_empty();
+        let mut hidden = None;
         let mut color = "";
         for (at, g, next) in clusters {
             let start = if end.wraps(g, width) {
@@ -498,6 +502,7 @@ impl Screen<'_> {
                 // Console hosts can charge cells for combining marks and ZWJ
                 // sequences differently. Keep the cluster intact and use the
                 // column the host actually moved to for the rest of this draw.
+                if preview && hidden.is_none() { hidden = self.console.hide_cursor(); }
                 self.console.write(&out);
                 out.clear();
                 let (column, live_row) = self.console.cursor_position();
@@ -542,6 +547,27 @@ impl Screen<'_> {
             }
             if i == decor.selected && decor.colors.is_some() { out.push_str("\x1b[0m"); }
         }
+        let target = self.layout.binary_search_by_key(&line.cursor, |s| s.byte)
+            .map_or(end, |i| self.layout[i].cursor);
+        // Don't expose the end of a suggestion between WriteConsoleW and
+        // a cursor query. A short single-row edit needs only one write.
+        if reuse && shown.row == 0 && shown.col < width && target.row == 0
+            && (decor.ghost.is_some() || line.cursor != line.text.len())
+        {
+            let before_move = out.len();
+            Self::move_to(&mut out, shown, target);
+            if Console::fits_one_write(&out) {
+                self.console.write(&out);
+                self.end = end;
+                self.shown = shown;
+                self.pos = target;
+                return;
+            }
+            out.truncate(before_move);
+        }
+        let _hidden = hidden.or_else(|| {
+            if preview { self.console.hide_cursor() } else { None }
+        });
         self.console.write(&out);
         let (live_column, live_end_row) = self.console.cursor_position();
         let at_end_without_preview = line.cursor == line.text.len()
@@ -560,8 +586,7 @@ impl Screen<'_> {
         }
         self.end = end;
         self.shown = shown;
-        self.pos = self.layout.binary_search_by_key(&line.cursor, |s| s.byte)
-            .map_or(end, |i| self.layout[i].cursor);
+        self.pos = if at_end_without_preview { end } else { target };
         if !at_end_without_preview {
             out.clear();
             Self::move_to(&mut out, Position { row: live_end_row, col: live_column }, Position {

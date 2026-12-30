@@ -296,7 +296,32 @@ pub(super) mod win {
         cursor: Option<CONSOLE_CURSOR_INFO>,
     }
 
+    const WRITE_UNITS: usize = 256;
+
+    pub struct HiddenCursor<'a>(&'a Console);
+
+    impl Drop for HiddenCursor<'_> {
+        fn drop(&mut self) {
+            self.0.write("\x1b[?25h");
+        }
+    }
+
     impl Console {
+        pub fn fits_one_write(text: &str) -> bool {
+            // UTF-8 byte count is an upper bound on UTF-16 units.
+            text.len() <= WRITE_UNITS
+        }
+
+        pub fn hide_cursor(&self) -> Option<HiddenCursor<'_>> {
+            let fd = &self.error.as_ref()?.0;
+            let mut info = CONSOLE_CURSOR_INFO::default();
+            if unsafe { GetConsoleCursorInfo(handle(fd), &mut info) } == 0 || info.bVisible == 0 {
+                return None;
+            }
+            self.write("\x1b[?25l");
+            Some(HiddenCursor(self))
+        }
+
         pub fn new(io: &Io) -> Option<Self> {
             let input = io.get_fd(0)?.clone();
             let input_mode = mode(handle(&input))?;
@@ -536,7 +561,7 @@ pub(super) mod win {
     }
 
     pub(in crate::interactive) fn write_wide(h: HANDLE, text: &str) -> bool {
-        let mut units = [0; 256];
+        let mut units = [0; WRITE_UNITS];
         let mut len = 0;
         let flush = |units: &[u16]| {
             let mut n = 0;
