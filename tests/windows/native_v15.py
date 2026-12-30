@@ -409,7 +409,11 @@ test ! -e work
                                            ("cd absent", sub, "child"), ("popd", cwd, "parent")]:
             c.keys(command.encode() + b"\r")
             c.expect(b"check-" + directory.name.encode() + b">", plain=True)
-            c.keys(b"printf '%s' unique-\t > observed\r")
+            # Ordinary input cancels an outstanding menu query. Wait for
+            # the unique filename to be inserted before typing redirection.
+            c.keys(b"printf '%s' unique-\t")
+            c.expect(suffix.encode(), plain=True)
+            c.keys(b" > observed\r")
             c.expect(b"check-" + directory.name.encode() + b">", plain=True)
             observed = directory / "observed"
             assert observed.read_bytes() == ("unique-" + suffix).encode()
