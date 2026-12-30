@@ -393,7 +393,8 @@ fn console_attached() -> bool {
 pub fn hide_own_console_if_noninteractive() {
     use windows_sys::Win32::System::Console::{FreeConsole, GetConsoleProcessList, GetConsoleWindow};
     use windows_sys::Win32::System::Threading::{GetStartupInfoW, STARTF_USESHOWWINDOW, STARTUPINFOW};
-    if unsafe { GetConsoleWindow() }.is_null() || STD_HANDLES.into_iter().any(std_stream_is_console) {
+    // Avoid requesting a window handle from ConPTY for interactive sessions.
+    if STD_HANDLES.into_iter().any(std_stream_is_console) || unsafe { GetConsoleWindow() }.is_null() {
         return;
     }
     let mut si: STARTUPINFOW = unsafe { std::mem::zeroed() };

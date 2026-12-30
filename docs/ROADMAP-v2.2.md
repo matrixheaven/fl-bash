@@ -210,6 +210,30 @@ Ryzen 7 9850X3D、Windows 11 26300、PowerShell 7、Python 3.12.10、rustc 1.100
 | 按键 P95 ms | 15.56 | 15.56 | 15.57 | ≤ 5，超标 |
 | Win32 回显 P95 ms | 15.57 | 15.56 | 15.57 | 同机对照 |
 
+##### 2026-12-30 交互延迟复测
+
+[同机样本](compat/logs/s57-latency.json)中 `before` 为上表候选，`final` 为本轮 Release 构建（SHA-256 前缀 `cd5315ddaa871ed3`）。交互启动跳过不必要的窗口句柄查询、首次无提示钩子时的重复模式恢复和多余的宽度查询。行尾普通 ASCII 追加使用最近绘制的宽度，窗口变化事件触发重绘。撤销队列复用最旧的缓冲区，仍保留 48 步。
+
+| 宿主与测量方式 | 首屏中位 ms，前 → 后 | 按键 P95 ms，前 → 后 | 优化后 Win32 对照 P95 ms |
+|---|---:|---:|---:|
+| 系统 ConPTY，原预算 | 36.71 → 38.18 | 16.055 → 16.047 | 16.052 |
+| 独立 ConPTY 1.24.2607.10001 | 16.35 → 16.57 | 0.166 → 0.155 | 0.179 |
+
+每版每宿主预热 3 次，首屏 21 次，按键与对照各 1,000 次。另按次交换先后顺序，每版预热 3 次后各测 63 次首屏，系统为 38.38 → 38.29 ms，独立版为 16.25 → 15.87 ms。首屏变化方向随轮次波动。系统宿主两项仍超预算。独立版两项在改动前后均达标，差距主要来自宿主。测量止于输出管道，不含终端绘制到显示器的时间。空闲 60 秒两种宿主下新版 fsh 的 CPU 增量均为 0 ms，工作集中位分别为 8.07 和 4.70 MiB。非交互三轮每组 51 次，最大回退 0.86%。
+
+[分层诊断](../bench/console_delivery_windows.py)在已启动的系统 ConPTY 内由观察进程启动 fsh，轮询屏幕字符，另在外部读取同一会话的输出。21 次启动、336 键，提示符出现在缓冲区的中位耗时从 10.18 降到 9.81 ms，按键到缓冲区 P95 从 0.264 降到 0.248 ms，同批按键至管道 P95 仍为 16.05 ms。观察进程会引入开销，这组数据只用于定位。
+
+```powershell
+python bench/interactive_windows.py target/release/flash-sh.exe --control-keys 1000 --json target/system.json
+python bench/console_delivery_windows.py target/release/flash-sh.exe --json target/delivery.json
+# $dll 指向可信的微软独立版 conpty.dll，保留配套的 x64/OpenConsole.exe
+python bench/interactive_windows.py target/release/flash-sh.exe --conpty-dll $dll --control-keys 1000 --json target/standalone.json
+```
+
+独立版测试会响应宿主启动时的设备属性查询。该选项仅供基准使用，fsh 启动后沿用终端提供的宿主。Windows 通过 83 + 134 + 3 项 Rust 测试和 11 组交互脚本，覆盖窗口缩放、Unicode、100 次连续中断、36 项作业控制及终端交接。
+
+##### 第五批原始非交互和功能对照
+
 [非交互对照](../bench/verify_baseline.py)每组预热 5 次、采样 51 次，三轮交替先后顺序。各轮中位数相对发布包的变化如下。最大回退 1.84%，未触发 5% 复测线。
 
 | 工作负载 | 第一轮 | 第二轮 | 第三轮 |

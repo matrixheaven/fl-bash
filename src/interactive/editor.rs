@@ -353,7 +353,7 @@ impl Screen<'_> {
         let dirty = frame.as_ref().is_some_and(|f| f.dirty);
         if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
         let (width, row, height) = self.console.row_geometry();
-        let resized = self.width != width;
+        let resized = self.width != 0 && self.width != width;
         let start = if redraw && !dirty { self.origin_row.min(height - 1) } else { row };
         self.draw_inner(prompt, line, redraw && !dirty, decor, width, row, height);
         if let Some(frame) = &mut frame { frame.drawn(start, self.origin_row, resized); }
@@ -536,8 +536,9 @@ impl Screen<'_> {
     fn append(&mut self, c: char) -> bool {
         let frame = self.output.as_ref().map(|o| o.lock());
         if frame.as_ref().is_some_and(|f| f.dirty) { return false; }
-        if self.width != self.console.width()
-            || self.pos != self.end
+        // ENABLE_WINDOW_INPUT queues resize events, which redraw and refresh
+        // the layout. Avoid a synchronous host query for each ordinary key.
+        if self.pos != self.end
             || !c.is_ascii_graphic() && c != ' '
             || self.pos.col + 1 >= self.width
         {
@@ -599,11 +600,15 @@ enum LastEdit {
     Yank(std::ops::Range<usize>),
 }
 
-fn remember(undo: &mut Vec<Buffer>, line: &Buffer) {
-    if undo.len() >= 48 {
-        undo.remove(0);
-    }
-    undo.push(line.clone());
+fn remember(undo: &mut VecDeque<Buffer>, line: &Buffer) {
+    let mut snapshot = if undo.len() == 48 {
+        undo.pop_front().unwrap()
+    } else {
+        Buffer::default()
+    };
+    snapshot.text.clone_from(&line.text);
+    snapshot.cursor = line.cursor;
+    undo.push_back(snapshot);
 }
 
 pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, initial: &str,
@@ -626,7 +631,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
     let mut replay = VecDeque::new();
     let mut line = Buffer::default();
     line.replace(initial);
-    let mut undo = Vec::new();
+    let mut undo = VecDeque::new();
     let mut last_edit = None;
     let mut history = None;
     let mut index = None;
@@ -641,7 +646,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         console,
         pos: Position::default(),
         end: Position::default(),
-        width: console.width(),
+        width: 0, // Initialized by the first draw under the output lock.
         origin_row: 0,
         output: capture.as_ref().map(Capture::output),
         marker: settings.integration.map_or_else(String::new, |host| host.after_prompt(continued).into()),
@@ -983,7 +988,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                 continue;
             }
             (_, '\x1f') => {
-                if let Some(previous) = undo.pop() {
+                if let Some(previous) = undo.pop_back() {
                     line = previous;
                     index = None;
                 }
@@ -1083,6 +1088,21 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn undo_retains_last_48_edits_across_wraparound() {
+        let mut undo = VecDeque::new();
+        for i in 0..101 {
+            let line = Buffer { text: format!("中{i}"), cursor: 3 };
+            remember(&mut undo, &line);
+        }
+        for i in (53..101).rev() {
+            let line = undo.pop_back().unwrap();
+            assert_eq!(line.text, format!("中{i}"));
+            assert_eq!(line.cursor, 3);
+        }
+        assert!(undo.is_empty());
+    }
 
     #[test]
     fn word_moves_preserve_graphemes_and_count_repeats() {

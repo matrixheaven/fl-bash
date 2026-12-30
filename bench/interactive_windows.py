@@ -2,6 +2,7 @@
 import argparse
 import ctypes as c
 from ctypes import wintypes as w
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "windows"))
-from conpty import Console
+from conpty import Console, Host
 from classic_console import Event
 
 
@@ -109,6 +110,7 @@ def main():
         return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("flash", type=Path)
+    parser.add_argument("--conpty-dll", type=Path, help="optional trusted standalone Microsoft conpty.dll")
     parser.add_argument("--starts", type=int, default=21)
     parser.add_argument("--keys", type=int, default=1000)
     parser.add_argument("--idle-seconds", type=int, default=60)
@@ -119,6 +121,8 @@ def main():
     if min(args.starts, args.keys, args.idle_seconds) < 1 or args.control_keys < 0:
         parser.error("sample counts must be positive")
     exe = args.flash.resolve(strict=True)
+    dll = args.conpty_dll.resolve(strict=True) if args.conpty_dll else None
+    host = Host(dll)
     cpu, memory = resource_functions()
     startup, idle = [], []
     with tempfile.TemporaryDirectory(prefix="fsh-interactive-bench-") as directory:
@@ -132,7 +136,7 @@ def main():
             env.update(FSH_MODERN=args.modern, FSH_TERMINAL="windows-terminal")
 
         for i in range(args.starts + 3):
-            with Console.open([str(exe)], home, env) as session:
+            with Console.open([str(exe)], home, env, host=host) as session:
                 session.expect(rb"ready>", plain=True)
                 elapsed = (time.perf_counter() - session.started_at) * 1000
                 if i >= 3:
@@ -140,7 +144,7 @@ def main():
                 session.keys(b"exit\r")
                 assert session.exit_code() == 0
 
-        with Console.open([str(exe)], home, env) as session:
+        with Console.open([str(exe)], home, env, host=host) as session:
             session.expect(rb"ready>", plain=True)
             keys = measure_keys(session, args.keys)
             session.interrupt()
@@ -155,7 +159,7 @@ def main():
             assert session.exit_code() == 130
         if args.control_keys:
             control = [sys.executable, "-I", "-S", str(Path(__file__).resolve()), "--echo-control"]
-            with Console.open(control, home, env) as session:
+            with Console.open(control, home, env, host=host) as session:
                 session.expect(rb"ready>", plain=True)
                 control_keys = measure_keys(session, args.control_keys)
                 session.keys(b"\x04")
@@ -166,6 +170,8 @@ def main():
                   idle_seconds=args.idle_seconds, idle_cpu_ms=idle_cpu,
                   idle_working_bytes=metrics([m["working"] for m in idle]),
                   idle_private_bytes=metrics([m["private"] for m in idle]))
+    if dll:
+        report["conpty_dll_sha256"] = hashlib.sha256(dll.read_bytes()).hexdigest()
     if args.control_keys:
         report["win32_echo_control_ms"] = metrics(control_keys)
     args.json.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

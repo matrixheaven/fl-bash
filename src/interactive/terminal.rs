@@ -493,11 +493,6 @@ pub(super) mod win {
             }
         }
 
-        pub fn width(&self) -> usize {
-            self.info()
-                .map_or(80, |info| info.dwSize.X.clamp(2, 32767) as usize)
-        }
-
         pub fn column(&self) -> usize {
             self.cursor_position().0
         }

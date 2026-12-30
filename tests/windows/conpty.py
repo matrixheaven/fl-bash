@@ -42,9 +42,23 @@ def api(name, result, *args):
     return fn
 
 
-create_console = api("CreatePseudoConsole", w.LONG, Coord, handle, handle, w.DWORD, c.POINTER(handle))
-resize_console = api("ResizePseudoConsole", w.LONG, handle, Coord)
-close_console = api("ClosePseudoConsole", None, handle)
+class Host:
+    def __init__(self, dll=None):
+        library = c.WinDLL(str(dll), use_last_error=True) if dll else k
+        prefix = "Conpty" if dll else ""
+
+        def bind(action, result, *args):
+            fn = getattr(library, prefix + action + "PseudoConsole")
+            fn.restype, fn.argtypes = result, args
+            return fn
+
+        self.create = bind("Create", w.LONG, Coord, handle, handle, w.DWORD, c.POINTER(handle))
+        self.resize = bind("Resize", w.LONG, handle, Coord)
+        self.close = bind("Close", None, handle)
+        self.answer_da = dll is not None
+
+
+SYSTEM = Host()
 init_attributes = api("InitializeProcThreadAttributeList", w.BOOL, pointer, w.DWORD, w.DWORD, c.POINTER(size))
 update_attributes = api("UpdateProcThreadAttribute", w.BOOL, pointer, w.DWORD, size, pointer, size, pointer, pointer)
 delete_attributes = api("DeleteProcThreadAttributeList", None, pointer)
@@ -87,12 +101,13 @@ class Console:
 
     @classmethod
     @contextmanager
-    def open(cls, argv, cwd, env, *, columns=100, rows=25):
+    def open(cls, argv, cwd, env, *, columns=100, rows=25, host=SYSTEM):
         session = cls()
+        session.host = host
         with ExitStack() as stack:
             inputs = stack.enter_context(pipe())
             outputs = stack.enter_context(pipe())
-            check_hresult(create_console(Coord(columns, rows), inputs[0], outputs[1], 0, c.byref(session.console)))
+            check_hresult(host.create(Coord(columns, rows), inputs[0], outputs[1], 0, c.byref(session.console)))
             stack.callback(session.close_host)
             for pair, index in ((inputs, 0), (outputs, 1)):
                 win.CloseHandle(pair[index])
@@ -153,9 +168,19 @@ class Console:
             delete_attributes(storage)
 
     def _drain(self, reader):
+        handshake = self.host.answer_da
+        tail = b""
         try:
             with reader:
                 while data := reader.read(4096):
+                    # Standalone OpenConsole negotiates primary device attributes
+                    # before attaching the child. The request can span reads.
+                    if handshake:
+                        chunk = tail + data
+                        if b"\x1b[c" in chunk:
+                            self.keys(b"\x1b[?1;2c")
+                            handshake = False
+                        tail = chunk[-2:]
                     with self._changed:
                         self._output.extend(data)
                         self._changed.notify_all()
@@ -169,14 +194,14 @@ class Console:
             self.writer.write(data[start:start + 1024])
 
     def resize(self, columns, rows):
-        check_hresult(resize_console(self.console, Coord(columns, rows)))
+        check_hresult(self.host.resize(self.console, Coord(columns, rows)))
 
     def close_host(self):
         """Disconnect the pseudoconsole while its output reader is still running."""
         if self.console:
             current = self.console
             self.console = handle()
-            close_console(current)
+            self.host.close(current)
 
     def interrupt(self):
         self.keys(b"\x03")
