@@ -510,12 +510,17 @@ pub(super) mod win {
             Some((err, out))
         }
 
-        pub fn row_geometry(&self) -> (usize, usize, usize) {
-            self.info().map_or((80, 0, 25), |info| (
-                info.dwSize.X.clamp(2, 32767) as usize,
-                info.dwCursorPosition.Y.max(0) as usize,
-                info.dwSize.Y.max(1) as usize,
-            ))
+        pub fn geometry(&self) -> Option<Geometry> {
+            let info = self.info()?;
+            let size = info.dwSize;
+            let pos = info.dwCursorPosition;
+            if size.X < 2 || size.Y < 1 || !(0..size.X).contains(&pos.X) || !(0..size.Y).contains(&pos.Y) {
+                return None;
+            }
+            Some(Geometry {
+                width: size.X as usize, height: size.Y as usize,
+                row: pos.Y as usize, col: pos.X as usize,
+            })
         }
 
         fn info(&self) -> Option<CONSOLE_SCREEN_BUFFER_INFO> {
@@ -556,6 +561,14 @@ pub(super) mod win {
             len += c.encode_utf16(&mut units[len..]).len();
         }
         len == 0 || flush(&units[..len])
+    }
+
+    #[derive(Clone, Copy)]
+    pub struct Geometry {
+        pub width: usize,
+        pub height: usize,
+        pub row: usize,
+        pub col: usize,
     }
 
     pub enum Event {

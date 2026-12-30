@@ -196,6 +196,8 @@ Windows x64、NTFS、Git Bash 5.3.20。提交 `81bcb75`，本地 Release 为 4,4
 
 #### S57 · 性能与升级
 
+[终端兼容性矩阵与独立终端评估](TERMINAL-MATRIX.md)记录了恢复逐键宽度检查后的性能、缩放压力测试和光标异常恢复结果。
+
 Ryzen 7 9850X3D、Windows 11 26300、PowerShell 7、Python 3.12.10、rustc 1.100.1，`cargo build --release --locked -j 2`。同机 2.0.0 发布包 SHA-256 为 `ea68edcb8c2165dcd3a636f9b83b80bb5eeafd62efb0d9a3fe230667430e4d9a`。候选与第四批相同，复核为 `bfaaaef364179a5b95ec6178ba9740aad3044a887acf0ee18ebd81a704a744f2`。
 
 [默认 ConPTY 基准](../bench/interactive_windows.py)每轮 21 次首屏、1,000 次按键、1,000 次 Win32 对照，空闲 60 秒。下表按原始耗时判定，未扣除宿主开销。

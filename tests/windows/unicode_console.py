@@ -1,5 +1,6 @@
 """Check screen cells and cursor in an isolated Windows pseudoconsole."""
 
+import argparse
 import ctypes as c
 from ctypes import wintypes as w
 import os
@@ -10,7 +11,7 @@ import tempfile
 import traceback
 
 from classic_console import Event, Key, until
-from conpty import Console, Coord
+from conpty import Console, Coord, Host
 
 
 class Rect(c.Structure):
@@ -22,7 +23,7 @@ class Info(c.Structure):
                 ("window", Rect), ("max_size", Coord)]
 
 
-def fixture(exe, work):
+def fixture(exe, work, stress=None, compact=False):
     k = c.WinDLL("kernel32", use_last_error=True)
     k.GetStdHandle.argtypes = [w.DWORD]
     k.GetStdHandle.restype = w.HANDLE
@@ -44,7 +45,7 @@ def fixture(exe, work):
         info = Info()
         assert k.GetConsoleScreenBufferInfo(out, c.byref(info)), c.WinError(c.get_last_error())
         cells = []
-        for row in range(min(info.size.y, 10)):
+        for row in range(min(info.size.y, 12)):
             buf = c.create_unicode_buffer(info.size.x + 1)
             n = w.DWORD()
             assert k.ReadConsoleOutputCharacterW(out, buf, info.size.x, Coord(0, row), c.byref(n))
@@ -77,22 +78,34 @@ def fixture(exe, work):
     with subprocess.Popen([exe, "--noprofile", "--norc"], cwd=work, env=env) as sh:
         try:
             assert_screen("prompt", lambda w, p, r: p == (3, 0) and r[0].startswith("U> "))
+            if stress:
+                stress(work, keys, assert_screen)
+                keys("exit 0\r")
+                assert sh.wait(timeout=5) == 0
+                return
             keys("abcdefghijkl中")
             family = "👨‍👩‍👧‍👦"
             keys("e\u0301🙂" + family)
             keys("\x16\tZ")
+            # Standalone 1.24 projects multi-unit clusters as replacement
+            # cells through ReadConsoleOutputCharacterW. Also check the VT
+            # stream in the parent before moving across the cluster.
+            end = (9, 2) if compact else (1, 3)
+            z = (8, 2) if compact else (0, 3)
+            tab = (2, 2) if compact else (11, 2)
             assert_screen("width 18", lambda w, p, r: w == 18 and p[1] == 1
-                          and "中" in r[0] and r[1].startswith("e")
+                          and "中" in r[0] and (p == (9, 1) if compact else r[1].startswith("e"))
                           and r[1].rstrip().endswith("Z") and not any(s.strip() for s in r[2:]))
             (work / "resize-ready").touch()
             # Wait for the shell's redraw, since the console can reflow
             # the text before the shell has repositioned the cursor.
-            assert_screen("width 12", lambda w, p, r: w == 12 and p == (1, 3)
-                          and r[3].rstrip() == "Z")
+            assert_screen("width 12", lambda w, p, r: w == 12 and p == end
+                          and (r[2].rstrip().endswith("Z") if compact else r[3].rstrip() == "Z")
+                          and not any(s.strip() for s in r[end[1] + 1:]))
             keys(vkey=0x25)
-            assert_screen("cursor before Z after narrowing", lambda w, p, r: p == (0, 3))
+            assert_screen("cursor before Z after narrowing", lambda w, p, r: p == z)
             keys(vkey=0x25)
-            assert_screen("cursor before the tab", lambda w, p, r: p == (11, 2))
+            assert_screen("cursor before the tab", lambda w, p, r: p == tab)
             keys(vkey=0x25)
             assert_screen("cursor before the family emoji", lambda w, p, r: p == (0, 2))
             before = screen()[1]
@@ -107,13 +120,13 @@ def fixture(exe, work):
             until(lambda: screen()[1] == before, "left arrow did not return before the family emoji")
             done.touch()
             keys(vkey=0x27)
-            until(lambda: screen()[1] == (11, 3), "cursor did not pass the family emoji")
+            until(lambda: screen()[1] == (tab[0], tab[1] + 1), "cursor did not pass the family emoji")
             keys(vkey=0x27)
-            until(lambda: screen()[1] == (0, 4), "cursor did not pass the tab")
+            until(lambda: screen()[1] == (z[0], z[1] + 1), "cursor did not pass the tab")
             keys(vkey=0x27)
-            until(lambda: screen()[1] == (1, 4), "cursor did not return to the end of the line")
+            until(lambda: screen()[1] == (end[0], end[1] + 1), "cursor did not return to the end of the line")
             keys(vkey=0x25)
-            until(lambda: screen()[1] == (0, 4), "cursor did not return before Z")
+            until(lambda: screen()[1] == (z[0], z[1] + 1), "cursor did not return before Z")
             keys("\b\b\b")
             keys("Q")
             assert_screen("after deleting a tab and emoji", lambda w, p, r:
@@ -168,21 +181,29 @@ def fixture(exe, work):
 
 
 def main():
-    if len(sys.argv) == 4:
+    if len(sys.argv) == 4 and sys.argv[1] in ("--fixture", "--compact"):
         work = Path(sys.argv[3])
         try:
-            fixture(sys.argv[2], work)
+            fixture(sys.argv[2], work, compact=sys.argv[1] == "--compact")
         except Exception:
             (work / "fixture-error").write_text(traceback.format_exc(), encoding="utf-8")
             sys.exit(1)
         return
-    exe = str(Path(sys.argv[1]).resolve(strict=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("exe", type=Path)
+    parser.add_argument("--conpty-dll", type=Path)
+    args = parser.parse_args()
+    exe = str(args.exe.resolve(strict=True))
+    host = Host(args.conpty_dll.resolve(strict=True) if args.conpty_dll else None)
     with tempfile.TemporaryDirectory(prefix="fsh-unicode-") as directory:
         work = Path(directory)
-        command = [sys.executable, str(Path(__file__).resolve()), "--fixture", exe, directory]
-        with Console.open(command, work, os.environ, columns=18, rows=12) as term:
+        command = [sys.executable, str(Path(__file__).resolve()), "--compact" if args.conpty_dll else "--fixture", exe, directory]
+        with Console.open(command, work, dict(os.environ, FSH_MODERN="off"), columns=18, rows=12, host=host) as term:
             try:
                 until((work / "resize-ready").exists, "fixture ready for resize")
+                if args.conpty_dll:
+                    for cluster in ("e\u0301", "🙂", "👨‍👩‍👧‍👦"):
+                        term.expect(cluster.encode(), plain=True)
                 term.resize(12, 12)
                 until((work / "family-right-ready").exists, "fixture ready to cross family emoji")
                 output_start = len(term.raw_output())

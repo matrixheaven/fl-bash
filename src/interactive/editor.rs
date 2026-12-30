@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use super::prompt::Prompt;
 use super::terminal::{
-    win::{Console, Event},
+    win::{Console, Event, Geometry},
     Input,
 };
 use crate::shell::{Io, Shell};
@@ -103,6 +103,11 @@ struct Position {
 }
 
 impl Position {
+    fn matches(self, live: Option<Geometry>, width: usize, height: usize, origin: usize) -> bool {
+        live.is_some_and(|g| g.width == width && g.height == height
+            && g.row == origin + self.row && g.col == self.col.min(width.saturating_sub(1)))
+    }
+
     fn wraps(self, grapheme: &str, width: usize) -> bool {
         if grapheme == "\t" { return self.col == width; }
         if grapheme.contains(['\r', '\n']) { return false; }
@@ -281,6 +286,7 @@ struct Screen<'a> {
     pos: Position,
     end: Position,
     width: usize,
+    height: usize,
     origin_row: usize,
     output: Option<Arc<Output>>,
     marker: String,
@@ -340,7 +346,7 @@ impl Screen<'_> {
     }
 
     fn menu_rows(&self) -> usize {
-        self.console.row_geometry().2.saturating_sub(4).clamp(1, 5)
+        self.console.geometry().map_or(25, |g| g.height).saturating_sub(4).clamp(1, 5)
     }
 
     fn draw(&mut self, prompt: &Prompt, line: &Buffer, redraw: bool) {
@@ -352,27 +358,41 @@ impl Screen<'_> {
         let mut frame = output.as_ref().map(|o| o.lock());
         let dirty = frame.as_ref().is_some_and(|f| f.dirty);
         if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
-        let (width, row, height) = self.console.row_geometry();
-        let resized = self.width != 0 && self.width != width;
+        // Retry a transient query failure. Never reuse a partial layout
+        // after a failed read, even if the next width happens to match.
+        let live = self.console.geometry().or_else(|| self.console.geometry());
+        let (width, row, height) = match live {
+            Some(g) => (g.width, g.row, g.height),
+            None => {
+                self.layout.clear();
+                if self.width != 0 && redraw && !dirty { return; }
+                (80, 0, 25)
+            }
+        };
+        let resized = self.width != 0 && (self.width != width || self.height != height);
+        if redraw && !dirty && !self.pos.matches(live, self.width, self.height, self.origin_row) {
+            self.layout.clear();
+        }
         let start = if redraw && !dirty { self.origin_row.min(height - 1) } else { row };
         self.draw_inner(prompt, line, redraw && !dirty, decor, width, row, height);
+        if live.is_none() { self.layout.clear(); }
         if let Some(frame) = &mut frame { frame.drawn(start, self.origin_row, resized); }
     }
 
     fn move_cursor_only(&mut self, line: &Buffer) -> bool {
-        let frame = self.output.as_ref().map(|output| output.lock());
+        let output = self.output.clone();
+        let frame = output.as_ref().map(|output| output.lock());
         if frame.as_ref().is_some_and(|frame| frame.dirty) {
             return false;
         }
-        let (width, _, height) = self.console.row_geometry();
-        if width != self.width || self.origin_row >= height {
+        if !self.layout_current() {
             return false;
         }
         let Ok(index) = self.layout.binary_search_by_key(&line.cursor, |s| s.byte) else {
             return false;
         };
         let target = self.layout[index].cursor;
-        if self.origin_row.saturating_add(target.row) >= height {
+        if self.origin_row.saturating_add(target.row) >= self.height {
             return false;
         }
         let mut out = String::new();
@@ -387,6 +407,8 @@ impl Screen<'_> {
     {
         let old_width = self.width;
         let resized = old_width != width;
+        if self.height != height { self.layout.clear(); }
+        self.height = height;
         self.width = width;
         let mut out = String::new();
         let mut spans = decor.spans.iter().peekable();
@@ -533,14 +555,23 @@ impl Screen<'_> {
         }
     }
 
+    // Input may already be queued when the host reflows the buffer.
+    // Validate the cursor and both dimensions in one host round trip.
+    fn layout_current(&mut self) -> bool {
+        if !self.pos.matches(self.console.geometry(), self.width, self.height, self.origin_row) {
+            self.layout.clear();
+        }
+        !self.layout.is_empty()
+    }
+
     fn append(&mut self, c: char) -> bool {
-        let frame = self.output.as_ref().map(|o| o.lock());
+        let output = self.output.clone();
+        let frame = output.as_ref().map(|o| o.lock());
         if frame.as_ref().is_some_and(|f| f.dirty) { return false; }
-        // ENABLE_WINDOW_INPUT queues resize events, which redraw and refresh
-        // the layout. Avoid a synchronous host query for each ordinary key.
         if self.pos != self.end
             || !c.is_ascii_graphic() && c != ' '
             || self.pos.col + 1 >= self.width
+            || !self.layout_current()
         {
             return false;
         }
@@ -558,11 +589,15 @@ impl Screen<'_> {
         let output = self.output.clone();
         let mut frame = output.as_ref().map(|o| o.lock());
         let dirty = frame.as_ref().is_some_and(|f| f.dirty);
-        if self.decorated || dirty {
+        if self.decorated || dirty || !self.layout_current() {
             if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
-            let (w, row, h) = self.console.row_geometry();
-            let decor = Decor { git: self.git_label.clone(), ..Default::default() };
-            self.draw_inner(prompt, line, !dirty, &decor, w, row, h);
+            if let Some(g) = self.console.geometry().or_else(|| self.console.geometry()) {
+                let decor = Decor { git: self.git_label.clone(), ..Default::default() };
+                self.draw_inner(prompt, line, !dirty, &decor, g.width, g.row, g.height);
+            } else {
+                // Do not move relative to stale coordinates on terminal loss.
+                self.pos = self.end;
+            }
         }
         if let Some(frame) = &mut frame { frame.origin = None; frame.dirty = false; }
         let mut out = String::new();
@@ -647,6 +682,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         pos: Position::default(),
         end: Position::default(),
         width: 0, // Initialized by the first draw under the output lock.
+        height: 0,
         origin_row: 0,
         output: capture.as_ref().map(Capture::output),
         marker: settings.integration.map_or_else(String::new, |host| host.after_prompt(continued).into()),
@@ -684,7 +720,10 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
             }
             Event::Signal => return Some(Input::Signal),
             Event::Eof => return Some(Input::Eof),
-            Event::Wake | Event::Resize => {
+            event @ (Event::Wake | Event::Resize) => {
+                // A shrink followed by a grow can leave the original width
+                // but different line breaks. Repaint the full edit in that case.
+                if matches!(event, Event::Resize) { screen.layout.clear(); }
                 if let Some(session) = &mut features.session {
                     session.collect();
                     if let Some(matches) = session.take_completion(&line.text, line.cursor) {
@@ -1088,6 +1127,19 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cached_position_requires_live_geometry_and_cursor() {
+        let pos = Position { row: 1, col: 4 };
+        let g = Geometry { width: 20, height: 8, row: 3, col: 4 };
+        let valid = |live| pos.matches(live, 20, 8, 2);
+        assert!(valid(Some(g)));
+        assert!(!valid(None));
+        assert!(!valid(Some(Geometry { width: 16, ..g })));
+        assert!(!valid(Some(Geometry { height: 6, ..g })));
+        assert!(!valid(Some(Geometry { row: 2, ..g })));
+        assert!(!valid(Some(Geometry { col: 3, ..g })));
+    }
 
     #[test]
     fn undo_retains_last_48_edits_across_wraparound() {
