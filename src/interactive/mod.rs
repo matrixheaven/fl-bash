@@ -1,6 +1,6 @@
 //! Interactive input, configuration and state kept outside the script engine.
-#[cfg(windows)]
 mod completion;
+pub(crate) use completion::completion_cli;
 #[cfg(windows)]
 mod editor;
 #[cfg(windows)]

@@ -58,6 +58,9 @@ jobs:
       - name: Serial option and offline workflow regression (S55-S56)
         run: cargo test --locked -j 2 -- --test-threads=1
 
+      - name: Offline completion routing (S73-S76)
+        run: python3 tests/completions/query.py release-candidate/linux/flash-sh
+
       - name: Built-in jq test suite (181 cases)
         run: python3 tests/jq/run.py release-candidate/linux/flash-sh --expected-only
 
@@ -175,6 +178,14 @@ jobs:
             Sort-Object { [version]$_.Directory.Parent.Parent.Parent.Name } -Descending | Select-Object -First 1
           if (-not $dumpbin) { throw 'dumpbin.exe was not found' }
           python tests/release/candidate.py release-candidate/windows --from-binary target/release/flash-sh.exe --target x86_64-pc-windows-msvc --dumpbin $dumpbin.FullName
+
+      - name: Offline completion and real Tab routing (S73-S76)
+        shell: pwsh
+        run: |
+          python tests\completions\query.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests\windows\completion_v24.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify native Windows workflow (v1.5)
         run: python tests/windows/native_v15.py release-candidate/windows/fsh.exe --json native-v15.json

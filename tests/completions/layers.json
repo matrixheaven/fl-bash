@@ -1,0 +1,7 @@
+[
+  {"source":"generated","command":"git","version":"g1","subcommands":["generated"]},
+  {"source":"installed","command":"git","version":"p1","subcommands":["pack"]},
+  {"source":"user","command":"git","version":"u1","subcommands":["local"]},
+  {"source":"user","command":"ship","version":"1","subcommands":["deploy"],"value_options":["-C","--region"],"values":["eu","us"],"positions":["build:dev","中文 文件","$(touch side-effect)"]},
+  {"source":"installed","command":"ship","version":"2","enabled":false,"subcommands":["hidden"]}
+]

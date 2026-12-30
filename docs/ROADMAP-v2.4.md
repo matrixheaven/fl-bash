@@ -1,6 +1,6 @@
 # fsh 路线图 v2.4 · 命令补全与按需扩展
 
-> **设计稿 · 2026-12-30 · 下一项 [S73](#engine)**。起点为 [fsh 2.3.0](ROADMAP-v2.3.md)，源码 `3c3a16f`。S73–S99 均待实现。下文的 `--completions`、文件格式、包名和版本是接口提案。当前可用的 Tab 与 `complete` 用法见[终端指南](MODERN_TERMINAL.md#tab-和可编程补全)。
+> **第一批 S73–S76 已完成 · 2026-12-30 · 下一项 [S77](#builtin)**。起点为 [fsh 2.3.0](ROADMAP-v2.3.md)，源码 `3c3a16f`。当前开发版支持静态查询和来源诊断，见[终端指南](MODERN_TERMINAL.md#tab-和可编程补全)。S77–S99 的覆盖目标、文件格式、包名和版本仍为提案。
 
 **第一次使用就能补常用参数，想用更多命令时只装自己选的规则。** 安装 fsh 仍只需要一个程序。新增补全功能在启动、敲字、按 Tab 时都不下载内容，不扫描本机来推荐开发套件，也不把命令行、目录或历史发送出去。
 
@@ -48,10 +48,18 @@
 
 ## 第一批 · 先保证补对位置，且随时可以退回原行为
 
-- [ ] **S73 · P0　冻结 2.3 行为。** 记录版本、哈希、空 HOME、PATH、PATHEXT 与开关。当前 Windows 实测 `fsh --applets` 列 72 个入口，`compgen -A builtin` 列 62 个，跳过启动文件后 `complete -p` 为空。建立 `tests/completions/` 夹具，逐例保存输入、UTF-8 光标偏移、候选、替换范围、选定结果、argv 和禁止发生的副作用。普通 Tab 与菜单先各跑一遍。新增规则关闭时必须重现基线。
-- [ ] **S74 · P0　同一份上下文服务三个入口。** 在[现有分词器](../src/interactive/completion/context.rs)之上保留原始字节区间，再为规则解析出命令、子命令、已用选项、待填值、位置参数和 `--`。普通 Tab、菜单、离线查询共用。`COMP_WORDS` 中单列的 `=`、`:` 和 `COMP_POINT` 的字节语义不变。覆盖短选项组合、`-Cdir`、`--key=value`、盘符、UNC、管道、赋值、续行、词中光标和未闭引号。遇到不确定的替换表达式只作字面处理。
-- [ ] **S75 · P0　明确优先级并提供关闭开关。** 按下方顺序为每一对相邻来源写同名冲突测试，含显式空结果、移除、同名函数、别名循环和大小写。提议 `FSH_COMPLETIONS=off` 仅关闭新增层，`static` 禁用新增动态查询，默认 `auto`。`shopt -u progcomp` 同时跳过注册及新增命令规则，保留普通路径与命令名查找。`FSH_MODERN=off` 只关增强界面。
-- [ ] **S76 · P0　复现一次补全，解释规则来源。** 在 [main.rs](../src/main.rs) 多调用分发之后、初始化 Shell 之前加入 `fsh --completions`，保留 `fsh completions` 运行同名脚本的语义。`query --line 'git ch' --cursor 6 --json` 返回模式、替换字节区间、候选与来源。`explain git` 说明遮蔽、被拒原因、回退路径和规则版本。默认只用静态数据，允许指定离线夹具。独立进程不读取 rc，结果不包含父会话的函数和别名。会话内用 `complete -p` 核对注册。错误写 stderr，管道提前关闭不 panic。
+- [x] **S73 · P0　冻结 2.3 行为。** 记录版本、哈希、空 HOME、PATH、PATHEXT 与开关。当前 Windows 实测 `fsh --applets` 列 72 个入口，`compgen -A builtin` 列 62 个，跳过启动文件后 `complete -p` 为空。建立 `tests/completions/` 夹具，逐例保存输入、UTF-8 光标偏移、候选、替换范围、选定结果、argv 和禁止发生的副作用。普通 Tab 与菜单先各跑一遍。新增规则关闭时必须重现基线。
+- [x] **S74 · P0　同一份上下文服务三个入口。** 在[现有分词器](../src/interactive/completion/context.rs)之上保留原始字节区间，再为规则解析出命令、子命令、已用选项、待填值、位置参数和 `--`。普通 Tab、菜单、离线查询共用。`COMP_WORDS` 中单列的 `=`、`:` 和 `COMP_POINT` 的字节语义不变。覆盖短选项组合、`-Cdir`、`--key=value`、盘符、UNC、管道、赋值、续行、词中光标和未闭引号。遇到不确定的替换表达式只作字面处理。
+- [x] **S75 · P0　明确优先级并提供关闭开关。** 按下方顺序为每一对相邻来源写同名冲突测试，含显式空结果、移除、同名函数、别名循环和大小写。提议 `FSH_COMPLETIONS=off` 仅关闭新增层，`static` 禁用新增动态查询，默认 `auto`。`shopt -u progcomp` 同时跳过注册及新增命令规则，保留普通路径与命令名查找。`FSH_MODERN=off` 只关增强界面。
+- [x] **S76 · P0　复现一次补全，解释规则来源。** 在 [main.rs](../src/main.rs) 多调用分发之后、初始化 Shell 之前加入 `fsh --completions`，保留 `fsh completions` 运行同名脚本的语义。`query --line 'git ch' --cursor 6 --json` 返回模式、替换字节区间、候选与来源。`explain git` 说明遮蔽、被拒原因、回退路径和规则版本。默认只用静态数据，允许指定离线夹具。独立进程不读取 rc，结果不包含父会话的函数和别名。会话内用 `complete -p` 核对注册。错误写 stderr，管道提前关闭不 panic。
+
+### 第一批验收记录
+
+Windows 基线为已安装的 fsh 2.3.0，SHA-256 为 `afcebb0717b8ece2c409b053f4e8bfde649fa770c934f4907701681fb80a1193`。每次使用独立临时 HOME，`PATH=%SystemRoot%\System32`，`PATHEXT=.COM;.EXE;.BAT;.CMD`，清空 BASH_ENV 和 ENV，启动参数为 `--noprofile --norc`。普通 Tab 和菜单分别用 `FSH_MODERN=off`、`menu`。基线和开发版均设置 `FSH_COMPLETIONS=off`，各通过 [10 个编辑案例](../tests/completions/baseline.json) × 2 种界面。每例重置注册、启用 progcomp 和 progcomp_alias，再执行案例指定的设置。
+
+- [Windows 回放](../tests/windows/completion_v24.py) 用 `python tests/windows/completion_v24.py fsh.exe --baseline-only` 检查旧版。开发版去掉末尾开关，额外以真实参数打印程序检查规则路由、词中编辑、覆盖与回退。
+- [离线检查](../tests/completions/query.py) 用 `python tests/completions/query.py fsh.exe` 检查字节范围、上下文、来源冲突、禁用、继承、异常输入与断管。CI 在 Linux 和 Windows 执行离线检查，Windows 另跑 ConPTY。
+- 仅提供少量静态规则供验证。用户、已安装和生成来源目前由显式离线夹具模拟，交互不会扫描这些目录。完整内置覆盖从 S77 开始。
 
 ### 选择顺序与回退
 

@@ -1,0 +1,12 @@
+[
+  {"line":"probe st","setup":"complete -W \"start stop\" probe","cursor":8,"start":6,"candidates":["start","stop"],"insert":"st","argv":["st"],"forbidden":"side-effect"},
+  {"line":"probe --file=\"报.txt\" after","setup":"complete -W \"报告.txt\" probe","cursor":17,"start":13,"candidates":["报告.txt"],"insert":"\"报告","argv":["--file=报告.txt","after"],"forbidden":"side-effect"},
+  {"line":"probe build:de","setup":"complete -W dev probe","cursor":14,"start":12,"candidates":["dev"],"insert":"dev ","argv":["build:dev"],"forbidden":"side-effect"},
+  {"line":"probe nil","setup":"complete -W other probe","cursor":9,"start":6,"candidates":[],"insert":"nil","argv":["nil"],"forbidden":"side-effect"},
+  {"line":"probe rep","setup":"complete -o default -W other probe","cursor":9,"start":6,"candidates":["report.txt"],"insert":"report.txt ","argv":["report.txt"],"forbidden":"side-effect"},
+  {"line":"probe rep","setup":"complete -o bashdefault -W other probe","cursor":9,"start":6,"candidates":["report.txt"],"insert":"report.txt ","argv":["report.txt"],"forbidden":"side-effect"},
+  {"line":"probe rep","setup":"complete -W other probe; shopt -u progcomp","cursor":9,"start":6,"candidates":["report.txt"],"insert":"report.txt ","argv":["report.txt"],"forbidden":"side-effect"},
+  {"line":"pa ch","setup":"alias pa=\"probe fixed\"; complete -W choice probe","cursor":5,"start":3,"candidates":["choice"],"insert":"choice ","argv":["fixed","choice"],"forbidden":"side-effect"},
+  {"line":"probe de","setup":"complete -D -W demo","cursor":8,"start":6,"candidates":["demo"],"insert":"demo ","argv":["demo"],"forbidden":"side-effect"},
+  {"line":"probe sk","setup":"complete -W skip probe; complete -r probe","cursor":8,"start":6,"candidates":[],"insert":"sk","argv":["sk"],"forbidden":"side-effect"}
+]

@@ -1,16 +1,24 @@
 //! Completion inspects literal text and directory entries. It never expands a shell word.
+#[cfg(windows)]
 use crate::shell::{Io, Shell};
+#[cfg(windows)]
 use std::collections::BTreeMap;
 
 mod context;
+mod rules;
+mod cli;
+pub(crate) use cli::completion_cli;
+#[cfg(windows)]
 mod files;
 use context::Context;
 
+#[cfg(windows)]
 pub(super) struct Candidate {
     pub label: String,
     pub insert: String,
 }
 
+#[cfg(windows)]
 pub(super) struct Matches {
     pub start: usize,
     pub insert: String,
@@ -18,6 +26,7 @@ pub(super) struct Matches {
     pub correction: bool,
 }
 
+#[cfg(windows)]
 pub(super) fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool)
     -> Option<(usize, String, Vec<String>)>
 {
@@ -28,6 +37,7 @@ pub(super) fn complete(sh: &Shell, io: &Io, text: &str, cursor: usize, command_l
     Some((found.start, found.insert, display))
 }
 
+#[cfg(windows)]
 pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line: bool,
     cancel: Option<&std::sync::atomic::AtomicBool>,
 ) -> Option<Matches> {
@@ -45,7 +55,10 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     let files = files::Search::new(sh, &context, &text[start..cursor], cancel);
 
     let cd = command_line && context.words.first().is_some_and(|s| s == "cd") && !context.redirect;
-    // Resolve literal aliases for callbacks only. Rendering always targets
+    // Save an unregistered alias target separately: an explicit -D
+    // callback must still see the unexpanded buffer.
+    let mut target = None;
+    // Resolve literal aliases for callbacks and rules. Rendering always targets
     // the original editor buffer, including quotes and words after the cursor.
     let expanded = (|| {
         let state = sh.rare.as_ref()?;
@@ -74,6 +87,10 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             if parsed.index == 0 || parsed.command_range.end > point { break; }
             let command = parsed.words.first()?;
             if state.completion.registered(command) { return Some((line, point, parsed)); }
+            if !state.aliases.contains_key(command) {
+                target = Some((line, point));
+                return None;
+            }
             range = parsed.command_range;
             if &line[range.clone()] != command { break; }
         }
@@ -86,8 +103,10 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             line, cursor, words: &ctx.words, index: ctx.index, prefix: value, cancel, paths: &files.prefixes,
         }
     };
-    if let Some(candidates) = (command_line && !context.redirect)
-        .then(|| super::programmable::run(sh, io, request())).flatten() {
+    let registered = (command_line && !context.redirect)
+        .then(|| super::programmable::run(sh, io, request())).flatten();
+    let use_rules = registered.is_none();
+    if let Some(candidates) = registered.filter(|c| !c.fallback) {
         if cancelled() { return None; }
         let items: Vec<_> = candidates.items.into_iter().filter(|name| !name.is_empty() && !name.chars().any(char::is_control)).collect();
         let first = items.first()?;
@@ -113,6 +132,29 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             Some(Candidate { label: name, insert })
         }).collect();
         return Some(Matches { start, insert, candidates, correction: false });
+    }
+    // A substitution may contain a word break in the callback view.
+    // Only the literal argument view knows the rule's command position.
+    if use_rules && command_line && !context.redirect
+        && sh.opts.shopt_enabled("progcomp") && !cancelled()
+    {
+        let mode = sh.get_str("FSH_COMPLETIONS").unwrap_or_default();
+        if mode != "off" {
+            let disabled = sh.get_str("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
+            let policy = rules::Policy::new(&mode, &disabled);
+            let args = Context::arguments(text, cursor);
+            let mut decision = editor_rule(sh, &args, &policy);
+            if decision.source.is_empty() && decision.reason != "disabled" {
+                if let Some((line, point)) = target {
+                    decision = editor_rule(sh, &Context::arguments(&line, point), &policy);
+                }
+            }
+            let edit = decision.edit(text, cursor, &context, &args);
+            if decision.reason == "empty" { return None; }
+            if !decision.candidates.is_empty() {
+                return static_matches(&edit, &decision.candidates, cap);
+            }
+        }
     }
     let command = context.index == 0 && !context.redirect && command_line;
     let value = value.replace('\\', "/");
@@ -236,6 +278,32 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     Some(Matches { start, insert, candidates, correction: false })
 }
 
+#[cfg(windows)]
+fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy) -> rules::Decision {
+    let offset = rules::command_index(ctx);
+    let name = ctx.words.get(offset).map(String::as_str).unwrap_or("");
+    let shadowed = ctx.index > offset && (offset == 0 && sh.funcs.contains_key(name)
+        || name == "jq" && !matches!(sh.resolve_command(name), crate::shell::Resolved::Applet));
+    rules::decide(ctx, policy, &[], shadowed)
+}
+
+#[cfg(windows)]
+fn static_matches(ctx: &Context, items: &[String], cap: usize) -> Option<Matches> {
+    let first = items.first()?;
+    let mut prefix = first.as_str();
+    for item in &items[1..] {
+        let len = prefix.chars().zip(item.chars()).take_while(|(a, b)| a == b)
+            .map(|(a, _)| a.len_utf8()).sum::<usize>();
+        prefix = &prefix[..len];
+    }
+    let insert = ctx.render(prefix, false, items.len() == 1, false, false);
+    let candidates = items.iter().take(cap).map(|item| Candidate {
+        label: item.clone(), insert: ctx.render(item, false, true, false, false),
+    }).collect();
+    Some(Matches { start: ctx.start, insert, candidates, correction: false })
+}
+
+#[cfg(windows)]
 fn typo(a: &[u8], b: &[u8]) -> bool {
     let i = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let (a, b) = (&a[i..], &b[i..]);

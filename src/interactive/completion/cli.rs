@@ -1,0 +1,274 @@
+use super::{
+    rules::{self, Policy, Rule, SOURCES},
+    Context,
+};
+use crate::{
+    applets::jq::{parse_fixture, J},
+    check::push_json_str,
+};
+use std::io::{Read, Write};
+
+const USAGE:&str="Usage: fsh --completions query --line TEXT [--cursor UTF8_BYTES] [--fixture FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE] [--json]";
+
+fn string(v: &J) -> Result<String, String> {
+    match v {
+        J::Str(s) if !s.is_empty() && !s.chars().any(char::is_control) => Ok(s.to_string()),
+        _ => Err("expected non-empty text without control characters".into()),
+    }
+}
+
+fn fixture(file: &str, command: &str) -> Result<Vec<Rule>, String> {
+    let mut input = String::new();
+    std::fs::File::open(file)
+        .and_then(|f| f.take(65537).read_to_string(&mut input))
+        .map_err(|e| e.to_string())?;
+    if input.len() > 65536 {
+        return Err("fixture exceeds 64 KiB".into());
+    }
+    let J::Arr(entries) = parse_fixture(&input)? else {
+        return Err("fixture must be an array".into());
+    };
+    let mut out = Vec::new();
+    for item in entries.iter() {
+        let J::Obj(fields) = item else {
+            return Err("expected a rule object".into());
+        };
+        let mut rule = Rule {
+            enabled: true,
+            ..Rule::default()
+        };
+        for (key, v) in fields.iter() {
+            match key.as_ref() {
+                "command" => rule.command = string(v)?,
+                "source" => rule.source = string(v)?,
+                "extends" => rule.extends = Some(string(v)?),
+                "version" => rule.version = string(v)?,
+                "enabled" | "files" => {
+                    let J::Bool(b) = v else {
+                        return Err("expected boolean".into());
+                    };
+                    if &**key == "enabled" {
+                        rule.enabled = *b;
+                    } else {
+                        rule.files = *b;
+                    }
+                }
+                key => {
+                    let dst = match key {
+                        "subcommands" => &mut rule.subcommands,
+                        "options" => &mut rule.options,
+                        "value_options" => &mut rule.value_options,
+                        "values" => &mut rule.values,
+                        "positions" => &mut rule.positions,
+                        _ => return Err("unknown fixture field".into()),
+                    };
+                    let J::Arr(values) = v else {
+                        return Err("expected string array".into());
+                    };
+                    *dst = values.iter().map(string).collect::<Result<_, _>>()?;
+                }
+            }
+        }
+        if rule.command.is_empty()
+            || rule.version.is_empty()
+            || !SOURCES.contains(&rule.source.as_str())
+        {
+            return Err("fixture requires command, version and a known source".into());
+        }
+        if out.iter().any(|r: &Rule| {
+            r.source == rule.source && rules::name(&r.command) == rules::name(&rule.command)
+        }) {
+            return Err("duplicate command/source".into());
+        }
+        out.push(rule);
+    }
+    // Resolve only the requested command. Parents must be in this file
+    // and in the same layer. Never consult the filesystem for dependencies.
+    let mut resolved = Vec::new();
+    for child in out.iter().filter(|r| rules::name(&r.command) == command) {
+        let mut rule = child.clone();
+        let mut chain = vec![rules::name(&child.command)];
+        let mut current = child;
+        while let Some(parent) = &current.extends {
+            let name = rules::name(parent);
+            if chain.contains(&name) || chain.len() >= 8 {
+                return Err("cyclic inheritance or more than eight rules".into());
+            }
+            current = out
+                .iter()
+                .find(|r| r.source == child.source && r.enabled && rules::name(&r.command) == name)
+                .ok_or("missing or disabled parent rule")?;
+            chain.push(name);
+            rule.subcommands.extend_from_slice(&current.subcommands);
+            rule.options.extend_from_slice(&current.options);
+            rule.value_options.extend_from_slice(&current.value_options);
+            rule.values.extend_from_slice(&current.values);
+            rule.positions.extend_from_slice(&current.positions);
+        }
+        resolved.push(rule);
+    }
+    Ok(resolved)
+}
+
+fn json(s: &str) -> String {
+    let mut out = String::new();
+    push_json_str(&mut out, s);
+    out
+}
+
+fn array(values: &[String]) -> String {
+    format!(
+        "[{}]",
+        values.iter().map(|v| json(v)).collect::<Vec<_>>().join(",")
+    )
+}
+
+fn run(args: Vec<String>) -> Result<String, String> {
+    let mut it = args.into_iter();
+    let mut line = None;
+    let explain = match it.next().as_deref() {
+        Some("query") => false,
+        Some("explain") => {
+            let cmd = it
+                .next()
+                .filter(|s| {
+                    !s.is_empty() && !s.starts_with('-') && !s.chars().any(char::is_control)
+                })
+                .ok_or(USAGE)?;
+            line = Some(format!("{} ", super::quoted(&cmd, None, true, false)));
+            true
+        }
+        Some("--help" | "-h") if it.next().is_none() => return Ok(USAGE.into()),
+        _ => return Err(USAGE.into()),
+    };
+    let (mut cursor, mut file, mut as_json) = (None, None, false);
+    while let Some(flag) = it.next() {
+        match flag.as_str() {
+            "--line" if line.is_none() => line = Some(it.next().ok_or(USAGE)?),
+            "--cursor" if !explain && cursor.is_none() => {
+                cursor = Some(
+                    it.next()
+                        .ok_or(USAGE)?
+                        .parse::<usize>()
+                        .map_err(|_| "invalid cursor")?,
+                )
+            }
+            "--fixture" if file.is_none() => file = Some(it.next().ok_or(USAGE)?),
+            "--json" if !as_json => as_json = true,
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let line = line.ok_or(USAGE)?;
+    let cursor = cursor.unwrap_or(line.len());
+    if !line.is_char_boundary(cursor) {
+        return Err("cursor must be a UTF-8 byte boundary inside the line".into());
+    }
+    let args = Context::arguments(&line, cursor);
+    let command = args
+        .words
+        .get(rules::command_index(&args))
+        .map(|s| rules::name(s))
+        .unwrap_or_default();
+    let rules = file
+        .as_deref()
+        .map(|path| fixture(path, &command))
+        .transpose()?
+        .unwrap_or_default();
+    let mode = std::env::var("FSH_COMPLETIONS").unwrap_or_default();
+    let disabled = std::env::var("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
+    let policy = Policy::new(&mode, &disabled);
+    let ctx = Context::parse(&line, cursor);
+    let mut d = rules::decide(&args, &policy, &rules, false);
+    let edit = d.edit(&line, cursor, &ctx, &args);
+    let ranges = args
+        .ranges
+        .iter()
+        .map(|r| format!("[{},{}]", r.start, r.end))
+        .collect::<Vec<_>>()
+        .join(",");
+    let inserts: Vec<_> = d
+        .candidates
+        .iter()
+        .map(|v| edit.render(v, false, true, false, false))
+        .collect();
+    let fallback = match d.reason {
+        "matched" | "empty" => "none",
+        "command" => "commands",
+        "redirect" => "files",
+        _ if d.command == "cd" => "directories",
+        _ => "files",
+    };
+    let trace = d
+        .trace
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>();
+    if !as_json {
+        return Ok(if explain {
+            format!(
+                "{}: {} {} ({})\n{}\nfallback: {}",
+                d.command,
+                d.source,
+                d.version,
+                d.reason,
+                trace.join(", "),
+                fallback
+            )
+        } else {
+            d.candidates.join("\n")
+        });
+    }
+    let opt = |s: Option<&str>| s.map(json).unwrap_or_else(|| "null".into());
+    Ok(format!(
+        concat!(
+            "{{\"mode\":{},\"static_only\":true,\"command\":{},\"subcommand\":{},\"options\":{},",
+            "\"pending\":{},\"positionals\":{},\"end_options\":{},\"words\":{},\"index\":{},",
+            "\"arguments\":{},\"ranges\":[{}],\"argument_index\":{},",
+            "\"start\":{},\"end\":{},\"prefix\":{},\"source\":{},\"version\":{},",
+            "\"reason\":{},\"fallback\":{},\"trace\":{},\"candidates\":{},\"inserts\":{}}}"
+        ),
+        json(policy.mode),
+        json(&d.command),
+        opt(d.subcommand.as_deref()),
+        array(&d.used),
+        opt(d.pending.as_deref()),
+        array(&d.positional),
+        d.end_options,
+        array(&ctx.words),
+        ctx.index,
+        array(&args.words),
+        ranges,
+        args.index,
+        edit.start,
+        cursor,
+        json(&edit.prefix),
+        opt((!d.source.is_empty()).then_some(d.source.as_str())),
+        opt((!d.version.is_empty()).then_some(d.version.as_str())),
+        json(d.reason),
+        json(fallback),
+        array(&trace),
+        array(&d.candidates),
+        array(&inserts)
+    ))
+}
+
+pub(crate) fn completion_cli(args: Vec<String>) -> i32 {
+    let output = match run(args) {
+        Ok(o) => o,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr().lock(), "fsh --completions: {e}");
+            return 2;
+        }
+    };
+    if output.is_empty() {
+        return 0;
+    }
+    match writeln!(std::io::stdout().lock(), "{output}") {
+        Ok(()) => 0,
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => 141,
+        Err(e) => {
+            let _ = writeln!(std::io::stderr().lock(), "fsh --completions: {e}");
+            1
+        }
+    }
+}

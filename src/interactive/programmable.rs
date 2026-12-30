@@ -379,6 +379,8 @@ pub(super) struct Request<'a> {
 
 #[cfg(windows)]
 pub(super) struct Candidates {
+    // A matched but empty -o default spec skips all newer rule layers.
+    pub fallback: bool,
     pub items: Vec<String>,
     pub options: BTreeSet<String>,
 }
@@ -408,6 +410,6 @@ pub(super) fn run(sh: &Shell, io: &Io, request: Request<'_>) -> Option<Candidate
     if !spec.options.contains("nosort") { items.sort_unstable(); }
     let mut seen = BTreeSet::new();
     items.retain(|item| seen.insert(item.clone()));
-    if items.is_empty() && (spec.options.contains("default") || spec.options.contains("bashdefault")) { return None; }
-    Some(Candidates { items, options: spec.options })
+    let fallback = items.is_empty() && (spec.options.contains("default") || spec.options.contains("bashdefault"));
+    Some(Candidates { fallback, items, options: spec.options })
 }

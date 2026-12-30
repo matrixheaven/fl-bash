@@ -53,6 +53,29 @@ $endif
 
 ### Tab 和可编程补全
 
+开发版在 Windows 普通 Tab 和菜单中试用少量静态参数规则，覆盖 `git`、`cargo`、`npm`、`fsh` / `flash-sh` 和内置 `jq` 的部分用法。输入 `git chec` 按 Tab 可得到 `git checkout`。显式 `complete` 注册优先，空结果停止补全。带 `-o default` 或 `-o bashdefault` 的空结果直接走原通用补全。用 `complete -p` 查看会话注册。
+
+```bash
+# 在当前交互会话中选择一种设置
+FSH_COMPLETIONS=off                 # 回到 2.3 补全
+FSH_COMPLETIONS=static              # 只允许新增静态规则
+FSH_COMPLETIONS=auto                # 默认，目前与 static 相同
+FSH_COMPLETIONS_DISABLE='git,npm@builtin'  # 禁用 git 全部新规则和 npm 内置规则
+unset FSH_COMPLETIONS_DISABLE
+```
+
+`shopt -u progcomp` 同时跳过显式注册和新增规则，保留普通命令名和路径补全。`FSH_MODERN=off` 只关闭增强界面。要让独立子进程看到上述变量，请先 `export`。
+
+```bash
+fsh --completions query --line 'git ch' --cursor 6 --json
+fsh --completions explain git
+fsh --completions explain git --fixture tests/completions/layers.json --json
+```
+
+第一行返回 `checkout`、`cherry` 和 `cherry-pick`。替换范围为 UTF-8 字节区间 `[4,6)`，省略光标时默认行尾。`words` 保留回调分词，`arguments` 和 `ranges` 对应完整参数及原始字节区间。`inserts` 保留引用和现有后缀所需的编辑文本。独立查询不读取启动文件、父会话注册、函数和别名，也不枚举实际路径。`fallback` 说明编辑器下一步会查什么。
+
+最后一行从仓库根目录读取[离线夹具](../tests/completions/layers.json)，最多 64 KiB。按 user、installed、builtin、generated 顺序选第一份启用的规则，`trace` 列出各层状态。用 `extends` 显式继承同文件同来源的另一命令时合并列表，最多八层，版本与文件回退由子规则决定。夹具仅供诊断。输入有误返回 2，输出管道提前关闭返回 141。
+
 普通 Tab 和 `menu` 使用同一套分词与引用规则。`cd` 默认只查目录，`>`、`>>`、`<` 的文件目标跳过命令自己的补全函数。输入 `--file="报.txt"` 后把光标移到「报」后按 Tab，若唯一候选为 `报告 O'Brien.txt`，最终参数为 `--file=报告 O'Brien.txt`。已有的 `.txt`、闭引号和后面的参数都保留。路径中使用反斜杠时，回填会按引号环境转义，屏幕上的双反斜杠可以对应参数中的一个反斜杠。
 
 ```bash

@@ -53,6 +53,7 @@ options:
   --json             emit JSON output for --check=read-only
   --applets          list built-in commands (coreutils/grep/sed/find/xargs)
   --doctor --tools   list migration tools and their sources
+  --completions query|explain  inspect literal static completions without startup files
   --version          print version
 ";
 
@@ -104,6 +105,9 @@ fn main() {
     }
 
     let mut arg = args.next();
+    if arg.as_deref() == Some("--completions") {
+        std::process::exit(interactive::completion_cli(args.collect()));
+    }
     if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
         let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {
             (Some("--doctor"), Some("--tools"), None) => {

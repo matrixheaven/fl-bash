@@ -1,6 +1,6 @@
 //! Literal completion context. Offsets refer to the original UTF-8 buffer.
 //! Never evaluate substitutions while finding word boundaries.
-#[derive(Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub(super) struct Context {
     pub start: usize,
     pub command_range: std::ops::Range<usize>,
@@ -9,6 +9,8 @@ pub(super) struct Context {
     pub allow_variables: bool,
     pub words: Vec<String>,
     pub index: usize,
+    // Only populated in the rule view. Ranges include original quotes.
+    pub ranges: Vec<std::ops::Range<usize>>,
     pub redirect: bool,
     suffix: String,
     has_tail: bool,
@@ -17,6 +19,15 @@ pub(super) struct Context {
 
 impl Context {
     pub fn parse(text: &str, cursor: usize) -> Self {
+        Self::scan(text, cursor, true)
+    }
+
+    // Rules see whole arguments, callbacks keep the original word breaks.
+    pub fn arguments(text: &str, cursor: usize) -> Self {
+        Self::scan(text, cursor, false)
+    }
+
+    fn scan(text: &str, cursor: usize, breaks: bool) -> Self {
         let mut ctx = Self {
             at_end: cursor == text.len(),
             ..Self::default()
@@ -27,6 +38,8 @@ impl Context {
         let mut quote = None;
         let mut redirect = false;
         let mut assignment = false;
+        let mut literal = Vec::new();
+        let mut escaped = false;
         loop {
             let (i, c) = chars.next().unwrap_or((text.len(), '\0'));
             if i == cursor {
@@ -35,6 +48,33 @@ impl Context {
                 ctx.quote = quote;
                 ctx.index = ctx.words.len();
                 ctx.redirect = redirect || assignment;
+            }
+            // Keep substitution bodies opaque, including whitespace and
+            // pipes. A partial expression must never start another command.
+            if !breaks && i < text.len() {
+                if let Some(&end) = literal.last() {
+                    value.push(c);
+                    if escaped {
+                        escaped = false;
+                    } else if c == end {
+                        literal.pop();
+                    } else if c == '\\' && end != '\'' {
+                        escaped = true;
+                    } else if matches!(end, ')' | '}') {
+                        match c {
+                            '(' => literal.push(')'),
+                            '{' => literal.push('}'),
+                            '\'' | '"' | '\x60' => literal.push(c),
+                            _ => {}
+                        }
+                    }
+                    continue;
+                }
+                if quote != Some('\'') && (c == '\x60' || matches!(c, '(' | '{') && value.ends_with('$')) {
+                    literal.push(match c { '(' => ')', '{' => '}', _ => c });
+                    value.push(c);
+                    continue;
+                }
             }
             let separator = matches!(c, ';' | '|' | '&' | '(' | ')' | '\n');
             let redir = matches!(c, '<' | '>');
@@ -48,7 +88,7 @@ impl Context {
             {
                 assignment = true;
             }
-            let split = matches!(c, '=' | ':') && !drive && !redirect && !assignment;
+            let split = breaks && matches!(c, '=' | ':') && !drive && !redirect && !assignment;
             if i == text.len()
                 || quote.is_none() && (separator || redir || split || c.is_whitespace())
             {
@@ -65,6 +105,9 @@ impl Context {
                     if ctx.words.is_empty() {
                         ctx.command_range = start..i;
                     }
+                    if !breaks {
+                        ctx.ranges.push(start..i);
+                    }
                     ctx.words.push(std::mem::take(&mut value));
                 }
                 if i == text.len() {
@@ -75,6 +118,7 @@ impl Context {
                         break;
                     }
                     ctx.words.clear();
+                    ctx.ranges.clear();
                     redirect = false;
                 } else if redir {
                     redirect = true;
@@ -92,6 +136,13 @@ impl Context {
                 (Some(q), _) if q == c => quote = None,
                 (None, '\'' | '"') => quote = Some(c),
                 (None | Some('"'), '\\') => {
+                    if !breaks && chars.peek().is_some_and(|&(j, next)| j != cursor && next == '\n') {
+                        chars.next();
+                        if value.is_empty() && quote.is_none() {
+                            start = i + 2;
+                        }
+                        continue;
+                    }
                     // Keep native separators, including the last one. Only
                     // consume an escape if it belongs to this side of Tab.
                     if chars.peek().is_some_and(|&(j, next)| {
@@ -110,6 +161,11 @@ impl Context {
             }
         }
         ctx
+    }
+
+    // Never offer a static match that would append an unrelated suffix.
+    pub fn fits(&self, candidate: &str) -> bool {
+        candidate.strip_suffix(&self.suffix).is_some_and(|left| left.starts_with(&self.prefix))
     }
 
     // The editor replaces start..cursor only. Leave existing quotes, the

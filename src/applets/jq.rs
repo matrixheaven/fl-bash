@@ -300,6 +300,15 @@ pub enum J {
     Obj(Rc<JObj>),
 }
 
+/// Decode a bounded data fixture without invoking the jq evaluator.
+pub(crate) fn parse_fixture(input: &str) -> Result<J, String> {
+    let mut parser = Parser::new(input.as_bytes());
+    let value = parser.value(MAX_PARSE_DEPTH - 16)?;
+    parser.ws();
+    if parser.i != input.len() { return Err("trailing JSON data".into()); }
+    Ok(value)
+}
+
 impl J {
     fn num(x: f64) -> J {
         J::Num(x, None)
