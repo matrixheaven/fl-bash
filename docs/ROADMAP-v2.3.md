@@ -36,7 +36,7 @@ python -c "import subprocess; subprocess.run(['local-only-probe'], check=True)"
 - [x] **S71**　[Windows 工作流](../tests/windows/interop_v23.py)已接入 CI。直接执行、cmd.exe、Python、Node、npm 离线脚本共 30 次调用通过。另验证 gzip 双向互操作、扩展目录、编码、混合 PATH 及禁用转换。
 - [x] **S72**　Windows 11 本地 Release 为 4,518,912 字节，SHA-256 `51b3e472a8f02e9d03e97e1a398e9c1b8bbb7ac4e51d12e7552f93e38aea4394`。Rust 串行测试 84 + 134 + 4 + 3 通过。Git Bash 5.3.20 新增 5 组一致，grep 输出差异单列，v2.2 配对 29 组通过。历史固定集 490 项中原样匹配 481，路径归一后另 4，已知权限差异 3，read 换行差异 1，参考缺 jq 1，无新增差异及超时。安装器沙盒通过真实 2.2.0 升级、校验失败、锁定、中断恢复、回退与卸载测试。
 
-非交互对照使用 2.2.0，每组预热 5 次、采样 51 次，三轮交换顺序。正数表示耗时增加。
+以下性能和三宿主记录对应上面的首轮构建。非交互对照使用 2.2.0，每组预热 5 次、采样 51 次，三轮交换顺序。正数表示耗时增加。
 
 | 轮次 | -c | -lc | 管道 | 外部程序 | standby |
 |---|---:|---:|---:|---:|---:|
@@ -51,7 +51,9 @@ python -c "import subprocess; subprocess.run(['local-only-probe'], check=True)"
 | 独立 39fba271 | 16.12 | 0.17 | 4.67 | 0 |
 | 系统 | 38.45 | 16.05 | 4.66 | 0 |
 
-系统宿主首屏及按键仍超过 30 ms、5 ms 的预算。本机未提供真实 UNC 共享和符号链接创建权限。Linux 由 CI 独立验证。沿用 [正式发布验收](ROADMAP-v2.1.md#verify)，本次自动回归不替代三宿主真实输入和长时间耐久验收。
+最终构建修复了下游提前关闭管道时 `--doctor --tools` 的 panic，并添加断管测试。SHA-256 为 `afcebb0717b8ece2c409b053f4e8bfde649fa770c934f4907701681fb80a1193`，体积不变。已复跑 225 项 Rust 测试、Windows 工作流、安装器、系统与 39fba271 两个宿主的 160 次缩放及 Unicode 测试。
+
+系统宿主首屏及按键仍超过 30 ms、5 ms 的预算。本机未提供真实 UNC 共享和符号链接创建权限。GitHub Actions 因账户计费限制未能启动，本机无 Linux 环境，Linux 尚待验证。沿用 [正式发布验收](ROADMAP-v2.1.md#verify)，本次自动回归不替代三宿主真实输入和长时间耐久验收。
 
 ```powershell
 cargo test --locked -j 2 -- --test-threads=1

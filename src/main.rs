@@ -107,7 +107,11 @@ fn main() {
     if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
         let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {
             (Some("--doctor"), Some("--tools"), None) => {
-                doctor::tools();
+                if let Err(e) = doctor::tools() {
+                    if e.kind() == std::io::ErrorKind::BrokenPipe { std::process::exit(141); }
+                    eprintln!("flash-sh: --doctor --tools: {e}");
+                    std::process::exit(1);
+                }
                 return;
             }
             (Some("--doctor"), None, None) => false,

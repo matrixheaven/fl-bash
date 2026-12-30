@@ -71,6 +71,15 @@ npm.cmd --silent run probe
     report = subprocess.check_output([exe,"--doctor","--tools"],cwd=root,env=tools).decode()
     assert "patch\texternal" in report and "gzip\tbuiltin" in report and "perl\tmissing" in report, report
     assert invoke(exe,root,tools,"patch") == ref
+    # A downstream consumer such as Select-Object -First 1 can exit early.
+    reader, writer = os.pipe()
+    os.close(reader)
+    try:
+        closed = subprocess.run([exe, "--doctor", "--tools"], env=tools, cwd=root,
+                                stdout=writer, stderr=subprocess.PIPE, timeout=10)
+        assert closed.returncode in (0, 1, 141) and b"panicked" not in closed.stderr, closed
+    finally:
+        os.close(writer)
     for encoding in ("utf-16-le","utf-16-be"):
         raw = ("\ufeffecho 中文\n").encode(encoding)
         (root/"sample.sh").write_bytes(raw)
