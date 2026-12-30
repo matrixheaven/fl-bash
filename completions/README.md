@@ -1,6 +1,6 @@
 # fsh 补全规则 v1
 
-[applet 清单](applets.json) · [Shell 入口](shell.json) · [外部命令](external.json) · [构建校验器](build.rs)
+[补全包、社区来源与离线迁移](PACKAGES.md) · [applet 清单](applets.json) · [Shell 入口](shell.json) · [外部命令](external.json) · [构建校验器](build.rs)
 
 三个 JSON 数组是唯一的内置规则源。每个对象可以单独保存为 UTF-8 JSON 文件进行离线预览。开发版用以下命令从仓库根目录核对结果。
 
@@ -10,7 +10,7 @@ fsh --completions query --line 'git ch' --file completions/external.json --json
 fsh --completions query --line 'nproc --ignore=' --json
 ```
 
-`--file` 只读取显式指定的文件，限 64 KiB，必须包含匹配的规则。预览沿用内置来源标签以便逐字段对照。这里的独立包指单条 JSON 数据，不包含安装、签名和网络更新。作者工具和用户目录加载见 [S85–S86](../docs/ROADMAP-v2.4.md#local)。
+`--file` 只读取显式指定的文件，限 64 KiB，必须包含匹配的规则。预览沿用内置来源标签以便逐字段对照。单条规则的预览只读文件。托管包另含 manifest，使用 [install](PACKAGES.md) 导入。作者工具和用户目录加载见 [S85–S86](../docs/ROADMAP-v2.4.md#local)。
 
 ## 给自己的工具写补全
 

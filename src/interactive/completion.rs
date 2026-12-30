@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 mod catalog;
 mod author;
+mod packages;
 mod generate;
 mod context;
 mod rules;
@@ -36,7 +37,7 @@ impl Candidate {
     }
 
     pub fn annotation(&self) -> String {
-        if !matches!(self.source, "builtin" | "project" | "user" | "generated") { return String::new(); }
+        if !matches!(self.source, "builtin" | "project" | "user" | "generated" | "installed") { return String::new(); }
         let group = match self.kind {
             "subcommand" => "子命令",
             "option" => "选项",
@@ -384,7 +385,7 @@ fn static_matches(ctx: &Context, decision: &rules::Decision, cap: usize, cursor:
     let insert = ctx.literal(prefix, items.len() == 1);
     let candidates = items.iter().take(cap).map(|item| Candidate {
         kind: decision.category(item), description: decision.description(item).into(),
-        source: match decision.source.as_str() { "project" => "project", "user" => "user", "generated" => "generated", _ => "builtin" },
+        source: match decision.source.as_str() { "project" => "project", "user" => "user", "generated" => "generated", "installed" => "installed", _ => "builtin" },
         id: decision.id(item), range: ctx.start..cursor,
         label: item.clone(), insert: ctx.literal(item, true),
     }).collect();

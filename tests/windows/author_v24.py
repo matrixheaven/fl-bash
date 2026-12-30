@@ -1,5 +1,6 @@
 """Local completion layers in both Windows editors, verified by a native argv probe."""
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import tempfile
@@ -57,6 +58,21 @@ def check(root):
             test("ship ge", ["generated"])
             draft.unlink()
             test("ship proj", ["proj"])
+            pkg = root / "package.json"
+            manifest = dict(id="ship", command="ship", version="1.0.0", min_fsh="2.4.0", platform="all",
+                            license="MIT", author="test", tool="1", description="test", example="ship x",
+                            limits="static", group="example", format=1)
+            rule = dict(schema=1, command="ship", positions=["x managed"],
+                        tests=[dict(line="ship x", candidates=["x managed"])])
+            pkg.write_bytes(json.dumps(dict(manifest=manifest, rule=rule)).encode())
+            def manage(*flags):
+                subprocess.run([exe, "--completions", *flags], check=True, cwd=root, env=env)
+            manage("install", "--file", pkg, "--sha256", hashlib.sha256(pkg.read_bytes()).hexdigest())
+            test("ship x", ["x managed"])
+            manage("disable", "ship")
+            test("ship x", ["x"])
+            manage("enable", "ship")
+            test("ship x", ["x managed"])
             user.write_text(json.dumps(dict(schema=1, command="ship", positions=["~/literal"])))
             test("ship ~", ["~/literal"])
             user.write_text(json.dumps(row))
@@ -77,6 +93,9 @@ def check(root):
         with Console.open([exe, "--norc"], root, env) as c:
             prompt(c)
             test("ship dep", ["dep"])
+            user.unlink()
+            test("ship x", ["x"])
+            manage("remove", "ship")
             send(c, "exit 0")
             assert c.exit_code() == 0
         print("S85-S88 Windows editor passed", mode)

@@ -53,7 +53,7 @@ fn resolve(rows: &BTreeMap<String, &J>, cmd: &str) -> Result<Rule, String> {
         .rev()
         .try_fold(Rule::default(), |base, v| catalog::compile(v, cmd, base))
 }
-fn cases(v: &J, r: &Rule, run: bool) -> Result<usize, String> {
+pub(super) fn cases(v: &J, r: &Rule, run: bool) -> Result<usize, String> {
     let tests = array(v, "tests")?;
     if tests.len() > 128 {
         return Err("too many tests".into());
@@ -174,7 +174,7 @@ pub(super) fn check(file: &str, run: bool) -> Result<String, String> {
         format!("{cmd} valid")
     })
 }
-fn home() -> Option<PathBuf> {
+pub(super) fn home() -> Option<PathBuf> {
     let s = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
         .ok()?;
@@ -279,6 +279,13 @@ impl Local {
             }
             state.good.push_back((path, text));
             found.push(r);
+        }
+        if !p.blocked(cmd, "installed") {
+            match super::packages::lookup(&root, cmd) {
+                Ok(Some(rule)) => found.push(rule),
+                Err(e) => self.0.lock().unwrap().warning = Some(format!("completion {cmd}: {e}")),
+                _ => {}
+            }
         }
         found
     }

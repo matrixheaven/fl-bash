@@ -1,6 +1,6 @@
 # 第三方 Rust 组件许可清单
 
-`flash-sh` 由 Rust 源码（MIT）编译。Windows MSVC 与 GNU 构建使用同一组 24 个常规 Rust 依赖。下表另外列出 `Cargo.lock` 中仅用于 Unix 目标的 `libc`。Linux 构建不使用 `unicode-width`、`windows-link` 或 `windows-sys`。
+`flash-sh` 由 Rust 源码（MIT）编译。Windows MSVC 与 GNU 构建使用同一组 25 个常规 Rust 依赖。下表另外列出 `Cargo.lock` 中仅用于 Unix 目标的 `libc`。Linux 构建不使用 `unicode-width`、`windows-link` 或 `windows-sys`。
 
 多许可（`A OR B`）的 crate 按其中任一许可使用；发行二进制选用 MIT（有 MIT 选项时），否则 Apache-2.0。
 各 crate 所选许可的**全文与版权声明**见同目录的 [THIRD_PARTY_LICENSE_TEXTS.txt](./THIRD_PARTY_LICENSE_TEXTS.txt)。
@@ -15,6 +15,7 @@
 | crc32fast | 1.5.6 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | digest | 0.11.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
+| ed25519-compact | 2.8.0 | MIT | https://github.com/jedisct1/rust-ed25519-compact |
 | flate2 | 1.1.11 | MIT OR Apache-2.0 | https://github.com/rust-lang/flate2-rs |
 | hybrid-array | 0.4.15 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hybrid-array |
 | libc *(Unix only)* | 0.2.191 | MIT OR Apache-2.0 | https://github.com/rust-lang/libc |

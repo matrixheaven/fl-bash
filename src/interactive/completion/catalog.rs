@@ -7,6 +7,12 @@ const INDEX: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/completion.index"
 const POOL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/completion.pool"));
 const DATA: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/completion.rules"));
 
+pub(super) fn builtin_names() -> impl Iterator<Item = &'static str> {
+    INDEX
+        .chunks_exact(4)
+        .map(|b| std::str::from_utf8(token(b)).unwrap())
+}
+
 fn offset(b: &[u8]) -> usize {
     u16::from_le_bytes([b[0], b[1]]) as usize
 }

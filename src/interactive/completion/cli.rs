@@ -8,7 +8,7 @@ use crate::{
 };
 use std::io::Write;
 
-const USAGE: &str = "Usage: fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions query [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
+const USAGE: &str = "Usage: fsh --completions list | search TERM | info NAME | catalog refresh [--file JSON SIG]\n       fsh --completions install NAME[@VERSION]|@GROUP [--exclude a,b] [--offline DIR]\n       fsh --completions install (--file FILE | github:OWNER/REPO/NAME@VERSION) --sha256 HEX\n       install/update/restore options: [--dry-run] [--yes] [--switch-source]\n       fsh --completions update [NAME] | enable|disable|pin|unpin|rollback|remove NAME | prune [--dry-run]\n       fsh --completions export --lock|--bundle PATH | restore --offline DIR\n       fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions query [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
 
 pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
@@ -132,6 +132,9 @@ pub(super) fn array(values: &[String]) -> String {
 }
 
 fn run(args: Vec<String>) -> Result<String, String> {
+    if let Some(result) = super::packages::dispatch(&args) {
+        return result;
+    }
     match args.as_slice() {
         [op, k] if op == "init" => return super::author::init(k, false),
         [op, k, s] if op == "init" && s == "--save" => return super::author::init(k, true),

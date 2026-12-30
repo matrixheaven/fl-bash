@@ -12,6 +12,10 @@ Built-in safety mechanisms provided by `flash-sh`:
 
 Command approval classification (`approval: "sandboxed"` fail-closed rules, workspace boundary checks, and host tool integration) lives in the JS plugin layer at [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets/blob/main/SECURITY.md).
 
+## Completion packages
+
+Tab and startup never download rules. Explicit package downloads use the system curl and a fixed HTTPS host list. Official snapshots require the embedded Ed25519 key. Builds without a configured key reject refresh. Community assets require an independently verified SHA-256 digest. Treat offline locks as trusted inputs and protect the local store like your shell configuration. See the [v1 format and key rotation procedure](completions/PACKAGES.md).
+
 ## Reporting a Vulnerability
 
 If you discover a security issue in `flash-sh` (such as Job Object escape, `--standby` frame parsing / stdin leakage, memory safety bugs, or parser/applet denial-of-service):

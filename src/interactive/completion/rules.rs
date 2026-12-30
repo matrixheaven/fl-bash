@@ -308,13 +308,19 @@ pub(super) fn decide(
     } else {
         builtin(&d.command)
     };
+    let disabled = fixtures.iter().any(|r| {
+        r.source == "installed" && r.command == d.command && r.version.is_empty() && !r.enabled
+    });
     let mut selected = None;
     for source in SOURCES {
         let rule = fixtures
             .iter()
             .find(|r| r.source == source && name(&r.command) == d.command)
             .or_else(|| built.as_ref().filter(|r| r.source == source));
-        let state = if policy.blocked(&d.command, source) || rule.is_some_and(|r| !r.enabled) {
+        let state = if disabled && source != "user"
+            || policy.blocked(&d.command, source)
+            || rule.is_some_and(|r| !r.enabled)
+        {
             "disabled"
         } else if rule.is_none() {
             "absent"
