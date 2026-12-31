@@ -357,6 +357,15 @@ pub fn chmod(args: &[String], io: &Io, cwd: &Path, compat: bool) -> i32 {
         err_msg(io, "chmod", "missing file operand");
         return 1;
     }
+    // Reject an unrepresentable fixed mode once, before touching any operand.
+    if path::IS_WIN
+        && fixed.is_some_and(|bits| {
+            !matches!(bits, 0o444 | 0o666) && !(compat && matches!(bits, 0o644 | 0o755))
+        })
+    {
+        err_msg(io, "chmod", "this Unix mode cannot be enforced with Windows ACLs; use a-w/a+w for the read-only attribute");
+        return 1;
+    }
     let mut status = 0;
     for name in args {
         let res = path::resolve_checked(cwd, name)
@@ -397,15 +406,6 @@ fn change_mode(
         )
         .map_err(io::Error::other)?,
     };
-    if path::IS_WIN
-        && fixed.is_some()
-        && !matches!(bits, 0o444 | 0o666)
-        && !(compat && matches!(bits, 0o644 | 0o755))
-    {
-        return Err(io::Error::other(
-            "this Unix mode cannot be enforced with Windows ACLs",
-        ));
-    }
     if recursive && m.is_dir() {
         for entry in fs::read_dir(p)? {
             change_mode(&entry?.path(), spec, fixed, compat, true, true)?;

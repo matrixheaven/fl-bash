@@ -159,7 +159,9 @@ def metadata():
     run("chmod a+w a b")
     if os.name=="nt":
         run("stat -c %u a",status=1)
-        run("chmod 755 a",status=1)
+        _,err=run("chmod 755 a b",status=1)
+        assert err.count(b"chmod:")==1 and b"a-w/a+w" in err
+        assert a.stat().st_mode & stat.S_IWUSR and (root/"b").stat().st_mode & stat.S_IWUSR
         run("chmod u=rw,go=r a",status=1)
         run("chmod 755 a",FLASH_SH_CHMOD_COMPAT="1")
         run("install -D -m 755 a forbidden/file",status=1)
