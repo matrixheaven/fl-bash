@@ -23,7 +23,7 @@
 
 ## 离线覆盖与体积
 
-72 个 applet、35 个 Shell 入口、20 个外部工具共 127 个入口，含别名。用 [catalog.py](../tests/completions/catalog.py) 核对源数组、独立文件、嵌入规则和停止选项后的回退，再用 depth.py 遍历位置候选、已声明的取值及文件策略。无可用开关的 yes、expr 保留空列表。chmod 只列跨平台可接受的模式，Windows 的 755 仍需兼容开关。jq 暂不描述需要连续两个值的 `--arg`。
+72 个 applet、35 个 Shell 入口、20 个外部工具共 127 个入口，含别名。用 [catalog.py](../tests/completions/catalog.py) 核对源数组、独立文件、嵌入规则和停止选项后的回退，再用 depth.py 遍历位置候选、已声明的取值及文件策略。[Windows 原生工作流](../tests/windows/native_v15.py) 在切换目录后验证 `printf '%s' unique-` 的路径补全。原先新增的规则阻止了文件回退，现已恢复，并在格式串后停止补 `-v`。本机进程内和子进程复测通过，未测符号链接和真实 UNC。无可用开关的 yes、expr 保留空列表。chmod 只列跨平台可接受的模式，Windows 的 755 仍需兼容开关。jq 暂不描述需要连续两个值的 `--arg`。
 
 以下按加入外部数组的顺序，使用 [packed.py](../tests/completions/packed.py) 对前 10 至 20 条分别打包取差值，共 3,770 字节。字符串池共享，单项增量与顺序有关。工具本体需另行安装。
 
@@ -42,7 +42,7 @@
 
 v1 的运行时已支持嵌套动词和目录参数，内置构建校验器补齐这两项。原先 `where /r` 无法通过横杠拼写限制，现允许单斜杠选项，只有声明此类选项的作用域才将斜杠作为选项前缀。旧规则无需更新。独立库 40 个包与新增命令无重叠。ssh、pwsh、wsl、rg、rustup 仍按需安装。用 [packages.py](../tests/completions/packages.py) 验证禁用抑制、explain、pin、锁、回滚和移除，用 [author_v24.py](../tests/windows/author_v24.py) 验证显式回调优先级。
 
-Windows x64，rustc 1.100.1，锁定依赖，Release。基线重建 4,872,704 B，本轮 4,933,632 B，增加 60,928 B。索引、字符串池和规则体从 356 / 8,638 / 16,461 B 变为 508 / 14,743 / 30,774 B，净增 20,570 B。其余 40,358 B 包含引擎、链接及对齐变化。本机候选 SHA-256 为 `CC6277633F376D8E8546B01E20C94E06F3A0B5606054409EBA1AEEB44E76D5A2`。
+Windows x64，rustc 1.100.1，锁定依赖，Release。基线重建 4,872,704 B，本轮 4,933,632 B，增加 60,928 B。索引、字符串池和规则体从 356 / 8,638 / 16,461 B 变为 508 / 14,743 / 30,774 B，净增 20,570 B。其余 40,358 B 包含引擎、链接及对齐变化。本机候选 SHA-256 为 `A86DF26D59B92B6E5BEEB27E5EEE30E14CE87978B9418FFE10C67D23F3CE2249`。
 
 ## 六组冷启动和首个 Tab
 
@@ -50,12 +50,12 @@ Windows x64，rustc 1.100.1，锁定依赖，Release。基线重建 4,872,704 B�
 
 | 输入 | 字节点 | 基线 ms | 本轮 ms | 原生探针 argv，不含程序名 |
 |---|---:|---|---|---|
-| `git sta` | 7 | 43 / 16 / — | 44 / 16 / 16 | status → stash，可继续选 status |
-| `git rem` | 7 | 48 / — / — | 45 / 16 / — | rem → remote |
-| `git stash p` | 11 | 43 / — / — | 55 / 15 / 16 | stash p → stash pop，可继续选 push |
-| `cargo cl` | 8 | 43 / 16 / — | 42 / 16 / 15 | clean → clean，另可选 clippy |
-| `gh pr ch` | 8 | 50 / 16 / 15 | 47 / 16 / 15 | pr checkout，两版均可继续选 checks |
-| `curl --he` | 9 | 48 / — / — | 49 / 16 / 15 | --he → --head，另可选 --header 和 --help |
+| `git sta` | 7 | 43 / 16 / — | 52 / 16 / 16 | status → stash，可继续选 status |
+| `git rem` | 7 | 48 / — / — | 41 / 15 / — | rem → remote |
+| `git stash p` | 11 | 43 / — / — | 43 / 16 / 15 | stash p → stash pop，可继续选 push |
+| `cargo cl` | 8 | 43 / 16 / — | 42 / 16 / 16 | clean → clean，另可选 clippy |
+| `gh pr ch` | 8 | 50 / 16 / 15 | 49 / 16 / 16 | pr checkout，两版均可继续选 checks |
+| `curl --he` | 9 | 48 / — / — | 48 / 16 / 15 | --he → --head，另可选 --header 和 --help |
 
 ## 同一构建的按键对照
 

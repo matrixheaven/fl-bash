@@ -61,6 +61,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ("fsh --completions rank sh", "show"), ("fsh --completions list --line", "none"),
         ("fsh --completions provider enable git --ex", "--exe"), ("fsh --completions query --project --fi", "none"),
         ("fsh qu", "files"), ("enable -f", "none"), ("exec cmd -a", "files"), ("pushd ", "directories"),
+        ("printf '%s' unique-", "files"), ("printf -v result '%s' -v", "files"),
         ("bind -m vi-i", "vi-insert"), ("compgen -A bu", "builtin"), ("declare -a -A", "none"),
         ("grep -e x -e", "-e"), ("find . -newer ", "files"), ("sed -f ", "files"), ("awk -v ", "none"),
         ("sort --key 1 --ke", "--key"), ("xargs -a ", "files"), ("jq -f ", "files"),

@@ -480,7 +480,7 @@
   {
     "schema": 1,
     "command": "printf",
-    "files": "never",
+    "files": "paths",
     "options": [{"name": "-v", "description": "写入变量", "takes": "text"}]
   },
   {

@@ -262,6 +262,7 @@ impl Decision {
                                     | "command"
                                     | "builtin"
                                     | "source"
+                                    | "printf"
                                     | "node"
                                     | "python"
                                     | "xargs"
