@@ -15,8 +15,11 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 mod network;
+mod recommend;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_v25;
 #[cfg(test)]
 fn trust_root() -> Vec<u8> {
     tests::key().pk.to_vec()
@@ -470,6 +473,7 @@ struct Options {
     dry: bool,
     yes: bool,
     switch: bool,
+    new_only: bool,
 }
 impl Options {
     fn parse(args: &[String]) -> Result<Self> {
@@ -697,6 +701,9 @@ fn install(root: &Path, dir: &Path, idx: Index, op: &str, o: Options) -> Result<
             "install"
         };
         let shadow = user(root, k);
+        if o.new_only && (shadow || old.is_some() || catalog::builtin(k).is_some()) {
+            return Err("selection changed, rerun recommend --select".into());
+        }
         if !skip && shadow && !o.yes && !o.dry {
             return Err(format!(
                 "{k}: shadowed by user rule, use --yes to keep it and install underneath"
@@ -804,6 +811,9 @@ fn install(root: &Path, dir: &Path, idx: Index, op: &str, o: Options) -> Result<
             },
         );
     }
+    if o.new_only && o.names.iter().any(|k| user(root, k)) {
+        return Err("user rule changed, rerun recommend --select".into());
+    }
     next.commit(dir, &idx, &objects)?;
     Ok(report)
 }
@@ -812,6 +822,7 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<String>> {
     if !matches!(
         op.as_str(),
         "list"
+            | "recommend"
             | "info"
             | "search"
             | "catalog"
@@ -835,6 +846,7 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<String>> {
         let idx = Index::load(&dir)?;
         let synced = idx.synced;
         let result = match (op.as_str(), args) {
+            ("recommend", _) => recommend::run(&root, &dir, idx, args),
             ("list", []) => listing(&root, &dir, &idx, op, ""),
             ("info" | "search", [k]) => listing(&root, &dir, &idx, op, k),
             ("catalog", [sub, rest @ ..]) if sub == "refresh" => refresh(&dir, &idx, rest),

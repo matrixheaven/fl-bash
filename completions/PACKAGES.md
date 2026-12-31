@@ -73,3 +73,17 @@ fsh --completions prune
 ID、命令、文件主名必须一致，最多 64 字节。使用小写 ASCII 字母、数字、下划线、点和短横线，避开设备名、连续点、开头的点或短横线、结尾的点与可执行后缀。版本为规范三段数字。平台为 `all`、`windows` 或 `linux`。说明字符串限 256 字节，禁用控制字符。[规则语法](README.md)中仅接受 schema、command、options、files、positions、subcommands、exclusive 和 tests。至少一个声明式测试，目录贡献须含正反例。
 
 目录最多 2 MiB。顶层为 `schema: 1`、递增正整数 `sequence`、Unix 秒 `issued` 和 `expires`、撤销摘要数组 `revoked` 与 `packages`。每项含完全相同的 manifest、整数 bytes、sha256、40 位来源 commit 和发布 tag。资产名为 `<id>.json`。catalog.sig 保存对 catalog.json **原始字节**的 Ed25519 分离签名，128 位小写十六进制。拒绝过期、未来、降序和同序不同内容。撤销在本地累积，重新发布要用新版本与新摘要。公钥轮换须先经审核发布带新公钥的 fsh，再用新密钥签更高序号。旧版将拒绝新目录。密钥丢失或泄露时暂停发布，通过独立受信渠道更新程序和撤销清单。
+
+<a id="recommend"></a>
+## 发现可选补全
+
+```bash
+fsh --completions catalog refresh   # 显式联网，也可使用 refresh --file JSON SIG
+fsh --completions recommend
+fsh --completions recommend --all --json
+fsh --completions recommend --select
+```
+
+只检查已验签目录里的命令名。Windows 使用 PATHEXT，忽略空、相对、共享、链接和不可达的 PATH 项。跳过原因只按类别计数。默认显示可新增项。`--all` 可查看手写覆盖、内置、已安装、禁用、固定、撤销和不兼容项。JSON 按命令名排序，不输出本机路径。程序不会探测工具版本，tool 和 limits 描述作者核对范围。
+
+方向键移动，空格切换，Enter 预览，y 确认，Esc 取消。总量只计新增包内容，不含索引、临时文件和文件系统分配开销。索引变化后需重新选择。重定向时只列出结果，可用 `install NAME --dry-run` 预览。启动、输入和 Tab 都不触发推荐。

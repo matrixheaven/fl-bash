@@ -3,6 +3,17 @@ use std::{env, fs, process::Command, thread::sleep, time::Duration};
 fn main() {
     let delay = Duration::from_secs(3);
     if let Some(arg) = env::args().nth(1) {
+        if arg == "--list" {
+            use std::io::Write;
+            assert_eq!(env::args().nth(2).unwrap(), "--quiet");
+            std::io::stdout().write_all(&"Demo OS\r\n".encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>()).unwrap();
+            return;
+        }
+        if arg == "--host" {
+            assert!(env::args().nth(2).unwrap().starts_with(if cfg!(windows) {"npipe:"} else {"unix:"}));
+            println!("worker");
+            return;
+        }
         if arg == "child" {
             fs::write("child", std::process::id().to_string()).unwrap();
             sleep(Duration::from_millis(650));

@@ -233,6 +233,9 @@ struct State {
     warning: Option<String>,
 }
 impl Local {
+    pub(super) fn notice(&self, message: &str) {
+        self.0.lock().unwrap().warning = Some(message.into());
+    }
     pub(in crate::interactive) fn warning(&self) -> Option<String> {
         self.0.lock().unwrap().warning.take()
     }

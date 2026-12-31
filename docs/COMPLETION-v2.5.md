@@ -67,3 +67,11 @@ Windows x64，rustc 1.100.1，锁定依赖，Release。基线重建 4,872,704 B�
 | fallback | 20/28 | 26/28 | 11 | 17 | 9 | 0 / 0 |
 
 缩写中位减少 43.75%，六个精确任务的按键数逐项一致。这里测的是固定脚本策略，真人试用待记录。另测 session 与 history 的排序、取消、撤销、重启与清空，动态候选和参数值不记入偏好。使用 [底部滚屏](../tests/windows/resize_stress.py) 逐项核对四页、提示符、光标、接受与撤销，结合 [光标中间帧与延迟回调](../tests/windows/interactive_v16.py)、[刷新选择](../tests/windows/project_v24.py) 和后台输出回归。跨平台及正式发布验收沿用各自 CI 与路线图后续批次。
+
+<a id="extensions"></a>
+## 第四至第六批验收
+
+- Windows Release 为 4,976,128 字节。签名目录 catalog-1 在隔离 HOME 下通过 [推荐演练](../tests/completions/recommend.py)。用 `python tests/completions/recommend.py EXE RELEASE_DIR` 复查，目录需有有效签名和原版包。另用测试密钥验证损坏、过期、拒绝降级、事务及并发写保护。
+- [项目夹具](../tests/completions/project.py) 覆盖依赖改名、同名工作区、授权变化、远端上下文拒绝、NUL 文件名和无脚本执行。Git 使用真实程序。WSL 与 Docker 使用受控替身，尚未连接真实服务。300 ms 为子进程运行预算，输出合计 64 KiB，轮询间隔 4 ms。SSH 解析预算 100 ms。路径检查和程序指纹读取另计。Windows [编辑器](../tests/windows/project_v24.py) 两种模式均验证实参、输入取消与子进程清理，0.8 秒空闲窗口 CPU 增量 0 ms，句柄差 0。常用目录可能泄露客户名，进程名及 PID 存在泄密和复用误选风险，均未启用。
+- [独立库 a1f4710](https://github.com/matrixheaven/fsh-completions/blob/a1f47100bf070bf9dc10b663979e69fb0c01a9fb/REVIEW.md) 有 17 组、200 个候选，780 条静态用例。旧客户端和本次构建生成相同预览。独立库 Linux 离线 CI 52899145733 通过。主仓 [分组演练](../src/interactive/completion/packages/tests_v25.rs) 可将 `FSH_TEST_CATALOG` 设为含未过期 catalog.json 和各包原件的目录，执行 `cargo test tests_v25 -- --nocapture --test-threads=1`。只在测试构建使用测试签名。生产公钥和旧资产未改。
+- S123 仍缺独立贡献者走完模板提交、独立审核和正式签发。保留 catalog-1，未将 200 算入正式上架总数。

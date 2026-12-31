@@ -1,14 +1,14 @@
 use super::*;
-use std::{io::Write, process::Command};
+use std::process::Command;
 
-fn settings() -> Option<PathBuf> {
+pub(super) fn settings() -> Option<PathBuf> {
     let home = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
         .ok()?;
     let home = PathBuf::from(crate::path::to_native(&home));
     Some(local(&home)?.join(".fsh-completion-git"))
 }
-fn identity(exe: &Path) -> Option<String> {
+pub(super) fn identity(exe: &Path) -> Option<String> {
     let exe = local(exe)?;
     #[cfg(windows)]
     if !exe.extension()?.eq_ignore_ascii_case("exe") {
@@ -45,42 +45,10 @@ fn identity(exe: &Path) -> Option<String> {
     Some(format!("{}\n{name}", hex(&hash.finalize())))
 }
 
-pub(in super::super) fn provider(args: Vec<String>) -> Result<String, String> {
-    let file = settings().ok_or("expected an absolute local HOME")?;
-    match args
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>()
-        .as_slice()
-    {
-        ["disable", "git"] => {
-            if present(&file).ok_or("cannot inspect settings")? {
-                fs::remove_file(file).map_err(|e| e.to_string())?
-            }
-            Ok("git disabled".into())
-        }
-        ["enable", "git", "--exe", name] => {
-            let path = PathBuf::from(crate::path::to_native(name));
-            if !path.is_absolute() {
-                return Err("expected an absolute local executable".into());
-            }
-            let data = identity(&path).ok_or("expected an absolute local executable")?;
-            let temp = file.with_extension(format!("{}.tmp", std::process::id()));
-            let mut f = fs::File::create_new(&temp).map_err(|e| e.to_string())?;
-            let result = f.write_all(data.as_bytes()).and_then(|_| f.sync_all());
-            drop(f);
-            if let Err(e) = result.and_then(|_| fs::rename(&temp, file)) {
-                let _ = fs::remove_file(temp);
-                return Err(e.to_string());
-            }
-            Ok("git enabled".into())
-        }
-        _ => Err("expected enable git --exe ABSOLUTE_PATH or disable git".into()),
-    }
-}
-
 #[derive(Debug)]
 pub(in super::super) enum Refs {
+    Modified,
+    Stash,
     Branches,
     RemoteBranches,
     Revisions,
@@ -105,6 +73,14 @@ pub(super) fn route(d: &Decision, sub: &str, pending: Option<&str>, prefix: &str
         ("branch", None, _) if d.positional.is_empty() || has("-d") || has("--delete") => {
             Some(Branches)
         }
+        (
+            "remote get-url" | "remote set-url" | "remote rename" | "remote remove" | "remote show"
+            | "remote prune",
+            None,
+            0,
+        ) => Some(Remotes),
+        ("stash pop" | "stash apply", None, 0) => Some(Stash),
+        ("add", None, _) if !has("--pathspec-from-file") => Some(Modified),
         ("push", None, 0) => Some(Remotes),
         ("push", None, _) if prefix.contains(':') => Some(Destination(d.positional[0].clone())),
         ("push", None, _) => Some(Branches),
@@ -195,8 +171,43 @@ pub(super) fn lookup(
         return None;
     }
     let (root, dir, common, stamp) = repository(base)?;
-    let key = format!("{key}/{root:?}/{dir:?}/{common:?}/{stamp}/{data}");
-    let result = cache.fetch(key, true, stop, || {
+    let head = read(&dir.join("HEAD"), 4096)?;
+    let generation = sources::epoch(&config)?;
+    let key = format!("{key}/{root:?}/{dir:?}/{common:?}/{stamp}/{data}/{head}/{generation:?}");
+    if matches!(refs, Refs::Modified) {
+        let cfg = read(&common.join("config"), LIMIT)?;
+        if cfg.to_ascii_lowercase().contains("filter") || cfg.contains('\u{feff}') {
+            return None;
+        }
+        if present(&dir.join("index"))? {
+            local(&dir.join("index"))?;
+        }
+    }
+    if matches!(refs, Refs::Stash) {
+        let path = common.join("logs/refs/stash");
+        let log = read(&path, LIMIT)?;
+        let answer = cache.fetch(
+            format!("{key}/{}", digest(log.as_bytes())),
+            false,
+            stop,
+            || {
+                Some(
+                    log.lines()
+                        .rev()
+                        .take(256)
+                        .enumerate()
+                        .map(|(i, _)| (format!("stash@{{{i}}}"), "stash"))
+                        .collect(),
+                )
+            },
+        );
+        return (read(&path, LIMIT)? == log
+            && read(&config, 32768)? == data
+            && sources::epoch(&config)? == generation
+            && read(&dir.join("HEAD"), 4096)? == head)
+            .then_some(answer);
+    }
+    let load = || {
         let mut cmd = Command::new(exe);
         cmd.current_dir(base).env_clear();
         #[cfg(windows)]
@@ -228,6 +239,7 @@ pub(super) fn lookup(
                 "protocol.allow=never",
             ]);
         match refs {
+            Refs::Modified => cmd.args(["ls-files", "--modified", "-z", "--", "."]),
             Refs::Remotes => cmd.arg("remote"),
             _ => cmd.args([
                 "for-each-ref",
@@ -238,12 +250,32 @@ pub(super) fn lookup(
             ]),
         };
         parse(refs, &run(cmd, stop)?)
-    });
-    (read(&config, 32768)? == data).then_some(result)
+    };
+    let result = if matches!(refs, Refs::Modified) {
+        (true, load().map(Arc::new))
+    } else {
+        cache.fetch(key, true, stop, load)
+    };
+    (read(&config, 32768)? == data
+        && sources::epoch(&config)? == generation
+        && read(&dir.join("HEAD"), 4096)? == head
+        && repository(base)?.3 == stamp)
+        .then_some(result)
 }
 
 fn parse(refs: &Refs, output: &str) -> Option<Items> {
     use Refs::*;
+    if matches!(refs, Modified) {
+        if !output.is_empty() && !output.ends_with('\0') {
+            return None;
+        }
+        return Some(
+            output
+                .split_terminator('\0')
+                .map(|s| (s.to_owned(), "modified"))
+                .collect(),
+        );
+    }
     let mut items = Vec::new();
     let heads: std::collections::BTreeSet<_> = output
         .lines()
@@ -336,6 +368,9 @@ fn available(file: &fs::File) -> Option<usize> {
 }
 
 fn run(cmd: Command, stop: &AtomicBool) -> Option<String> {
+    String::from_utf8(run_bytes(cmd, stop)?).ok()
+}
+pub(super) fn run_bytes(cmd: Command, stop: &AtomicBool) -> Option<Vec<u8>> {
     let deadline = Instant::now() + Duration::from_millis(300);
     let (mut out, w) = crate::shell::make_pipe_sized(8192).ok()?;
     let (mut err, e) = crate::shell::make_pipe_sized(8192).ok()?;
@@ -387,11 +422,7 @@ fn run(cmd: Command, stop: &AtomicBool) -> Option<String> {
                 continue;
             }
             if let Some(ok) = exit {
-                return if ok {
-                    String::from_utf8(bytes).ok()
-                } else {
-                    None
-                };
+                return if ok { Some(bytes) } else { None };
             }
             if let Some(status) = child.try_wait().ok()? {
                 exit = Some(status.success());

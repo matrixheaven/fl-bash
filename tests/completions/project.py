@@ -61,6 +61,14 @@ def test(root):
     deep.mkdir(parents=True)
     check("npm run x", [], deep)
     check("npm run x", ["x"], deep.parent)
+    package.write_text('{"dependencies":{"@org/core":"1","same":"2"},"devDependencies":{"same":"3","test":"4"}}')
+    check('npm uninstall ', ["@org/core","same","test"])
+    check('pnpm remove same ', ["@org/core","test"])
+    check('pnpm remove -g ', [])
+    check('npm uninstall --prefix sub ', [])
+    check('npm uninstall --workspace sub ', [])
+    check('npm uninstall -- ', [])
+    check('pnpm remove --dir "项目 A" @', ["@org/core"], root)
     for bad in ['{"scripts":{"x":"","\\u0078":""}}', '{"scripts":{},"scripts":{"x":""}}',
                 '{"scripts":{"x":"ok"}}junk', '{"scripts":{"x":"ok"}}' + " " * (1 << 20)]:
         package.write_text(bad)
@@ -73,6 +81,20 @@ def test(root):
     for bad in ['[[bin]]\nname="x"\nname="y"', '[[bin]]\nname="x"\n[', '[[bin]]\nname="x"\n[[bin]]\nname="x"']:
         manifest.write_text(bad)
         check("cargo run --bin ", [])
+    manifest.write_text('[workspace]\nmembers=["sub"]\n[workspace.dependencies]\ncommon="1"')
+    member = nested / "Cargo.toml"
+    member.write_text('[package]\nname="local"\n[dependencies]\nrenamed={package="core",version="1"}\ncommon.workspace=true\n[dev-dependencies]\nhelper="1"')
+    check("cargo remove ", [])
+    check("cargo remove -p local ", ["common","renamed"])
+    check("cargo remove --manifest-path sub/Cargo.toml re", ["renamed"])
+    check("cargo remove --dev ", ["helper"],nested)
+    second = repo / "sibling"
+    second.mkdir()
+    (second / "Cargo.toml").write_bytes(member.read_bytes())
+    manifest.write_text('[workspace]\nmembers=["sub","sibling"]')
+    check("cargo remove --package local ", [])
+    manifest.write_text('[workspace]\nmembers=["../other"]')
+    check("cargo remove --package local ", [])
     if os.name == "nt":
         linked = root / "linked"
         subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", linked, repo],
@@ -117,6 +139,29 @@ def test(root):
     other.mkdir()
     git("init", "-q", "-b", "other", cwd=other)
     check("git switch fe", [], other)
+    check("git remote rename o", ["origin"])
+    check("git remote get-url o", ["origin"])
+    check("git remote rename origin ", [])
+    check("git remote add ", [])
+    paths=["a 甲", "-unsafe"]+([] if os.name=="nt" else ["line\nname"])
+    for name in paths:
+        (repo/name).write_text("original")
+    git("add","--",*paths)
+    git("-c","user.email=test@example.invalid","-c","user.name=test","commit","-qm","files")
+    for name in paths:
+        (repo/name).write_text("changed text")
+    result=check('git -C "项目 A" add ',["a 甲"],root)
+    assert "git=unsafe-filename-skipped" in result["trace"],result
+    git("config","filter.probe.clean","touch called")
+    check("git add ",[])
+    assert not (repo/"called").exists()
+    git("config","--remove-section","filter.probe")
+    git("-c","user.email=test@example.invalid","-c","user.name=test","stash","push","-q")
+    for op in ["apply","pop"]:
+        check("git stash "+op+" st",["stash@{0}"])
+    git("mv","a 甲","renamed")
+    (repo/"renamed").write_text("changed")
+    check("git add r",["renamed"])
     git("config", "include.path", "other")
     check("git switch fe", [])
     git("config", "--unset", "include.path")
@@ -129,6 +174,7 @@ def test(root):
     print("S83 trusted Git, worktree, detached HEAD and refspec OK")
 
     cli("provider", "enable", "git", "--exe", fake)
+    assert check("git add no-match", [])["fallback"] == "files"
     for mode in ["child", "slow", "flood", "ok"]:
         (repo / "mode").write_text(mode)
         start = time.monotonic()
@@ -143,6 +189,31 @@ def test(root):
             time.sleep(.75)
             assert not (repo / "leaked").exists()
             (repo / "child").unlink()
+    (home/".ssh").mkdir()
+    (home/".ssh/config").write_text("Host demo *.invalid !neg host2\nMatch exec touch-called\nInclude other\nHost *\n")
+    check("ssh ",[])
+    cli("provider","enable","ssh")
+    check("ssh ",["demo","host2"])
+    check("ssh demo ",[])
+    cli("provider","clear","ssh")
+    cli("provider","disable","ssh")
+    check("ssh ",[])
+    for name,line in [("wsl","wsl -d "),("docker","docker logs ")]:
+        for var in ["DOCKER_HOST","DOCKER_CONFIG","DOCKER_CONTEXT","DOCKER_TLS_VERIFY"]:
+            env.pop(var,None)
+        check(line,[])
+        cli("provider","enable",name,"--exe",fake)
+        check(line,["Demo OS"] if name=="wsl" else ["worker"])
+        if name=="docker":
+            env["DOCKER_HOST"]="tcp://example.invalid"
+            check(line,[])
+            del env["DOCKER_HOST"]
+            check("docker --context elsewhere logs ",[])
+            (home/".docker").mkdir()
+            (home/".docker/config.json").write_text('{"currentContext":"remote"}')
+            check(line,[])
+        cli("provider","disable",name)
+        check(line,[])
     with fake.open("ab") as f:
         f.write(b"changed")
     check("git switch ", [])

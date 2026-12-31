@@ -122,6 +122,7 @@
           "list",
           "search",
           "info",
+          "recommend",
           "catalog",
           "install",
           "update",
@@ -165,8 +166,9 @@
         "name": "provider",
         "files": "never",
         "subcommands": [
-          {"name": "enable", "subcommands": [{"name": "git", "options": [{"name": "--exe", "takes": "file"}]}]},
-          {"name": "disable", "subcommands": [{"name": "git"}]}
+          {"name": "enable", "subcommands": [{"name": "git", "options": [{"name": "--exe", "takes": "file"}]}, {"name": "ssh"}, {"name": "wsl", "options": [{"name": "--exe", "takes": "file"}]}, {"name": "docker", "options": [{"name": "--exe", "takes": "file"}]}]},
+          {"name": "disable", "subcommands": [{"name": "git"}, {"name": "ssh"}, {"name": "wsl"}, {"name": "docker"}]},
+          {"name": "clear", "subcommands": [{"name": "git"}, {"name": "ssh"}, {"name": "wsl"}, {"name": "docker"}]}
         ]
       },
       {"name": "init", "options": ["--save"], "files": "never"},
@@ -185,6 +187,10 @@
         "name": "catalog",
         "files": "never",
         "subcommands": [{"name": "refresh", "options": [{"name": "--file", "takes": "file"}]}]
+      },
+      {
+        "name": "recommend", "files": "never", "options": ["--all", "--json", "--select"],
+        "exclusive": [["--json", "--select"]]
       },
       {
         "name": "install",

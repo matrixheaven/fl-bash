@@ -81,6 +81,7 @@ pub(super) struct Decision {
     scope_start: usize,
     pub used: Vec<String>,
     pub pending: Option<String>,
+    pub raw: Vec<String>,
     pub positional: Vec<String>,
     pub end_options: bool,
     pub source: String,
@@ -390,6 +391,10 @@ pub(super) fn decide(
         d.trace.push((source, state));
     }
     let prefix = &ctx.prefix;
+    if matches!(d.command.as_str(), "ssh" | "docker" | "wsl") {
+        d.raw = before[offset + 1..].to_vec();
+        if offset != 0 { d.raw.insert(0, "env".into()); }
+    }
     d.args(&before[offset + 1..], prefix, selected);
     let Some(rule) = selected else {
         if d.trace.iter().all(|(_, s)| *s == "disabled") {

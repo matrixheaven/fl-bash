@@ -47,6 +47,12 @@ impl Candidate {
             "remote-branch" => "远程跟踪分支",
             "remote" => "远程",
             "tag" => "标签",
+            "dependency" => "依赖",
+            "modified" => "已修改",
+            "stash" => "暂存",
+            "distribution" => "发行版",
+            "container" => "容器",
+            "host" => "主机",
             "script" => "脚本",
             "bin" => "二进制目标",
             "test" => "测试目标",
@@ -209,24 +215,40 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
                     decision = lookup(&Context::arguments(&line, point));
                 }
             }
-            let users = !sh.rare.as_ref().is_some_and(|r| r.no_user_providers);
+            let users = !sh.rare.as_ref().is_some_and(|r| r.no_user_providers)
+                && !(decision.command == "docker" && (rules::command_index(&args) != 0
+                    || ["DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "DOCKER_TLS_VERIFY"]
+                        .iter().any(|k| sh.get_str(k).is_some())));
             if let Some(req) = project::request(&decision, &policy, &args.prefix, users) {
                 let cwd = sh.cwd.clone();
-                let line = text.to_owned();
-                let ordinary = cancel.is_none();
-                let work: Work = Box::new(move |stop, cache| {
-                    let policy = rules::Policy::new(&mode, &disabled);
-                    let hit = req.apply(&mut decision, &args.prefix, &cwd, &policy, cache, stop);
-                    if ordinary && !hit || stop.load(std::sync::atomic::Ordering::Relaxed) { return None; }
-                    let ctx = Context::parse(&line, cursor);
-                    let edit = decision.edit(&line, cursor, &ctx, &args);
-                    static_matches(&edit, &decision, cap, cursor)
-                });
-                if let Some(s) = session { s.enqueue(text, cursor, work); return None; }
-                return work(cancel?, cache?);
+                if let Some(stop) = cancel {
+                    req.apply(&mut decision, &args.prefix, &cwd, &policy, cache?, stop);
+                    if cancelled() { return None; }
+                } else if let Some(s) = session {
+                    let line = text.to_owned();
+                    let mut shell = sh.clone();
+                    let work: Work = Box::new(move |stop, cache| {
+                        let policy = rules::Policy::new(&mode, &disabled);
+                        let hit = req.apply(&mut decision, &args.prefix, &cwd, &policy, cache, stop);
+                        if stop.load(std::sync::atomic::Ordering::Relaxed) { return None; }
+                        let ctx = Context::parse(&line, cursor);
+                        if decision.candidates.is_empty() && matches!(decision.reason, "generic" | "files" | "directories") {
+                            if decision.command == "git" {
+                                shell.cwd = project::local(&project::directory(&decision, &cwd)?)?;
+                            }
+                            let search = files::Search::new(&shell, &ctx, &line[ctx.start..cursor], Some(stop));
+                            return generic(&shell, &ctx, &line, cursor, false, decision.reason == "directories", search, Some(stop), cap);
+                        }
+                        if !hit { return None; }
+                        let edit = decision.edit(&line, cursor, &ctx, &args);
+                        static_matches(&edit, &decision, cap, cursor)
+                    });
+                    s.enqueue(text, cursor, work);
+                    return None;
+                }
             }
             if decision.command == "git" && decision.source == "builtin" && decision.reason == "files"
-                && matches!(decision.subcommand.as_deref(), Some("restore" | "checkout"))
+                && matches!(decision.subcommand.as_deref(), Some("restore" | "checkout" | "add"))
                 && decision.values.iter().any(|(key, _)| key == "-C")
             {
                 let mut local = sh.clone();
@@ -242,7 +264,15 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             }
         }
     }
-    let sh = lookup_shell.as_ref().unwrap_or(sh);
+    generic(lookup_shell.as_ref().unwrap_or(sh), &context, text, cursor, command_line, cd, files, cancel, cap)
+}
+
+#[cfg(windows)]
+fn generic(sh: &Shell, context: &Context, text: &str, cursor: usize, command_line: bool, cd: bool,
+    files: files::Search, cancel: Option<&std::sync::atomic::AtomicBool>, cap: usize) -> Option<Matches> {
+    let cancelled = || cancel.is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed));
+    let start = context.start;
+    let value = &context.prefix;
     let command = context.index == 0 && !context.redirect && command_line;
     let value = value.replace('\\', "/");
     let prefix = value.to_lowercase();
@@ -315,7 +345,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         }
     }
     if cancelled() { return None; }
-    let replacement = |name: &str, directory: bool| files.render(&context, name, directory, true, false, false);
+    let replacement = |name: &str, directory: bool| files.render(context, name, directory, true, false, false);
     if hits.is_empty() {
         if corrections.is_empty() { return None; }
         return Some(Matches {
@@ -350,7 +380,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     } else if files.prefixes.len() != 1 || !matched.to_lowercase().starts_with(&files.prefixes[0].to_lowercase()) {
         text[start..cursor].into()
     } else {
-        files.render(&context, matched, false, false, false, true)
+        files.render(context, matched, false, false, false, true)
     };
     let make = |(name, directory): &(String, bool)| {
         let kind = if command && bare && !directory { "command" } else { "path" };

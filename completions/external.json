@@ -634,7 +634,7 @@
         "exclusive": [["--frozen-lockfile", "--no-frozen-lockfile"]]
       },
       {"name": "list", "options": [{"name": "--depth", "takes": "text"}]},
-      {"name": "remove"},
+      {"name": "remove", "options": [{"name": "--dir", "takes": "directory"}, {"name": "-C", "takes": "directory"}, {"name": "--filter", "takes": "text"}, "--recursive", "--global"]},
       {
         "name": "run",
         "description": "运行项目脚本",
@@ -1185,6 +1185,7 @@
         "name": "remove",
         "description": "移除依赖",
         "options": [
+          {"name": "-p", "takes": "text"},
           {"name": "--manifest-path", "takes": "file"},
           {"name": "--package", "takes": "text"},
           {"name": "--target", "takes": "text"},

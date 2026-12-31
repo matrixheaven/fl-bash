@@ -118,6 +118,10 @@ fsh --completions query --line 'git chp' --match fallback --json
 | 输入 | 数据来源 |
 |---|---|
 | `npm run build:`、`pnpm run ` | 最近的 `package.json` 中的 `scripts` 键名。支持 npm 的 `--prefix` 和 pnpm 的 `--dir`、`-C` 指定目录 |
+| `npm uninstall `、`pnpm remove ` | 当前清单的直接、开发、可选和同伴依赖。跳过已输入的名称以及全局、跨包选择 |
+| `cargo remove ` | 当前包的依赖键，保留重命名。支持 `--dev`、`--build`、`--manifest-path`。`-p` 或 `--package` 可选择显式 workspace 成员，遇到通配、重复名称、越界、exclude 或超过 128 个成员时放弃 |
+| `git add `、`git stash pop `、`git stash apply ` | 已授权时查已跟踪的工作区修改和本地 stash 日志。新增未跟踪文件可用 `git add -- ` 补路径。含过滤器配置时跳过修改查询 |
+| `git remote get-url ` | 也适用于 set-url、show、prune、remove、rename 的首个远端参数 |
 | `cargo run --bin `、`cargo test --test=` | 最近或 `--manifest-path` 指定的 `Cargo.toml` 中显式命名的 `[[bin]]`、`[[test]]`。不扫描源码、推断包名或遍历工作区 |
 | `git -C "项目 A" checkout fe`、`git switch fe`、`git branch -d fe` | 启用下方 Git 提供者后查询本地引用。checkout 中与分支同名的标签显示为 `refs/tags/名称` |
 | `git push o`、`git push origin HEAD:fe` | 远程名或本地已有的 origin 跟踪分支。保留 `HEAD:`，只补右侧 |
@@ -131,9 +135,24 @@ fsh --completions query --project --line 'npm run build:' --json
 fsh --completions provider disable git
 ```
 
-默认 `query` 只看静态规则。`--project` 显式读取项目数据，不能搭配夹具。Git 补全默认关闭，独立于提示符的 `FSH_MODERN=git`。启用时在用户主目录的 `.fsh-completion-git` 保存路径与 SHA-256。程序升级后需重新启用。只指定可信程序，它仍有当前用户权限。`--norc` 跳过该提供者。内置查询只调用 `for-each-ref` 或 `remote`，遇到配置包含、对象替代库、部分克隆等情况会跳过查询。
+默认 `query` 只看静态规则。`--project` 显式读取项目数据，不能搭配夹具。Git 补全默认关闭，独立于提示符的 `FSH_MODERN=git`。启用时在用户主目录的 `.fsh-completion-git` 保存路径与 SHA-256。程序升级后需重新启用。只指定可信程序，它仍有当前用户权限。`--norc` 跳过该提供者。内置查询只调用 `for-each-ref`、`remote` 或 `ls-files --modified -z`，遇到配置包含、对象替代库、部分克隆等情况会跳过查询。
 
 查找清单最多向上 8 层，遇到 Git、Mercurial 或 Subversion 根目录停止。指定目录只读该目录。清单限 1 MiB，解析失败、重复键、共享路径或链接会跳过。不会运行 npm、pnpm、Cargo 或脚本正文。单个外部查询限 300 毫秒，标准输出和错误合计限 64 KiB。每会话内存缓存上限 1 MiB，清单按内容校验，Git 结果最多保留 2 秒。用 `FSH_COMPLETIONS=static` 关闭项目查询。
+
+#### 自选工具和本机数据
+
+使用 [recommend](../completions/PACKAGES.md#recommend) 检查可选包。默认关闭 SSH、WSL 和 Docker 数据源，静态包无法授予执行权限。只启用自己信任的本机程序。
+
+```bash
+fsh --completions provider enable ssh
+fsh --completions provider enable wsl --exe 'C:/Windows/System32/wsl.exe'
+fsh --completions provider enable docker --exe 'C:/Program Files/Docker/Docker/resources/bin/docker.exe'
+fsh --completions query --project --line 'ssh ' --json
+fsh --completions provider clear ssh
+fsh --completions provider disable ssh
+```
+
+`clear` 和 `disable` 均接受 git、ssh、wsl、docker。前者刷新授权文件时间，使旧缓存失效，后者撤销授权。SSH 仅读取本地 `~/.ssh/config` 的字面 Host 名，限 64 KiB，忽略 Include、Match 和通配项。WSL 只在 `wsl -d ` 或 `wsl --distribution ` 后列出发行版。Docker 只在 start、stop、restart、logs、exec、inspect 的首个参数处查询本机管道或 Unix 套接字，指定其他上下文或连接环境变量时跳过。`--norc` 跳过用户授权来源。
 
 #### 引用和回调
 

@@ -108,6 +108,17 @@ def test(root):
                                env=env, cwd=root, check=True, capture_output=True)
 
             trust(real_git)
+            tracked = root / "tracked 甲.txt"
+            tracked.write_text("old")
+            subprocess.run([real_git, "add", "--", tracked.name], cwd=root, check=True)
+            tracked.write_text("modified")
+            c.keys(b"git add trac\t")
+            finish("甲.txt")
+            execute(["add", tracked.name])
+            package.write_text('{"dependencies":{"@org/sample":"1"}}')
+            c.keys(b"npm uninstall @or\t")
+            finish("sample")
+            execute(["uninstall", "@org/sample"])
             c.keys(b"git -C folder checkout fe\t")
             finish("ature-real")
             execute(["-C", "folder", "checkout", "feature-real"])

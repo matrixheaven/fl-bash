@@ -58,6 +58,8 @@ with tempfile.TemporaryDirectory() as tmp:
         ("git -C ", "directories"), ("git config --file ", "files"), ("git show --name-", "--name-only --name-status"),
         ("gh -R owner/repo pr ch", "checkout checks"), ("gh run view --log", "--log --log-failed"), ("gh repo create --private --pub", "files"),
         ("fsh --completions query --cu", "--cursor"), ("flash-sh --completions install --off", "--offline"),
+        ("fsh --completions recommend --se", "--select"),
+        ("fsh --completions provider enable docker --ex", "--exe"),
         ("fsh --completions rank sh", "show"), ("fsh --completions list --line", "none"),
         ("fsh --completions provider enable git --ex", "--exe"), ("fsh --completions query --project --fi", "none"),
         ("fsh qu", "files"), ("enable -f", "none"), ("exec cmd -a", "files"), ("pushd ", "directories"),

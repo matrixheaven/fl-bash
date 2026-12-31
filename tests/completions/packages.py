@@ -48,6 +48,9 @@ def check(root):
 
     a = data("ship", "1.0.0", "x one")
     b = data("ship", "2.0.0", "x two")
+    for flags in [[], ["--json"], ["--select"]]:
+        assert "catalog refresh" in run("recommend", *flags, fail=True)
+    assert not store.exists()
     assert "catalog refresh" in run("list")
     assert "catalog refresh" in run("install", "ship", fail=True)
     put(a, "--dry-run")

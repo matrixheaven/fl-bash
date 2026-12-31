@@ -8,7 +8,7 @@ use crate::{
 };
 use std::io::Write;
 
-const USAGE: &str = "Usage: fsh --completions list | search TERM | info NAME | catalog refresh [--file JSON SIG]\n       fsh --completions install NAME[@VERSION]|@GROUP [--exclude a,b] [--offline DIR]\n       fsh --completions install (--file FILE | github:OWNER/REPO/NAME@VERSION) --sha256 HEX\n       install/update/restore options: [--dry-run] [--yes] [--switch-source]\n       fsh --completions update [NAME] | enable|disable|pin|unpin|rollback|remove NAME | prune [--dry-run]\n       fsh --completions export --lock|--bundle PATH | restore --offline DIR\n       fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions rank show|clear\n       fsh --completions query [--match prefix|fallback|fuzzy] [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
+const USAGE: &str = "Usage: fsh --completions recommend [--all] [--json | --select]\n       fsh --completions list | search TERM | info NAME | catalog refresh [--file JSON SIG]\n       fsh --completions install NAME[@VERSION]|@GROUP [--exclude a,b] [--offline DIR]\n       fsh --completions install (--file FILE | github:OWNER/REPO/NAME@VERSION) --sha256 HEX\n       install/update/restore options: [--dry-run] [--yes] [--switch-source]\n       fsh --completions update [NAME] | enable|disable|pin|unpin|rollback|remove NAME | prune [--dry-run]\n       fsh --completions export --lock|--bundle PATH | restore --offline DIR\n       fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider enable ssh | enable wsl|docker --exe ABSOLUTE_PATH\n       fsh --completions provider disable|clear git|ssh|wsl|docker\n       fsh --completions rank show|clear\n       fsh --completions query [--match prefix|fallback|fuzzy] [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
 
 pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
@@ -238,6 +238,12 @@ fn run(args: Vec<String>) -> Result<String, String> {
                 &false.into(),
             );
         }
+    }
+    if d.trace.contains(&("git", "unsafe-filename-skipped")) {
+        let _ = writeln!(
+            std::io::stderr().lock(),
+            "git add: skipped unsafe filenames"
+        );
     }
     let edit = d.edit(&line, cursor, &ctx, &args);
     if let Some(mode) = d.matching {

@@ -130,3 +130,7 @@ python tests/windows/project_v24.py target/release/flash-sh.exe
 ```
 
 `packed.py` 独立重建三个段并逐字节比较。Rust 单测核对规则解码和 applet 清单。离线测试比较源数组、单命令文件和内置输出，Windows 测试检查真实 argv、取消、撤销、选项来源和窄屏选择。
+
+### 动态数据边界
+
+[项目补全](../docs/MODERN_TERMINAL.md#在项目中补全) 由引擎按参数位置选择。npm、pnpm、Cargo 仅读清单。Git、SSH、WSL、Docker 分别授权。安装静态包无法修改提供者或运行程序。`query` 需要 `--project` 才能使用动态数据，夹具不支持此开关。`FSH_COMPLETIONS_DISABLE=git@project` 可只关闭 Git 动态项。
