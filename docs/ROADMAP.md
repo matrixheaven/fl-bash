@@ -2,7 +2,8 @@
 
 | 文档 | 用途 |
 |---|---|
-| **[路线图 v2.5 · 补全生态与智能交互](ROADMAP-v2.5.md)** | S100–S122 已完成开发与离线演练，见[体验与回归记录](COMPLETION-v2.5.md#extensions)。S123 有 200 个候选包，正式目录仍为 40 个，待独立复核与发布 |
+| **[路线图 v2.6 · 内置工具兼容性与完整性](ROADMAP-v2.6.md)** | S128–S167 待实施。先核对 [108 个抽样用例](ROADMAP-v2.6.md#baseline)，再补齐常用行为并支持按命令选用外部工具 |
+| **[路线图 v2.5 · 补全生态与智能交互](ROADMAP-v2.5.md)** | S100–S122 已完成开发与离线演练，见[体验与回归记录](COMPLETION-v2.5.md#extensions)。catalog-2 已签发 200 包，S123 贡献者验收和 S124–S127 待完成 |
 | **[路线图 v2.4 · 命令补全与按需扩展](ROADMAP-v2.4.md)** | 前五批 S73–S93 已完成，[官方补全包](../completions/PACKAGES.md)已上线。下一项 S94。[体验与范围](ROADMAP-v2.4.md#experience)、[用户自定义](ROADMAP-v2.4.md#local)、[GitHub 选装](ROADMAP-v2.4.md#packages)和[验收预算](ROADMAP-v2.4.md#verify) |
 | **[路线图 v2.3 · Windows 原生互操作与脚本迁移](ROADMAP-v2.3.md)** | S58–S72 功能、使用限制和本机验证记录 |
 | **[路线图 v2.2 · 选项行为与完善计划](ROADMAP-v2.2.md)** | [第五批实测](ROADMAP-v2.2.md#results5)已记录。S56 待 Linux 复跑，Windows 首屏和按键超预算，暂不发布 |

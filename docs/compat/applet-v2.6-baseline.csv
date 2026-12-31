@@ -1,0 +1,109 @@
+id,tool,probe,observation,fsh_exit,git_bash_exit
+A001,awk,awk --csv '{print $2}' data.csv,Difference,2,0
+A002,base64,base64 -w0 a,Observed match,0,0
+A003,basename,basename -a -s .txt a.txt b.txt,Observed match,0,0
+A004,cat,cat -A a,Observed match,0,0
+A005,chmod,chmod 755 a,Difference,1,0
+A006,cmp,cmp -s a b,Observed match,1,1
+A007,comm,comm -12 a b,Observed match,0,0
+A008,cp,cp --parents sub/x out/,Observed match,0,0
+A009,cut,cut -c 1-2 a,Observed match,0,0
+A010,cygpath,cygpath -m /c/dir,Observed match,0,0
+A011,date,date -u -d @0 +%F,Observed match,0,0
+A012,diff,diff -u --label A --label B a b,Observed match,1,1
+A013,dirname,dirname -z a/b,Observed match,0,0
+A014,dos2unix,dos2unix -n cr new,Difference,1,0
+A015,du,du -sb sub,Observed match,0,0
+A016,egrep,egrep 'a|b' a,Observed match,0,0
+A017,env,env -i X=yes,Observed match,0,0
+A018,envsubst,envsubst -v '$HOME',No local counterpart,,
+A019,expand,expand -t 3 a,Observed match,0,0
+A020,expr,expr length abc,Observed match,0,0
+A021,fgrep,fgrep -x abc a,Observed match,0,0
+A022,find,find sub -type f -printf '%f\n',Observed match,0,0
+A023,fold,fold -w 2 a,Observed match,0,0
+A024,gawk,gawk --csv '{print $2}' data.csv,Difference,2,0
+A025,grep,grep -oE '[a-z]+' a,Observed match,0,0
+A026,gunzip,gunzip -c z.gz,Observed match,0,0
+A027,gzip,gzip -l z.gz,Difference,1,0
+A028,head,head -n -1 a,Observed match,0,0
+A029,hostname,hostname,Observed match,0,0
+A030,install,install -D a nested/path,Difference,1,0
+A031,join,join a b,Observed match,0,0
+A032,jq,jq -r '.x' j,No local counterpart,,
+A033,ln,ln a link,Observed match,0,0
+A034,ls,ls -i a,Difference,2,0
+A035,md5sum,md5sum a,Observed match,0,0
+A036,mkdir,mkdir -p out/test,Observed match,0,0
+A037,mktemp,mktemp -u tmp.XXXXXX,Variable or platform,0,0
+A038,mv,mv -n a b,Observed match,0,0
+A039,nl,nl -ba a,Observed match,0,0
+A040,nohup,nohup cat a,Observed match,0,0
+A041,nproc,nproc --ignore=1,Observed match,0,0
+A042,od,od -An -tx1 a,Observed match,0,0
+A043,paste,"paste -sd, a",Observed match,0,0
+A044,printenv,printenv LC_ALL,Observed match,0,0
+A045,readlink,readlink -f a,Variable or platform,0,0
+A046,realpath,realpath --relative-to=. sub/x,Observed match,0,0
+A047,rev,rev a,No local counterpart,,
+A048,rm,rm -f missing,Observed match,0,0
+A049,rmdir,rmdir -p empty/d,Observed match,0,0
+A050,sed,sed -E 's/(a)/[\1]/g' a,Observed match,0,0
+A051,seq,"seq -s, 3",Observed match,0,0
+A052,sha256sum,sha256sum a,Observed match,0,0
+A053,shuf,shuf -n 0 a,Observed match,0,0
+A054,sleep,sleep 0,Observed match,0,0
+A055,sort,sort -h a,Observed match,0,0
+A056,split,split -l 1 a part,Observed match,0,0
+A057,stat,stat -c '%y' a,Difference,1,0
+A058,tac,tac a,Observed match,0,0
+A059,tail,tail -n +2 a,Observed match,0,0
+A060,tee,tee -a out/x,Observed match,0,0
+A061,timeout,timeout 3 cat a,Observed match,0,0
+A062,touch,touch -r a b,Observed match,0,0
+A063,tr,tr a-z A-Z,Observed match,0,0
+A064,uname,uname -s,Variable or platform,0,0
+A065,uniq,uniq -c a,Observed match,0,0
+A066,unix2dos,unix2dos -n a new,Difference,1,0
+A067,unixpath,unixpath 'C:\dir',No local counterpart,,
+A068,wc,wc -l a,Observed match,0,0
+A069,whoami,whoami,Observed match,0,0
+A070,winpath,winpath /c/dir,No local counterpart,,
+A071,xargs,xargs -n1 echo,Observed match,0,0
+A072,yes,yes ok | head -n 2,Observed match,0,0
+A073,gzip,gzip -c a,Difference,0,0
+A074,gzip,gzip -n -c a,Observed match,0,0
+A075,gzip,gzip -t z.gz,Observed match,0,0
+A076,gzip,gzip -kf a,Difference,1,0
+A077,gzip,gzip -kv a,Difference,1,0
+A078,gzip,gzip -kS .zz a,Difference,1,0
+A079,gzip,gzip -kr sub,Difference,1,0
+A080,gzip,gzip -k a,Difference,0,0
+A081,gunzip,gunzip -c bad.gz,Observed match,1,1
+A082,gzip,gzip -dc z.gz,Observed match,0,0
+A083,stat,stat -c '%n %s' a,Observed match,0,0
+A084,stat,stat -c '%U:%G' a,Difference,1,0
+A085,install,install -m 755 a new,Difference,1,0
+A086,ls,ls --color=always -d sub,Difference,2,0
+A087,ls,ls -lh a,Difference,0,0
+A088,cp,cp --reflink=never a dest,Difference,1,0
+A089,find,find sub -type f -execdir echo {} \;,Observed match,0,0
+A090,sort,sort --parallel=2 a,Observed match,0,0
+A091,grep,grep -P 'a(?=b)' a,Observed match,0,0
+A092,sed,sed --sandbox 's/a/x/' a,Difference,1,0
+A093,sed,sed -i.bak 's/a/x/' a,Observed match,0,0
+A094,awk,"awk -F, '{print $2}' data.csv",Observed match,0,0
+A095,du,du --time sub,Difference,1,0
+A096,split,split -n l/2 a part,Observed match,0,0
+A097,date,date -u -d '2023-03-01 -1 day' +%F,Observed match,0,0
+A098,chmod,"chmod u=rw,go=r a",Difference,1,0
+A099,sha256sum,sha256sum --tag a,Observed match,0,0
+A100,touch,touch -d @0 a,Observed match,0,0
+A101,wc,wc --total=only a b,Difference,0,1
+A102,cut,cut --complement -b 1 a,Observed match,0,0
+A103,xargs,xargs -P 2 -n1 echo,Observed match,0,0
+A104,gzip,gzip -kc missing a,Difference,1,1
+A105,gzip,gzip -k z,Difference,1,2
+A106,gzip,gzip -k sub/x,Difference,0,0
+A107,gunzip,gunzip -k z.gz,Difference,1,2
+A108,gzip,gzip -c -d members.gz,Observed match,0,0
