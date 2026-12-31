@@ -1,6 +1,6 @@
 # Roadmap 2.5 · 补全生态与智能交互
 
-**前五批及 S120–S122 的本地实现和演练已完成。** [查看验收记录](COMPLETION-v2.5.md#extensions)。[独立库候选分支](https://github.com/matrixheaven/fsh-completions/tree/review/catalog-2) 有 200 包，正式目录仍为 40 包。S123 待独立贡献者验收、复核和签发。S124–S127 尚未开始。 从 [2.4](ROADMAP-v2.4.md) 接续编号。第一步先让用户在常用命令里按一次 Tab 就有用，第二步让候选多起来后仍然好选。用户可以只带一个 fsh.exe 离线工作，也可以给自己的工具写规则或从 GitHub 按需选装。
+**前五批及 S120–S122 的本地实现和演练已完成。** [查看验收记录](COMPLETION-v2.5.md#extensions)。[正式目录 catalog-2](https://github.com/matrixheaven/fsh-completions/releases/tag/catalog-2) 已签发 17 组共 200 包。S123 仍待独立贡献者完成模板提交到离线安装的验收。S124–S127 尚未开始。 从 [2.4](ROADMAP-v2.4.md) 接续编号。第一步先让用户在常用命令里按一次 Tab 就有用，第二步让候选多起来后仍然好选。用户可以只带一个 fsh.exe 离线工作，也可以给自己的工具写规则或从 GitHub 按需选装。
 
 未勾选项和第七批预算仍为设计目标。现有用法见[交互指南](MODERN_TERMINAL.md)、[规则作者指南](../completions/README.md)与[补全包管理](../completions/PACKAGES.md)。2.4 的 [S94–S99](ROADMAP-v2.4.md#verify) 仍待验收。可并行做 2.5 的规则和原型，发布前须复核两版共同的验收项，分别保留报告。
 
