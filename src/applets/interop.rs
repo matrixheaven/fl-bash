@@ -1,29 +1,16 @@
 //! Streaming migration tools. These run in their own applet process.
 use crate::{path, shell};
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufRead, IsTerminal, Read, Write};
+use std::fs::OpenOptions;
+use std::io::{self, BufRead, IsTerminal, Write};
 
 pub fn run(name: &str, args: &[String]) -> i32 {
-    if args.first().is_some_and(|s| s == "--help") {
-        println!(
-            "{}",
-            match name {
-                "envsubst" => "envsubst [-v|--variables] [SHELL-FORMAT]",
-                "nohup" => "nohup COMMAND [ARG...] (Windows job lifetime still applies)",
-                _ => "gzip [-cdkt1-9] [FILE...] or gunzip [-ckt] [FILE...] (never overwrites)",
-            }
-        );
-        return 0;
+    if matches!(name, "gzip" | "gunzip") {
+        return super::gzip::run(name, args);
     }
     if name == "nohup" {
         return nohup(args);
     }
-    let result = if name == "envsubst" {
-        envsubst(args)
-    } else {
-        gzip(name == "gunzip", args)
-    };
-    match result {
+    match envsubst(args) {
         Ok(()) => 0,
         Err(e) if e.kind() == io::ErrorKind::BrokenPipe => 141,
         Err(e) => {
@@ -180,112 +167,4 @@ fn nohup(args: &[String]) -> i32 {
             }
         }
     }
-}
-
-fn gzip(mut decode: bool, args: &[String]) -> io::Result<()> {
-    let (mut stdout, mut keep, mut test, mut options) = (false, false, false, true);
-    let mut level = flate2::Compression::default();
-    let mut files = Vec::new();
-    for a in args {
-        if options && a == "--" {
-            options = false;
-            continue;
-        }
-        if options && a.starts_with('-') && a != "-" {
-            for c in match a.as_str() {
-                "--stdout" => "c",
-                "--decompress" => "d",
-                "--keep" => "k",
-                "--test" => "t",
-                "--fast" => "1",
-                "--best" => "9",
-                "--no-name" => "n",
-                _ => &a[1..],
-            }
-            .chars()
-            {
-                match c {
-                    'c' => stdout = true,
-                    'k' => keep = true,
-                    'd' => decode = true,
-                    't' => {
-                        test = true;
-                        decode = true;
-                    }
-                    'n' => (),
-                    '1'..='9' => level = flate2::Compression::new(c as u32 - '0' as u32),
-                    _ => return Err(io::Error::other(format!("unsupported option {a}"))),
-                }
-            }
-        } else {
-            files.push(a.as_str());
-        }
-    }
-    if files.is_empty() {
-        files.push("-");
-    }
-    let cwd = std::env::current_dir()?;
-    let mut output = io::stdout().lock();
-    for name in files {
-        let src = path::resolve(&cwd, name);
-        let replace = !stdout && !test && name != "-";
-        if replace && !decode && name.ends_with(".gz") {
-            return Err(io::Error::other("already has .gz suffix"));
-        }
-        if replace && !fs::symlink_metadata(&src)?.is_file() {
-            return Err(io::Error::other("expected regular file"));
-        }
-        let mut input: Box<dyn Read> = if name == "-" {
-            Box::new(io::stdin().lock())
-        } else {
-            Box::new(File::open(&src)?)
-        };
-        let mut transfer = |out: &mut dyn Write| -> io::Result<()> {
-            if decode {
-                io::copy(&mut flate2::read::MultiGzDecoder::new(&mut input), out)?;
-            } else {
-                let mut encoder = flate2::write::GzEncoder::new(&mut *out, level);
-                io::copy(&mut input, &mut encoder)?;
-                encoder.finish()?;
-            }
-            out.flush()
-        };
-        if test {
-            transfer(&mut io::sink())?;
-        } else if !replace {
-            if io::stdout().is_terminal() && !decode {
-                return Err(io::Error::other("refusing compressed output to terminal"));
-            }
-            transfer(&mut output)?;
-        } else {
-            let target = if decode {
-                name.strip_suffix(".gz")
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| io::Error::other("expected .gz suffix"))?
-                    .to_owned()
-            } else {
-                format!("{name}.gz")
-            };
-            let dst = path::resolve(&cwd, &target);
-            let mut out = shell::open_private_temp_file(&dst)?;
-            let result = transfer(&mut out).and_then(|_| out.sync_all());
-            #[cfg(unix)]
-            let result = result.and_then(|_| {
-                use std::os::unix::fs::PermissionsExt;
-                out.set_permissions(fs::Permissions::from_mode(
-                    fs::metadata(&src)?.permissions().mode() & 0o777,
-                ))
-            });
-            drop(out);
-            if let Err(e) = result {
-                let _ = fs::remove_file(&dst);
-                return Err(e);
-            }
-            drop(input);
-            if !keep {
-                fs::remove_file(src)?;
-            }
-        }
-    }
-    Ok(())
 }

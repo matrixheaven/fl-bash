@@ -4403,6 +4403,7 @@ struct Interp<'a> {
     span_cursor: usize,
     span_fs: Option<u8>,
     span_done: bool,
+    csv: bool,
     field_mode: u8, // 0 = FS, 1 = FPAT, 2 = FIELDWIDTHS
     nf: usize,
     out: Option<AwkOut<'a>>,
@@ -4460,7 +4461,14 @@ impl<'a> Interp<'a> {
 
     #[cold]
     #[inline(never)]
+    fn csv_warning(&self, i: usize) {
+        if self.csv && [self.sp.fs, self.sp.rs, self.sp.fieldwidths, self.sp.fpat].contains(&i) {
+            self.io.err("awk: warning: assignment to field or record separator has no effect when using --csv\n");
+        }
+    }
+
     fn on_special_raw_write_cold(&mut self, i: usize) {
+        self.csv_warning(i);
         if i == self.sp.ofs && !self.record_valid {
             self.rebuild_record();
         } else if i == self.sp.rs {
@@ -4591,6 +4599,7 @@ impl<'a> Interp<'a> {
             return Ok(());
         }
         let i = raw as usize;
+        self.csv_warning(i);
         if i == self.sp.ofs && !self.record_valid {
             self.rebuild_record();
         }
@@ -4654,6 +4663,9 @@ impl<'a> Interp<'a> {
     }
 
     fn set_var(&mut self, name: &str, v: Val) {
+        if self.csv && matches!(name, "FS" | "RS" | "FPAT" | "FIELDWIDTHS") {
+            self.io.errf(format_args!("awk: warning: assignment to {name} has no effect when using --csv\n"));
+        }
         if name == "NF" {
             self.split_fields();
             let raw = num_of(&v);
@@ -4998,7 +5010,7 @@ impl<'a> Interp<'a> {
         if self.fields_valid {
             return self.nf;
         }
-        if self.field_mode == 0 {
+        if !self.csv && self.field_mode == 0 {
             let rs_empty = match &self.globals.vals[self.sp.rs] {
                 Cell::Scalar(Val::Str(s) | Val::StrNum(s, _)) => s.is_empty(),
                 _ => self.sget_slot(self.sp.rs).is_empty(),
@@ -5052,6 +5064,14 @@ impl<'a> Interp<'a> {
 
     fn split_fields(&mut self) {
         if self.fields_valid {
+            return;
+        }
+        if self.csv {
+            self.fields.truncate(1);
+            let parts = csv_fields(&self.fields[0]);
+            self.nf = parts.len();
+            self.fields.extend(parts);
+            self.fields_valid = true;
             return;
         }
         let rec = std::mem::take(&mut self.fields[0]);
@@ -5897,7 +5917,7 @@ impl<'a> Interp<'a> {
     #[inline(never)]
     fn field_str_slow(&mut self, i: usize) -> &str {
         if !self.fields_valid {
-            if self.field_mode == 0 {
+            if !self.csv && self.field_mode == 0 {
                 let rs_nonempty = match &self.globals.vals[self.sp.rs] {
                     Cell::Scalar(Val::Str(s) | Val::StrNum(s, _)) => !s.is_empty(),
                     _ => false,
@@ -7252,6 +7272,13 @@ impl<'a> Interp<'a> {
                     Some(_) => return Err(Ctl::Err("split: fourth argument is not an array".into())),
                     None => None,
                 };
+                if self.csv && args.len() == 2 {
+                    let parts = csv_fields(&s!(0));
+                    let n = parts.len();
+                    let arr = self.get_array_at(arr_name, arr_slot)?;
+                    arr.borrow_mut().set_from_1based_vals(parts.iter().map(|p| strnum(p)).collect());
+                    return Ok(Val::Num(n as f64));
+                }
                 // Fast path: 2-, 3-, or 4-arg split (single-byte, " " w/o seps, ASCII char-class LUT, or regex).
                 // Populates OrdMap directly in place via prepare_seq/put_seq_part/finish_seq without Vec<String>.
                 {
@@ -8695,7 +8722,7 @@ impl<'a> Interp<'a> {
                     Cell::Scalar(Val::Str(s) | Val::StrNum(s, _)) if s.is_empty() => Some(None),
                     _ => None,
                 };
-                if let Some(rs_mode) = rs_fast {
+                if let Some(rs_mode) = rs_fast.filter(|_| !self.csv) {
                     let has_pending = match &self.ins[idx].1 {
                         InStream::File(inp) | InStream::Cmd(_, inp) => inp.pos < inp.pending.len(),
                     };
@@ -8824,7 +8851,7 @@ impl<'a> Interp<'a> {
                 let inp = match &mut self.ins[idx].1 {
                     InStream::File(r) | InStream::Cmd(_, r) => r,
                 };
-                match read_record_stream(inp, &rs, rs_re.as_deref()) {
+                match if self.csv { csv_record(inp)? } else { read_record_stream(inp, &rs, rs_re.as_deref()) } {
                     Some((rec, rt)) => {
                         self.globals.vals[self.sp.rt] = Cell::Scalar(val_str(rt));
                         match var {
@@ -9519,7 +9546,7 @@ impl<'a> Interp<'a> {
         let res: EResult<()> = (|| {
             if pure_args {
                 let mut multi_field_done = false;
-                if !self.fields_valid && self.field_mode == 0 {
+                if !self.fields_valid && !self.csv && self.field_mode == 0 {
                     fn check_print_atoms(e: &Expr, max_k: &mut usize) -> bool {
                         match e {
                             Expr::Str(_) => true,
@@ -9990,7 +10017,7 @@ impl<'a> Interp<'a> {
         }
         let mut ai = 0usize;
         let res: EResult<()> = (|| {
-            if !self.fields_valid && self.field_mode == 0 && !args.is_empty() && needed_args == args.len() {
+            if !self.fields_valid && !self.csv && self.field_mode == 0 && !args.is_empty() && needed_args == args.len() {
                 let mut max_k = 0usize;
                 let mut all_const_f = true;
                 let mut pi = 0usize;
@@ -10485,6 +10512,11 @@ impl<'a> Interp<'a> {
     /// Read next main-loop record straight into `self.fields[0]` with zero per-record
     /// heap allocations for single-byte `RS` (the 99.9% case).
     fn read_main_into_record(&mut self) -> EResult<bool> {
+        if self.csv {
+            let Some(rec) = self.read_main_record()? else { return Ok(false); };
+            self.set_record(rec);
+            return Ok(true);
+        }
         loop {
             if self.cur.is_none() {
                 if !self.open_next_file()? {
@@ -10608,7 +10640,7 @@ impl<'a> Interp<'a> {
                 None
             };
             let inp = self.cur.as_mut().unwrap();
-            match read_record_stream(inp, &rs, rs_re.as_deref()) {
+            match if self.csv { csv_record(inp)? } else { read_record_stream(inp, &rs, rs_re.as_deref()) } {
                 Some((r, rt)) => {
                     self.globals.vals[self.sp.rt] = Cell::Scalar(val_str(rt));
                     return Ok(Some(r));
@@ -14423,7 +14455,7 @@ impl<'a> Interp<'a> {
                 Err(_) => {}
             }
         }
-        if !exited {
+        if !exited && !self.csv {
             if let Some(fc) = self.try_fast_sub_print() {
                 return fc;
             }
@@ -14438,14 +14470,14 @@ impl<'a> Interp<'a> {
             }
         }
         let mut fast_agg_done = false;
-        if !exited {
+        if !exited && !self.csv {
             match self.try_fast_scalar_agg() {
                 Ok(true) => fast_agg_done = true,
                 Ok(false) => {}
                 Err(rc) => return rc,
             }
         }
-        if !exited && !fast_agg_done {
+        if !exited && !self.csv && !fast_agg_done {
             match self.try_fast_group_agg() {
                 Ok(true) => fast_agg_done = true,
                 Ok(false) => {}
@@ -14453,7 +14485,7 @@ impl<'a> Interp<'a> {
             }
         }
         if !exited && !fast_agg_done && (!prog.rules.is_empty() || !prog.end.is_empty() || !prog.beginfile.is_empty() || !prog.endfile.is_empty()) {
-            let chunk_filter: Option<(memchr::memmem::Finder<'_>, &[u8], u8)> = if prog.rules.len() == 1
+            let chunk_filter: Option<(memchr::memmem::Finder<'_>, &[u8], u8)> = if !self.csv && prog.rules.len() == 1
                 && prog.beginfile.is_empty()
                 && prog.endfile.is_empty()
                 && !stmts_use_record(&prog.end)
@@ -16528,6 +16560,7 @@ pub fn run_in_mem(args: &[String], input: &[u8], io: &Io, cwd: std::path::PathBu
         span_cursor: 0,
         span_fs: None,
         span_done: false,
+        csv: false,
         field_mode: 0,
         nf: 0,
         out: Some(AwkOut::Mem(Vec::with_capacity(64))),
@@ -16614,6 +16647,7 @@ pub fn run(args: Vec<String>, io: &Io, cwd: std::path::PathBuf) -> i32 {
 }
 
 pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_override: Option<Vec<(String, String)>>) -> i32 {
+    let mut csv = false;
     let mut fs: Option<String> = None;
     let mut assigns: Vec<(String, String)> = vec![];
     let mut progfiles: Vec<String> = vec![];
@@ -16628,7 +16662,9 @@ pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_ove
             io.out("flash-sh awk (POSIX awk subset + common gawk extensions)\n");
             return 0;
         }
-        if let Some(rest) = a.strip_prefix("-F") {
+        if a == "--csv" || a == "-k" {
+            csv = true;
+        } else if let Some(rest) = a.strip_prefix("-F") {
             if rest.is_empty() {
                 i += 1;
                 fs = args.get(i).cloned();
@@ -16765,6 +16801,7 @@ pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_ove
         span_cursor: 0,
         span_fs: None,
         span_done: false,
+        csv,
         field_mode: 0,
         nf: 0,
         out,
@@ -16832,6 +16869,7 @@ pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_ove
     g.insert("ARGC".into(), Cell::Scalar(Val::Num((files.len() + 1) as f64)));
     g.insert("ARGIND".into(), Cell::Scalar(Val::Num(0.0)));
     let procinfo: Arr = Rc::new(RefCell::new(OrdMap::default()));
+    if csv { procinfo.borrow_mut().set("CSV".into(), Val::Num(1.0)); }
     g.insert("PROCINFO".into(), Cell::Array(procinfo));
     it.sp = Specials {
         nr: g.slot_of("NR"),
@@ -16853,6 +16891,7 @@ pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_ove
     };
     let g = &mut it.globals;
     if let Some(f) = fs {
+        if csv { io.err("awk: warning: assignment to FS has no effect when using --csv\n"); }
         let f = if f == "t" { "\t".to_string() } else { unescape(&f) };
         g.insert("FS".into(), Cell::Scalar(val_str(f)));
     }
@@ -16860,4 +16899,54 @@ pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_ove
         it.set_var(&k, strnum(&v));
     }
     it.run()
+}
+
+// Only a quote at the start of a field opens a quoted region.
+fn csv_record(inp: &mut AwkInput) -> EResult<Option<(String, String)>> {
+    let mut data = Vec::new();
+    let mut quoted = false;
+    loop {
+        let start = data.len();
+        if inp.rd.read_until(b'\n', &mut data).map_err(|e| Ctl::Err(e.to_string()))? == 0 {
+            return Ok((!data.is_empty()).then(|| (bytes_to_string(data), String::new())));
+        }
+        let newline = data.last() == Some(&b'\n');
+        if newline {
+            data.pop();
+            if data.last() == Some(&b'\r') { data.pop(); }
+        }
+        let mut field_start = !quoted;
+        let mut chars = data[start..].iter().copied().peekable();
+        while let Some(c) = chars.next() {
+            if quoted && c == b'"' {
+                if chars.peek() == Some(&b'"') { chars.next(); } else { quoted = false; }
+            } else if field_start && c == b'"' { quoted = true; }
+            field_start = !quoted && c == b',';
+        }
+        if !quoted || !newline {
+            return Ok(Some((bytes_to_string(data), if newline { "\n".into() } else { String::new() })));
+        }
+        data.push(b'\n');
+    }
+}
+
+fn csv_fields(rec: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    if rec.is_empty() { return parts; }
+    let mut chars = rec.chars().peekable();
+    loop {
+        let mut field = String::new();
+        let mut quoted = chars.next_if_eq(&'"').is_some();
+        loop {
+            match chars.next() {
+                None => { parts.push(field); return parts; }
+                Some(',') if !quoted => break,
+                Some('"') if quoted => {
+                    if chars.next_if_eq(&'"').is_some() { field.push('"'); } else { quoted = false; }
+                }
+                Some(c) => field.push(c),
+            }
+        }
+        parts.push(field);
+    }
 }

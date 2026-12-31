@@ -1,0 +1,576 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "bash": "$GIT/bin/bash.exe",
+  "runtime": "037a82064724a6dd3c4e08ba1901968425699119f1b2e89d185db3ac1e840449",
+  "tools": {
+    "awk": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/awk.exe",
+      "resolved": "/usr/bin/awk",
+      "sha256": "70ecde4b3f649f913f473b3c8695d0c7c5a587102396c3142ecbd6f071ae8de2",
+      "version": "GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",
+      "module": "awk"
+    },
+    "base64": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/base64.exe",
+      "resolved": "/usr/bin/base64",
+      "sha256": "5189db1b483b04b4f931a1a1f26ab6daff844a0f4b67e6c48944cded552efa2d",
+      "version": "base64 (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "basename": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/basename.exe",
+      "resolved": "/usr/bin/basename",
+      "sha256": "424e9fb7e2c01d64464ad2b855cafae48f15a10bb79af565d58d63a43bff2fd2",
+      "version": "basename (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "cat": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cat.exe",
+      "resolved": "/usr/bin/cat",
+      "sha256": "b972d1f28343adeed1d4194cf49507b9c4cc97a486ee8fa7afa9169f93ffe692",
+      "version": "cat (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "chmod": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/chmod.exe",
+      "resolved": "/usr/bin/chmod",
+      "sha256": "b3823b66a0fdaee5e23115807e11697e829fb633b2a859865823d8ca0c26861d",
+      "version": "chmod (GNU coreutils) 9.0",
+      "module": "metadata"
+    },
+    "cmp": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cmp.exe",
+      "resolved": "/usr/bin/cmp",
+      "sha256": "9436e2a0a92e8f31e02077785f075fb62d05074d4ce257c53434b93497b0eb2d",
+      "version": "cmp (GNU diffutils) 3.12",
+      "module": "small"
+    },
+    "comm": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/comm.exe",
+      "resolved": "/usr/bin/comm",
+      "sha256": "e359420f567aed3e377a372bfd4eab2c379555e5a5b94912815c6910a9d989cb",
+      "version": "comm (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "cp": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cp.exe",
+      "resolved": "/usr/bin/cp",
+      "sha256": "98ddc53563d128cb04bc9eaed884bb65202ff33da5fb5010aa2b1f9b9d192e0a",
+      "version": "cp (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "cut": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cut.exe",
+      "resolved": "/usr/bin/cut",
+      "sha256": "b44c21d103fc94a368bc6093733cfc29f9bffc7b2c9d24ea87df3ae6879c2086",
+      "version": "cut (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "cygpath": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cygpath.exe",
+      "resolved": "/usr/bin/cygpath",
+      "sha256": "a3be899d6834927a5f3bda21886f5c311f84998f5242674b637dafd20ca96a1c",
+      "version": "cygpath (cygwin) 3.6.12",
+      "module": "path"
+    },
+    "date": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/date.exe",
+      "resolved": "/usr/bin/date",
+      "sha256": "d224c13fd79d376428076e5cb2e7c0594d804662dda9f37156e89ed839c479c5",
+      "version": "date (GNU coreutils) 9.0",
+      "module": "sys_ops"
+    },
+    "diff": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/diff.exe",
+      "resolved": "/usr/bin/diff",
+      "sha256": "d64621f766d8910a92cb3d99bd7f23c0b1c736eece0e19dccbccead93aa81854",
+      "version": "diff (GNU diffutils) 3.12",
+      "module": "diff"
+    },
+    "dirname": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/dirname.exe",
+      "resolved": "/usr/bin/dirname",
+      "sha256": "ddfea94ec6da05b3e4901502f9884b203e4d663914025e21f63105f459259011",
+      "version": "dirname (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "dos2unix": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/dos2unix.exe",
+      "resolved": "/usr/bin/dos2unix",
+      "sha256": "cfba20cecd5dd777b747c2c4ada60a5095c776f63664952594a3a045526f3666",
+      "version": "dos2unix 7.5.7 (2026-08-27)",
+      "module": "workflow"
+    },
+    "du": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/du.exe",
+      "resolved": "/usr/bin/du",
+      "sha256": "47c7e7b495484b38a429c4f6ce09c1fe726fd48ba5d5af32351c8aaceefa0c2b",
+      "version": "du (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "egrep": {
+      "kind": "wrapper",
+      "path": "$GIT/usr/bin/egrep",
+      "resolved": "/usr/bin/egrep",
+      "sha256": "6848c4b9df827591f8af3d846c98b4766d262f06c440efb8b6535eb6accac084",
+      "version": "grep (GNU grep) 3.12",
+      "module": "grep"
+    },
+    "env": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/env.exe",
+      "resolved": "/usr/bin/env",
+      "sha256": "4452a9f317bca893f110f2f3bc2570a1e23bff1ba6a96b812052289c3287734a",
+      "version": "env (GNU coreutils) 9.0",
+      "module": "sys_ops"
+    },
+    "envsubst": {
+      "kind": "missing",
+      "module": "interop"
+    },
+    "expand": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/expand.exe",
+      "resolved": "/usr/bin/expand",
+      "sha256": "b4032f53f85833993dc28cc3f6f1a9d02f1a610109ad650466bd0a70ff68c9fb",
+      "version": "expand (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "expr": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/expr.exe",
+      "resolved": "/usr/bin/expr",
+      "sha256": "891ffb457f9d5388ee3eb4cb6ebd958033ca2c6eaa308bb716876d2f237659a6",
+      "version": "expr (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "fgrep": {
+      "kind": "wrapper",
+      "path": "$GIT/usr/bin/fgrep",
+      "resolved": "/usr/bin/fgrep",
+      "sha256": "e512071d46a7816b96564588c5ebbd1b9189212aa4130e453eb7cdcaabd30f9a",
+      "version": "grep (GNU grep) 3.12",
+      "module": "grep"
+    },
+    "find": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/find.exe",
+      "resolved": "/usr/bin/find",
+      "sha256": "1729ceebf52cf72bf1fc955af8167f2ba8ecbffa928fa386818affc5a60224fd",
+      "version": "find (GNU findutils) 4.11.0",
+      "module": "find"
+    },
+    "fold": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/fold.exe",
+      "resolved": "/usr/bin/fold",
+      "sha256": "512d28ecb6e392f32858f723fb8c32ceb7648661f6a6ecf5ad986153cfc6a8b5",
+      "version": "fold (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "gawk": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/gawk.exe",
+      "resolved": "/usr/bin/gawk",
+      "sha256": "70ecde4b3f649f913f473b3c8695d0c7c5a587102396c3142ecbd6f071ae8de2",
+      "version": "GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",
+      "module": "awk"
+    },
+    "grep": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/grep.exe",
+      "resolved": "/usr/bin/grep",
+      "sha256": "939e4d11cdcbc2866c5eeb1db5af2a83610244c1d7e62a16eb45ac9e25577407",
+      "version": "grep (GNU grep) 3.12",
+      "module": "grep"
+    },
+    "gunzip": {
+      "kind": "wrapper",
+      "path": "$GIT/usr/bin/gunzip",
+      "resolved": "/usr/bin/gunzip",
+      "sha256": "65011abf5c46c980623710eb11003353a0a99440ca817383b9b03703269d8700",
+      "version": "gunzip (gzip) 1.15",
+      "module": "gzip"
+    },
+    "gzip": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/gzip.exe",
+      "resolved": "/usr/bin/gzip",
+      "sha256": "b7fbddf74e7666aed1f7bbd17592e55732f88eb75464d5b12facaaf45866d17d",
+      "version": "gzip 1.15",
+      "module": "gzip"
+    },
+    "head": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/head.exe",
+      "resolved": "/usr/bin/head",
+      "sha256": "79c229af5a35035817a95abc0c3a1cd66bb1c17d880e3bcf05871ae30999f346",
+      "version": "head (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "hostname": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/hostname.exe",
+      "resolved": "/usr/bin/hostname",
+      "sha256": "8e8d8108d5be89c42deaea5dba5a4699fbb21fcba28dbac4281313cf97c83ec1",
+      "version": "hostname (GNU coreutils) 9.0",
+      "module": "workflow"
+    },
+    "install": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/install.exe",
+      "resolved": "/usr/bin/install",
+      "sha256": "df782c803e604d768a2a21e55eb60f2af17f49dd191248169294178195d4fe9d",
+      "version": "install (GNU coreutils) 9.0",
+      "module": "metadata"
+    },
+    "join": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/join.exe",
+      "resolved": "/usr/bin/join",
+      "sha256": "a446c14bbf573493e7915fa8711c3cf164fb117cf883a550851f15c497e50aa0",
+      "version": "join (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "jq": {
+      "kind": "executable",
+      "path": "$JQ/jq.exe",
+      "resolved": "$JQ/jq.exe",
+      "sha256": "7451fbbf37feffb9bf262bd97c54f0da558c63f0748e64152dd87b0a07b6d6ab",
+      "version": "jq-1.7.1",
+      "module": "jq"
+    },
+    "ln": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/ln.exe",
+      "resolved": "/usr/bin/ln",
+      "sha256": "8f7d7138765888ef04dca8fa115cfca8b56eba9d55accb76ffd7ef66550adb8c",
+      "version": "ln (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "ls": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/ls.exe",
+      "resolved": "/usr/bin/ls",
+      "sha256": "dcb9e9b71aec847e522e44b05821b8bb2b344ad4ba385e0e043c69fb641e6700",
+      "version": "ls (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "md5sum": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/md5sum.exe",
+      "resolved": "/usr/bin/md5sum",
+      "sha256": "39aba688e78df093dc09591f9e5c4ba770dcec33a318932e6b01e58e6d6e3931",
+      "version": "md5sum (GNU coreutils) 9.0",
+      "module": "sums"
+    },
+    "mkdir": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/mkdir.exe",
+      "resolved": "/usr/bin/mkdir",
+      "sha256": "716163339409be12754d338972068399f6232c75219dbe78ce3699a1683dca37",
+      "version": "mkdir (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "mktemp": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/mktemp.exe",
+      "resolved": "/usr/bin/mktemp",
+      "sha256": "c154f84ef98855de31772638a831a33b5d73f30f55ce173737fec5538881843a",
+      "version": "mktemp (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "mv": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/mv.exe",
+      "resolved": "/usr/bin/mv",
+      "sha256": "f31e01b3f56955901bbb7a398a17f243b57a028174a98a1cc64de4baf8dd2c5f",
+      "version": "mv (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "nl": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/nl.exe",
+      "resolved": "/usr/bin/nl",
+      "sha256": "4772f6fd78291899a480667d579fdedaf04255de1deda9ada7480d32f6dd159b",
+      "version": "nl (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "nohup": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/nohup.exe",
+      "resolved": "/usr/bin/nohup",
+      "sha256": "ebe64263326f1883807bb63c2d24c32d40136abd1e7cd1684e8e3630d8bea27e",
+      "version": "nohup (GNU coreutils) 9.0",
+      "module": "interop"
+    },
+    "nproc": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/nproc.exe",
+      "resolved": "/usr/bin/nproc",
+      "sha256": "58bcce8268b14ce958b06a65e1ef7ddfde772464200f8acf26078f31008a5c8d",
+      "version": "nproc (GNU coreutils) 9.0",
+      "module": "small"
+    },
+    "od": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/od.exe",
+      "resolved": "/usr/bin/od",
+      "sha256": "dde5311a3f3a6085e52152ce2a98e2f0d70e76a2a6c9b51e7b84f97600f33d76",
+      "version": "od (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "paste": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/paste.exe",
+      "resolved": "/usr/bin/paste",
+      "sha256": "f741125a4112b1a4a4ecb6837979772694f002b9740183ad5d01299dc30ddb1b",
+      "version": "paste (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "printenv": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/printenv.exe",
+      "resolved": "/usr/bin/printenv",
+      "sha256": "f7e9b9c4f8ba8ced716d45e4984a9239d9e2e75ca5f47dcb9b10d7742e54eaaf",
+      "version": "printenv (GNU coreutils) 9.0",
+      "module": "sys_ops"
+    },
+    "readlink": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/readlink.exe",
+      "resolved": "/usr/bin/readlink",
+      "sha256": "e4ea142fc7cd7eb74305d5c34e2b66bbabc2e275b2fae7dec51ec1d8f4b1e94e",
+      "version": "readlink (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "realpath": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/realpath.exe",
+      "resolved": "/usr/bin/realpath",
+      "sha256": "c0da85eaba7ec89fda2dc4f8b110a79fe8714822afbf268d95903a5b00cfafd4",
+      "version": "realpath (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "rev": {
+      "kind": "missing",
+      "module": "workflow"
+    },
+    "rm": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/rm.exe",
+      "resolved": "/usr/bin/rm",
+      "sha256": "72a6191b8c5c902fc1fc4db1361ed5c8863265150ecbd1081868571384803d95",
+      "version": "rm (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "rmdir": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/rmdir.exe",
+      "resolved": "/usr/bin/rmdir",
+      "sha256": "59d38e1f10a6a50b636299e1f5140757744761f51503fe3e486eb2fe962e3593",
+      "version": "rmdir (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "sed": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/sed.exe",
+      "resolved": "/usr/bin/sed",
+      "sha256": "bcdfe1ebfb79e3e4175feb1dcc0292f30d5143cf83a3af4c00bdc45048d983a7",
+      "version": "sed (GNU sed) 4.10",
+      "module": "sed"
+    },
+    "seq": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/seq.exe",
+      "resolved": "/usr/bin/seq",
+      "sha256": "660477c140afb9f0322990476ab23fbc72c37eacc605ba08d1cc5e6d4416a58d",
+      "version": "seq (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "sha256sum": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/sha256sum.exe",
+      "resolved": "/usr/bin/sha256sum",
+      "sha256": "a93dd66edd3a723ac4ce74fb7d2690e86de1fce3342f6503bd7234f857ac7c9a",
+      "version": "sha256sum (GNU coreutils) 9.0",
+      "module": "sums"
+    },
+    "shuf": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/shuf.exe",
+      "resolved": "/usr/bin/shuf",
+      "sha256": "036c703a8a9bc9155eba4ce31e3ed2b39a91b12b873e4eed920a66734709a2d7",
+      "version": "shuf (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "sleep": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/sleep.exe",
+      "resolved": "/usr/bin/sleep",
+      "sha256": "8eeff296b44e997730af416adfbc8db78799540f741b5cfeb984f6ce4ab286eb",
+      "version": "sleep (GNU coreutils) 9.0",
+      "module": "sys_ops"
+    },
+    "sort": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/sort.exe",
+      "resolved": "/usr/bin/sort",
+      "sha256": "0ef6b5333da8aeed54c148730d61ad408c06ae5613f9ad407a371ac8952d53f8",
+      "version": "sort (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "split": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/split.exe",
+      "resolved": "/usr/bin/split",
+      "sha256": "0753e194b4dc30c1c53f4ac02b54afce255588d797d2bd08c946b20458cd5144",
+      "version": "split (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "stat": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/stat.exe",
+      "resolved": "/usr/bin/stat",
+      "sha256": "5331702c0717416269117940ea9111f82e75b0a2dab3b15ce8c4fe93d9cbc8aa",
+      "version": "stat (GNU coreutils) 9.0",
+      "module": "metadata"
+    },
+    "tac": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/tac.exe",
+      "resolved": "/usr/bin/tac",
+      "sha256": "4cd21a04b38ccde18bb265d3417122ed3925fb79fac35f3468b63ddc1e20a8db",
+      "version": "tac (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "tail": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/tail.exe",
+      "resolved": "/usr/bin/tail",
+      "sha256": "39af2b5043b95894411751c9782c555f31afb7b6ddc0da62724a5bd540dce163",
+      "version": "tail (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "tee": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/tee.exe",
+      "resolved": "/usr/bin/tee",
+      "sha256": "25d73adbf3847913dd0d0f27d7c4af50850cc73d985557af4bec63a50a8dc207",
+      "version": "tee (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "timeout": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/timeout.exe",
+      "resolved": "/usr/bin/timeout",
+      "sha256": "56425c4cc0df535583e597aa7b468225b8ea79716f41f58a96e65ff53d926024",
+      "version": "timeout (GNU coreutils) 9.0",
+      "module": "timeout"
+    },
+    "touch": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/touch.exe",
+      "resolved": "/usr/bin/touch",
+      "sha256": "85e8593e524a852116adc3ffd3a4314a8a912d1ee8703ad731ced7ced596fa28",
+      "version": "touch (GNU coreutils) 9.0",
+      "module": "fs_ops"
+    },
+    "tr": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/tr.exe",
+      "resolved": "/usr/bin/tr",
+      "sha256": "6d8d8c2f2eae3e2529a75786411553c4377f7bcc656e3062648818be210fe286",
+      "version": "tr (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "uname": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/uname.exe",
+      "resolved": "/usr/bin/uname",
+      "sha256": "c678ef9dc230475ee3e20618d147d0c70f767622459b15f6a88f3d95f989907b",
+      "version": "uname (GNU coreutils) 9.0",
+      "module": "sys_ops"
+    },
+    "uniq": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/uniq.exe",
+      "resolved": "/usr/bin/uniq",
+      "sha256": "e12f2f441aaa6667613251eec5ea0e9b9d44bc22665ab818c3c31aecb5ddb18e",
+      "version": "uniq (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "unix2dos": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/unix2dos.exe",
+      "resolved": "/usr/bin/unix2dos",
+      "sha256": "e5461b1c08881dbe3296ee14f1f3992dc7309063c07236599629c6d9f1e69ee4",
+      "version": "unix2dos 7.5.7 (2026-08-27)",
+      "module": "workflow"
+    },
+    "unixpath": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cygpath.exe",
+      "resolved": "/usr/bin/cygpath",
+      "sha256": "a3be899d6834927a5f3bda21886f5c311f84998f5242674b637dafd20ca96a1c",
+      "version": "cygpath (cygwin) 3.6.12",
+      "module": "path"
+    },
+    "wc": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/wc.exe",
+      "resolved": "/usr/bin/wc",
+      "sha256": "eb549f23748f51f0395ab7ed607b135b8a58150a5e916bdd0872bbdc40704012",
+      "version": "wc (GNU coreutils) 9.0",
+      "module": "text"
+    },
+    "whoami": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/whoami.exe",
+      "resolved": "/usr/bin/whoami",
+      "sha256": "6c8638b5b54efdd21520ff3535a18487951e087d96eedd7145aafa239e8e1886",
+      "version": "whoami (GNU coreutils) 9.0",
+      "module": "sys_ops"
+    },
+    "winpath": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/cygpath.exe",
+      "resolved": "/usr/bin/cygpath",
+      "sha256": "a3be899d6834927a5f3bda21886f5c311f84998f5242674b637dafd20ca96a1c",
+      "version": "cygpath (cygwin) 3.6.12",
+      "module": "path"
+    },
+    "xargs": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/xargs.exe",
+      "resolved": "/usr/bin/xargs",
+      "sha256": "14097e707f43f2c1e4b60a72a02e1e7a950faddc48b7cbe81b6a2ee037811fa0",
+      "version": "xargs (GNU findutils) 4.11.0",
+      "module": "xargs"
+    },
+    "yes": {
+      "kind": "executable",
+      "path": "$GIT/usr/bin/yes.exe",
+      "resolved": "/usr/bin/yes",
+      "sha256": "09d1e7bcba29d50817914c0f052ce3c16b01b5b149a7ea59a23e0c39da895f41",
+      "version": "yes (GNU coreutils) 9.0",
+      "module": "text"
+    }
+  }
+}

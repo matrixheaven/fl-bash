@@ -5,6 +5,7 @@
     "aliases": ["gawk"],
     "files": "paths",
     "options": [
+      "--csv", "-k",
       {"name": "-F", "takes": "text"},
       {"name": "-v", "repeatable": true, "takes": "text", "description": "设置变量"},
       {"name": "-f", "repeatable": true, "takes": "file", "description": "加载程序"},
@@ -65,7 +66,8 @@
     "schema": 1,
     "command": "chmod",
     "files": "paths",
-    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}],
+    "options": [
+      "-R", "--recursive", {"name": "--reference", "takes": "file"},{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}],
     "positions": ["+x", "u+x", "a+x", "a+w", "a-w", "444", "666"]
   },
   {
@@ -107,6 +109,7 @@
     "command": "cp",
     "files": "paths",
     "options": [
+      {"name": "--reflink", "values": ["never", "auto"], "attached": true},
       "-a",
       "-b",
       "-d",
@@ -367,6 +370,7 @@
     "command": "gunzip",
     "files": "paths",
     "options": [
+      "-f", "-N", "-l", "-v", "-q", "-r", "-V", {"name": "-S", "takes": "text"}, {"name": "--suffix", "takes": "text"}, "--name", "--list", "--force", "--recursive", "--quiet", "--verbose", "--version", "-n", "--no-name",
       "-c",
       "-k",
       "-t",
@@ -382,6 +386,7 @@
     "command": "gzip",
     "files": "paths",
     "options": [
+      "-f", "-N", "-l", "-v", "-q", "-r", "-V", {"name": "-S", "takes": "text"}, {"name": "--suffix", "takes": "text"}, "--name", "--list", "--force", "--recursive", "--quiet", "--verbose", "--version",
       "-c",
       "-d",
       "-k",
@@ -434,6 +439,7 @@
     "command": "install",
     "files": "paths",
     "options": [
+      "-D",
       "-d",
       {"name": "-m", "takes": "text"},
       "--directory",
@@ -755,6 +761,7 @@
     "command": "sed",
     "files": "paths",
     "options": [
+      "--sandbox",
       "-E",
       "-n",
       {"name": "-e", "repeatable": true, "takes": "text"},

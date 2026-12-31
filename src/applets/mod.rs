@@ -17,6 +17,7 @@ pub mod sys_ops;
 pub mod text;
 pub mod workflow;
 mod interop;
+mod gzip;
 pub mod xargs;
 
 const BUILTIN_APPLETS: &str = "awk base64 basename cat chmod cmp comm cp cut cygpath date diff dirname dos2unix du egrep env envsubst expand expr fgrep find fold gawk grep gunzip gzip head hostname install join jq ln ls md5sum mkdir mktemp mv nl nohup nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
@@ -153,7 +154,7 @@ pub(crate) fn env_locale_cat(cat: &str) -> Option<String> {
 
 pub fn env_applet_ctx(name: &str) -> Option<String> {
     if name == "chmod" { return std::env::var("FLASH_SH_CHMOD_COMPAT").ok(); }
-    if matches!(name, "date" | "touch") {
+    if matches!(name, "date" | "stat" | "touch") {
         std::env::var("TZ").ok()
     } else if name == "du" {
         ["DU_BLOCK_SIZE", "BLOCK_SIZE", "BLOCKSIZE"].iter().find_map(|k| std::env::var(k).ok())

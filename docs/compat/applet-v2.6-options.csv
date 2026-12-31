@@ -1,0 +1,948 @@
+entry,primary,spelling,argument,constraints,status,platform,reference,default,evidence,gap,alternative
+awk,awk,--csv,flag,,partial,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,A001 A024 scripts,FS、RS 不参与 CSV 分隔,external awk
+awk,awk,--help,flag,,partial,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,help.rs,仅单独使用时显示帮助,external awk
+awk,awk,--posix,flag,,recognized,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,awk.rs,仅解析模式名称，未实施完整方言切换,external awk
+awk,awk,--traditional,flag,,recognized,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,awk.rs,仅解析模式名称，未实施完整方言切换,external awk
+awk,awk,--version,flag,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external awk
+awk,awk,-F,text,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external awk
+awk,awk,-e,text,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external awk
+awk,awk,-f,file,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external awk
+awk,awk,-h,flag,,partial,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,help.rs,仅单独使用时显示帮助,external awk
+awk,awk,-k,flag,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external awk
+awk,awk,-v,text,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external awk
+base64,base64,--decode,flag,,unverified,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,,待单独核对行为,external base64
+base64,base64,--help,flag,,partial,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,help.rs,仅单独使用时显示帮助,external base64
+base64,base64,--ignore-garbage,flag,,unverified,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,,待单独核对行为,external base64
+base64,base64,--wrap,text,,unverified,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,,待单独核对行为,external base64
+base64,base64,-d,flag,,unverified,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,,待单独核对行为,external base64
+base64,base64,-h,flag,,partial,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,help.rs,仅单独使用时显示帮助,external base64
+base64,base64,-i,flag,,unverified,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,,待单独核对行为,external base64
+base64,base64,-w,text,,unverified,Windows,base64 (GNU coreutils) 9.0,将二进制数据编码为文本，或还原为原始字节。省略文件时从标准输入读取。,,待单独核对行为,external base64
+basename,basename,--help,flag,,partial,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,help.rs,仅单独使用时显示帮助,external basename
+basename,basename,--multiple,flag,,unverified,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,,待单独核对行为,external basename
+basename,basename,--suffix,text,,unverified,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,,待单独核对行为,external basename
+basename,basename,--zero,flag,,unverified,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,,待单独核对行为,external basename
+basename,basename,-a,flag,,unverified,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,,待单独核对行为,external basename
+basename,basename,-h,flag,,partial,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,help.rs,仅单独使用时显示帮助,external basename
+basename,basename,-s,text,,unverified,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,,待单独核对行为,external basename
+basename,basename,-z,flag,,unverified,Windows,basename (GNU coreutils) 9.0,去掉目录部分，只输出最后一个名字。不会访问或改动文件。,,待单独核对行为,external basename
+cat,cat,--help,flag,,partial,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,help.rs,仅单独使用时显示帮助,external cat
+cat,cat,--number,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,--number-nonblank,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,--show-all,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,--show-ends,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,--show-tabs,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,--squeeze-blank,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-A,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-E,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-T,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-b,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-e,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-h,flag,,partial,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,help.rs,仅单独使用时显示帮助,external cat
+cat,cat,-n,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-s,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-t,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+cat,cat,-v,flag,,unverified,Windows,cat (GNU coreutils) 9.0,按顺序输出文件内容。没有文件或遇到 - 时读取标准输入。,,待单独核对行为,external cat
+chmod,chmod,+x,mode,,recognized,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,metadata,Windows 不改变执行权限,external chmod
+chmod,chmod,--help,flag,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,help.rs,仅单独使用时显示帮助,external chmod
+chmod,chmod,--recursive,flag,,unverified,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,,待单独核对行为,external chmod
+chmod,chmod,--reference,file,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,-R,flag,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,-h,flag,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,help.rs,仅单独使用时显示帮助,external chmod
+chmod,chmod,644,mode,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,755,mode,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,a+X,mode,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,a+w,mode,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,a+x,mode,,recognized,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,metadata,Windows 不改变执行权限,external chmod
+chmod,chmod,a-w,mode,,partial,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A005 C001 metadata,普通文件只读属性，644 和 755 需显式兼容开关,external chmod
+chmod,chmod,u+x,mode,,recognized,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,metadata,Windows 不改变执行权限,external chmod
+chmod,chmod,"u=rw,go=r",mode,,unsupported,Windows,chmod (GNU coreutils) 9.0,修改文件权限。一次可处理多个路径。,A098,Windows 无法映射到只读属性,external chmod
+cmp,cmp,--bytes,text,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,--help,flag,,partial,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,help.rs,仅单独使用时显示帮助,external cmp
+cmp,cmp,--silent,flag,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,--verbose,flag,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,-b,flag,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,-h,flag,,partial,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,help.rs,仅单独使用时显示帮助,external cmp
+cmp,cmp,-i,text,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,-l,flag,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,-n,text,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+cmp,cmp,-s,flag,,unverified,Windows,cmp (GNU diffutils) 3.12,逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。,,待单独核对行为,external cmp
+comm,comm,--check-order,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,--help,flag,,partial,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,help.rs,仅单独使用时显示帮助,external comm
+comm,comm,--nocheck-order,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,--output-delimiter,text,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,--total,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,-1,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,-2,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,-3,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+comm,comm,-h,flag,,partial,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,help.rs,仅单独使用时显示帮助,external comm
+comm,comm,-z,flag,,unverified,Windows,comm (GNU coreutils) 9.0,按行比较两个已排序的文件。三列依次是仅左侧、仅右侧、两侧共有。,,待单独核对行为,external comm
+cp,cp,--archive,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--force,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--help,flag,,partial,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,help.rs,仅单独使用时显示帮助,external cp
+cp,cp,--interactive,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--no-clobber,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--parents,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--recursive,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--reflink,never|auto,attached,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--reflink=always,flag,,unsupported,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,metadata,使用支持克隆的文件系统和外部 cp,external cp
+cp,cp,--reflink=auto,flag,,partial,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,A088 C012 metadata,手动复制或普通复制,external cp
+cp,cp,--reflink=never,flag,,partial,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,A088 C012 metadata,手动复制或普通复制,external cp
+cp,cp,--target-directory,directory,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,--verbose,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-R,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-T,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-a,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-b,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-d,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-f,flag,-f/-i/-n,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-h,flag,,partial,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,help.rs,仅单独使用时显示帮助,external cp
+cp,cp,-i,flag,-f/-i/-n,partial,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,A088 C012 metadata,手动复制或普通复制,external cp
+cp,cp,-n,flag,-f/-i/-n,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-p,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-r,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-t,directory,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-u,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cp,cp,-v,flag,,unverified,Windows,cp (GNU coreutils) 9.0,复制文件或目录。多个源需要目标目录。默认可能覆盖同名文件。,,待单独核对行为,external cp
+cut,cut,--bytes,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,--characters,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,--complement,flag,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,--delimiter,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,--fields,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,--help,flag,,partial,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",help.rs,仅单独使用时显示帮助,external cut
+cut,cut,--output-delimiter,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,--zero-terminated,flag,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,-b,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,-c,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,-d,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,-f,text,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,-h,flag,,partial,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",help.rs,仅单独使用时显示帮助,external cut
+cut,cut,-s,flag,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cut,cut,-z,flag,,unverified,Windows,cut (GNU coreutils) 9.0,"从每行提取字节、字符或字段。编号从 1 开始，列表可写 1,3-5,8-。",,待单独核对行为,external cut
+cygpath,cygpath,--absolute,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,--help,flag,,partial,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help.rs,仅单独使用时显示帮助,external cygpath
+cygpath,cygpath,--mixed,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,--path,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,--unix,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,--windows,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,-a,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,-h,flag,,partial,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help.rs,仅单独使用时显示帮助,external cygpath
+cygpath,cygpath,-l,flag,,recognized,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help,兼容拼写,external cygpath
+cygpath,cygpath,-m,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,-p,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,-u,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+cygpath,cygpath,-w,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+date,date,--date,text,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,--file,file,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,--help,flag,,partial,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,help.rs,仅单独使用时显示帮助,external date
+date,date,--reference,file,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,--utc,flag,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,-d,text,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,-f,file,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,-h,flag,,partial,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,help.rs,仅单独使用时显示帮助,external date
+date,date,-r,file,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+date,date,-u,flag,,unverified,Windows,date (GNU coreutils) 9.0,显示时间。默认使用当前时间，格式以 + 开头。,,待单独核对行为,external date
+diff,diff,--brief,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,--help,flag,,partial,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,help.rs,仅单独使用时显示帮助,external diff
+diff,diff,--ignore-all-space,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,--ignore-case,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,--label,text,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,--unified,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-C,text,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-L,text,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-U,text,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-c,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-h,flag,,partial,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,help.rs,仅单独使用时显示帮助,external diff
+diff,diff,-i,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-q,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-u,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+diff,diff,-w,flag,,unverified,Windows,diff (GNU diffutils) 3.12,逐行比较文件或比较两个目录。状态 0 相同，1 有差异，2 出错。,,待单独核对行为,external diff
+dirname,dirname,--help,flag,,partial,Windows,dirname (GNU coreutils) 9.0,输出父目录路径。没有目录部分时输出一个点，表示当前目录。,help.rs,仅单独使用时显示帮助,external dirname
+dirname,dirname,--zero,flag,,unverified,Windows,dirname (GNU coreutils) 9.0,输出父目录路径。没有目录部分时输出一个点，表示当前目录。,,待单独核对行为,external dirname
+dirname,dirname,-h,flag,,partial,Windows,dirname (GNU coreutils) 9.0,输出父目录路径。没有目录部分时输出一个点，表示当前目录。,help.rs,仅单独使用时显示帮助,external dirname
+dirname,dirname,-z,flag,,unverified,Windows,dirname (GNU coreutils) 9.0,输出父目录路径。没有目录部分时输出一个点，表示当前目录。,,待单独核对行为,external dirname
+dos2unix,dos2unix,--help,flag,,partial,Windows,dos2unix 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,help.rs,仅单独使用时显示帮助,external dos2unix
+dos2unix,dos2unix,--stdout,flag,,unverified,Windows,dos2unix 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,,待单独核对行为,external dos2unix
+dos2unix,dos2unix,-h,flag,,partial,Windows,dos2unix 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,help.rs,仅单独使用时显示帮助,external dos2unix
+dos2unix,dos2unix,-n,input output,,unsupported,Windows,dos2unix 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,A014 A066,S149，当前用 --stdout 重定向到新文件,external dos2unix
+du,du,--all,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,--bytes,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,--exclude,text,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,--help,flag,,partial,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,help.rs,仅单独使用时显示帮助,external du
+du,du,--human-readable,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,--max-depth,text,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,--summarize,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,--time,flag,,unsupported,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,A095,S148,external du
+du,du,-0,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-a,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-b,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-c,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-d,text,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-h,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-k,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+du,du,-s,flag,,unverified,Windows,du (GNU coreutils) 9.0,统计目录占用空间。默认从当前目录开始。,,待单独核对行为,external du
+egrep,grep,--color,always|auto|never,attached,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--count,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--exclude,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--exclude-dir,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--extended-regexp,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--file,file,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--files-with-matches,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--files-without-match,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--fixed-strings,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--help,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,help.rs,仅单独使用时显示帮助,external egrep
+egrep,grep,--ignore-case,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--include,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--invert-match,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--line-number,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--max-count,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--only-matching,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--recursive,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,--regexp,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-A,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-B,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-C,text,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external egrep
+egrep,grep,-E,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-F,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-G,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-H,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-L,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-P,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-R,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-Z,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-c,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-e,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-f,file,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-h,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-i,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-l,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-m,text,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external egrep
+egrep,grep,-n,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-o,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-q,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-r,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external egrep
+egrep,grep,-s,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-v,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-w,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-x,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external egrep
+egrep,grep,-z,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external egrep
+env,env,--chdir,directory,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,--help,flag,,partial,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,help.rs,仅单独使用时显示帮助,external env
+env,env,--ignore-environment,flag,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,--null,flag,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,--unset,text,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,-0,flag,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,-C,directory,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,-h,flag,,partial,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,help.rs,仅单独使用时显示帮助,external env
+env,env,-i,flag,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+env,env,-u,text,,unverified,Windows,env (GNU coreutils) 9.0,临时修改环境后启动命令。没有命令时列出环境，当前 Shell 的变量不变。,,待单独核对行为,external env
+envsubst,envsubst,--help,flag,,partial,Windows,missing,从标准输入读取模板，替换 $NAME 和 ${NAME}。未设置的变量替换为空文本。,help.rs,仅单独使用时显示帮助,external envsubst
+envsubst,envsubst,--variables,text,,unverified,Windows,missing,从标准输入读取模板，替换 $NAME 和 ${NAME}。未设置的变量替换为空文本。,,待单独核对行为,external envsubst
+envsubst,envsubst,-h,flag,,partial,Windows,missing,从标准输入读取模板，替换 $NAME 和 ${NAME}。未设置的变量替换为空文本。,help.rs,仅单独使用时显示帮助,external envsubst
+envsubst,envsubst,-v,text,,unverified,Windows,missing,从标准输入读取模板，替换 $NAME 和 ${NAME}。未设置的变量替换为空文本。,,待单独核对行为,external envsubst
+expand,expand,--help,flag,,partial,Windows,expand (GNU coreutils) 9.0,将制表符展开为空格。默认每 8 列设一个制表位。,help.rs,仅单独使用时显示帮助,external expand
+expand,expand,--initial,flag,,unverified,Windows,expand (GNU coreutils) 9.0,将制表符展开为空格。默认每 8 列设一个制表位。,,待单独核对行为,external expand
+expand,expand,--tabs,text,,unverified,Windows,expand (GNU coreutils) 9.0,将制表符展开为空格。默认每 8 列设一个制表位。,,待单独核对行为,external expand
+expand,expand,-h,flag,,partial,Windows,expand (GNU coreutils) 9.0,将制表符展开为空格。默认每 8 列设一个制表位。,help.rs,仅单独使用时显示帮助,external expand
+expand,expand,-i,flag,,unverified,Windows,expand (GNU coreutils) 9.0,将制表符展开为空格。默认每 8 列设一个制表位。,,待单独核对行为,external expand
+expand,expand,-t,text,,unverified,Windows,expand (GNU coreutils) 9.0,将制表符展开为空格。默认每 8 列设一个制表位。,,待单独核对行为,external expand
+expr,expr,--help,flag,,partial,Windows,expr (GNU coreutils) 9.0,计算整数或字符串表达式。每个操作数和运算符都要单独传入。,help.rs,仅单独使用时显示帮助,external expr
+expr,expr,-h,flag,,partial,Windows,expr (GNU coreutils) 9.0,计算整数或字符串表达式。每个操作数和运算符都要单独传入。,help.rs,仅单独使用时显示帮助,external expr
+fgrep,grep,--color,always|auto|never,attached,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--count,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--exclude,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--exclude-dir,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--extended-regexp,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--file,file,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--files-with-matches,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--files-without-match,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--fixed-strings,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--help,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,help.rs,仅单独使用时显示帮助,external fgrep
+fgrep,grep,--ignore-case,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--include,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--invert-match,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--line-number,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--max-count,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--only-matching,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--recursive,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,--regexp,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-A,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-B,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-C,text,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external fgrep
+fgrep,grep,-E,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-F,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-G,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-H,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-L,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-P,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-R,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-Z,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-c,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-e,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-f,file,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-h,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-i,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-l,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-m,text,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external fgrep
+fgrep,grep,-n,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-o,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-q,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-r,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external fgrep
+fgrep,grep,-s,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-v,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-w,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-x,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external fgrep
+fgrep,grep,-z,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external fgrep
+find,find,--help,flag,,partial,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,help.rs,仅单独使用时显示帮助,external find
+find,find,-empty,flag,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-h,flag,,partial,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,help.rs,仅单独使用时显示帮助,external find
+find,find,-iname,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-ipath,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-maxdepth,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-mindepth,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-mtime,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-name,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-newer,file,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-path,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-print,flag,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-print0,flag,,partial,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,A089 arguments,在隔离目录核对批量参数及目标路径,external find
+find,find,-size,text,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+find,find,-type,b|c|d|f|l|p|s,,unverified,Windows,find (GNU findutils) 4.11.0,递归查找文件，默认起点为当前目录。没有输出动作时通常打印匹配路径。,,待单独核对行为,external find
+fold,fold,--bytes,flag,,unverified,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,,待单独核对行为,external fold
+fold,fold,--help,flag,,partial,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,help.rs,仅单独使用时显示帮助,external fold
+fold,fold,--spaces,flag,,unverified,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,,待单独核对行为,external fold
+fold,fold,--width,text,,unverified,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,,待单独核对行为,external fold
+fold,fold,-b,flag,,unverified,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,,待单独核对行为,external fold
+fold,fold,-h,flag,,partial,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,help.rs,仅单独使用时显示帮助,external fold
+fold,fold,-s,flag,,unverified,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,,待单独核对行为,external fold
+fold,fold,-w,text,,unverified,Windows,fold (GNU coreutils) 9.0,把长行折成多行，默认宽度为 80。,,待单独核对行为,external fold
+gawk,awk,--csv,flag,,partial,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,A001 A024 scripts,FS、RS 不参与 CSV 分隔,external gawk
+gawk,awk,--help,flag,,partial,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,help.rs,仅单独使用时显示帮助,external gawk
+gawk,awk,--posix,flag,,recognized,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,awk.rs,仅解析模式名称，未实施完整方言切换,external gawk
+gawk,awk,--traditional,flag,,recognized,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,awk.rs,仅解析模式名称，未实施完整方言切换,external gawk
+gawk,awk,--version,flag,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external gawk
+gawk,awk,-F,text,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external gawk
+gawk,awk,-e,text,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external gawk
+gawk,awk,-f,file,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external gawk
+gawk,awk,-h,flag,,partial,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,help.rs,仅单独使用时显示帮助,external gawk
+gawk,awk,-k,flag,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external gawk
+gawk,awk,-v,text,,unverified,Windows,"GNU Awk 5.4.2, API 4.1, PMA Avon 8-g1, (GNU MPFR 4.2.2, GNU MP 6.3.0)",按记录处理文本。默认用空白分列，$0 是整行，$1 是第一列，NF 是列数，NR 是行号。,,待单独核对行为,external gawk
+grep,grep,--color,always|auto|never,attached,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--count,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--exclude,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--exclude-dir,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--extended-regexp,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--file,file,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--files-with-matches,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--files-without-match,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--fixed-strings,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--help,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,help.rs,仅单独使用时显示帮助,external grep
+grep,grep,--ignore-case,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--include,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--invert-match,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--line-number,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--max-count,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--only-matching,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--recursive,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,--regexp,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-A,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-B,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-C,text,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external grep
+grep,grep,-E,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-F,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-G,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-H,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-L,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-P,flag,-E/-F/-G/-P,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-R,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-Z,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-c,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-e,text,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-f,file,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-h,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-i,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-l,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-m,text,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external grep
+grep,grep,-n,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-o,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-q,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-r,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external grep
+grep,grep,-s,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-v,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-w,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-x,flag,,unverified,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,,待单独核对行为,external grep
+grep,grep,-z,flag,,partial,Windows,grep (GNU grep) 3.12,查找匹配的行。省略文件时读取标准输入。匹配返回 0，无匹配返回 1，出错返回 2。,scripts,按对应 grep 方言核对,external grep
+gunzip,gunzip,--force,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--help,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,help.rs,仅单独使用时显示帮助,external gunzip
+gunzip,gunzip,--keep,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--list,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--name,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--no-name,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--quiet,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--recursive,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--rsyncable,flag,,unsupported,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,需要 GNU gzip,external gunzip
+gunzip,gunzip,--silent,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--stdout,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--suffix,text,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,--synchronous,flag,,unsupported,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,需要 GNU gzip,external gunzip
+gunzip,gunzip,--test,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--to-stdout,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--uncompress,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--verbose,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,--version,flag,,unverified,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gunzip
+gunzip,gunzip,-N,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-S,text,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-V,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-c,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-f,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-h,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,help.rs,仅单独使用时显示帮助,external gunzip
+gunzip,gunzip,-k,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,A080 A107,仅适用文件输出,external gunzip
+gunzip,gunzip,-l,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-n,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-q,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-r,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-t,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gunzip,gunzip,-v,flag,,partial,Windows,gunzip (gzip) 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gunzip
+gzip,gzip,--best,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--decompress,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--fast,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--force,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--help,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,help.rs,仅单独使用时显示帮助,external gzip
+gzip,gzip,--keep,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--list,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--name,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--no-name,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--quiet,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--recursive,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--rsyncable,flag,,unsupported,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,需要 GNU gzip,external gzip
+gzip,gzip,--silent,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--stdout,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--suffix,text,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,--synchronous,flag,,unsupported,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,需要 GNU gzip,external gzip
+gzip,gzip,--test,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--to-stdout,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--uncompress,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--verbose,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,--version,flag,,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-1,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-2,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-3,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-4,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-5,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-6,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-7,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-8,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,unverified,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,,待单独核对行为,external gzip
+gzip,gzip,-9,flag,-1/-2/-3/-4/-5/-6/-7/-8/-9/--fast/--best,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-N,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-S,text,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-V,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-c,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-d,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-f,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-h,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,help.rs,仅单独使用时显示帮助,external gzip
+gzip,gzip,-k,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,A080 A107,仅适用文件输出,external gzip
+gzip,gzip,-l,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-n,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-q,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-r,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-t,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+gzip,gzip,-v,flag,,partial,Windows,gzip 1.15,gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到标准输出。,compression,多成员汇总全部数据，详细格式与 GNU 有差异,external gzip
+head,head,--bytes,text,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,--help,flag,,partial,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,help.rs,仅单独使用时显示帮助,external head
+head,head,--lines,text,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,--quiet,flag,--quiet/-v,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,--verbose,flag,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,--zero-terminated,flag,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,-c,text,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,-h,flag,,partial,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,help.rs,仅单独使用时显示帮助,external head
+head,head,-n,text,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,-q,flag,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,-v,flag,--quiet/-v,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+head,head,-z,flag,,unverified,Windows,head (GNU coreutils) 9.0,输出开头的内容。默认从每个文件取前 10 行，无文件时读标准输入。,,待单独核对行为,external head
+hostname,hostname,--help,flag,,partial,Windows,hostname (GNU coreutils) 9.0,打印本机名称。仅查询，不修改系统设置。,help.rs,仅单独使用时显示帮助,external hostname
+hostname,hostname,-h,flag,,partial,Windows,hostname (GNU coreutils) 9.0,打印本机名称。仅查询，不修改系统设置。,help.rs,仅单独使用时显示帮助,external hostname
+install,install,--directory,flag,,unverified,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,,待单独核对行为,external install
+install,install,--help,flag,,partial,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,help.rs,仅单独使用时显示帮助,external install
+install,install,--mode,text,,unsupported,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,A085 metadata,Windows 使用目标 DACL,external install
+install,install,-D,flag,,partial,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,A030 metadata,多源要求已有目标目录,external install
+install,install,-d,flag,,partial,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,A030 metadata,多源要求已有目标目录,external install
+install,install,-h,flag,,partial,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,help.rs,仅单独使用时显示帮助,external install
+install,install,-m,text,,unsupported,Windows,install (GNU coreutils) 9.0,复制文件，或用 install -d 目录... 创建目录。,A085 metadata,Windows 使用目标 DACL,external install
+join,join,--header,flag,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,--help,flag,,partial,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,help.rs,仅单独使用时显示帮助,external join
+join,join,--ignore-case,flag,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-1,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-2,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-a,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-e,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-h,flag,,partial,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,help.rs,仅单独使用时显示帮助,external join
+join,join,-i,flag,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-j,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-o,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-t,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-v,text,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+join,join,-z,flag,,unverified,Windows,join (GNU coreutils) 9.0,按相同字段合并两个已排序的文本文件。默认按空白分列，用第一列匹配。,,待单独核对行为,external join
+jq,jq,--compact-output,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--exit-status,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--from-file,file,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--help,flag,,partial,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,help.rs,仅单独使用时显示帮助,external jq
+jq,jq,--join-output,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--null-input,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--raw-input,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--raw-output,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--slurp,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--sort-keys,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,--stream,flag,,unsupported,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,使用外部 jq 并取消 FLASH_SH_JQ=builtin,external jq
+jq,jq,-R,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,-c,flag,,partial,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,另见 jq 扩展差分,external jq
+jq,jq,-e,flag,,partial,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,另见 jq 扩展差分,external jq
+jq,jq,-f,file,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,-h,flag,,partial,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,help.rs,仅单独使用时显示帮助,external jq
+jq,jq,-j,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,-n,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,-r,flag,,partial,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,另见 jq 扩展差分,external jq
+jq,jq,-s,flag,,unverified,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,,待单独核对行为,external jq
+jq,jq,import,flag,,unsupported,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,使用外部 jq 并取消 FLASH_SH_JQ=builtin,external jq
+jq,jq,include,flag,,unsupported,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,使用外部 jq 并取消 FLASH_SH_JQ=builtin,external jq
+jq,jq,module,flag,,unsupported,Windows,jq-1.7.1,查询或转换 JSON。点号代表当前值，.name 取字段，.[] 遍历元素。,filters,使用外部 jq 并取消 FLASH_SH_JQ=builtin,external jq
+ln,ln,--force,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,--help,flag,,partial,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,help.rs,仅单独使用时显示帮助,external ln
+ln,ln,--relative,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,--symbolic,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,--target-directory,directory,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,--verbose,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-T,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-f,flag,-f/-i/-n,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-h,flag,,partial,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,help.rs,仅单独使用时显示帮助,external ln
+ln,ln,-i,flag,-f/-i/-n,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-n,flag,-f/-i/-n,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-r,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-s,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-t,directory,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ln,ln,-v,flag,,unverified,Windows,ln (GNU coreutils) 9.0,创建硬链接。用 -s 创建符号链接，Windows 上可能需要开发者模式或相应权限。,,待单独核对行为,external ln
+ls,ls,--all,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--almost-all,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--classify,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--color,always|auto|never,attached,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--color=always,flag,,unsupported,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,A034 A086,S148,external ls
+ls,ls,--directory,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--help,flag,,partial,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,help.rs,仅单独使用时显示帮助,external ls
+ls,ls,--human-readable,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--recursive,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,--reverse,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-1,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-A,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-F,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-R,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-S,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-a,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-d,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-h,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-i,flag,,unsupported,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,A034 A086,S148,external ls
+ls,ls,-l,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-r,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+ls,ls,-t,flag,,unverified,Windows,ls (GNU coreutils) 9.0,列出文件或目录内容。省略路径时查看当前目录。,,待单独核对行为,external ls
+md5sum,md5sum,--binary,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,--check,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,--help,flag,,partial,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,help.rs,仅单独使用时显示帮助,external md5sum
+md5sum,md5sum,--quiet,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,--status,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,--strict,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,--text,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,--zero,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,-b,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,-c,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,-h,flag,,partial,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,help.rs,仅单独使用时显示帮助,external md5sum
+md5sum,md5sum,-t,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,-w,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+md5sum,md5sum,-z,flag,,unverified,Windows,md5sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external md5sum
+mkdir,mkdir,--help,flag,,partial,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,help.rs,仅单独使用时显示帮助,external mkdir
+mkdir,mkdir,--mode,text,,unverified,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,,待单独核对行为,external mkdir
+mkdir,mkdir,--parents,flag,,unverified,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,,待单独核对行为,external mkdir
+mkdir,mkdir,--verbose,flag,,unverified,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,,待单独核对行为,external mkdir
+mkdir,mkdir,-h,flag,,partial,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,help.rs,仅单独使用时显示帮助,external mkdir
+mkdir,mkdir,-m,text,,unverified,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,,待单独核对行为,external mkdir
+mkdir,mkdir,-p,flag,,unverified,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,,待单独核对行为,external mkdir
+mkdir,mkdir,-v,flag,,unverified,Windows,mkdir (GNU coreutils) 9.0,创建一个或多个目录。,,待单独核对行为,external mkdir
+mktemp,mktemp,--directory,flag,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,--dry-run,flag,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,--help,flag,,partial,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,help.rs,仅单独使用时显示帮助,external mktemp
+mktemp,mktemp,--quiet,flag,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,--suffix,text,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,-d,flag,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,-h,flag,,partial,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,help.rs,仅单独使用时显示帮助,external mktemp
+mktemp,mktemp,-p,directory,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,-q,flag,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mktemp,mktemp,-u,flag,,unverified,Windows,mktemp (GNU coreutils) 9.0,创建临时文件并输出路径。模板用连续的 X 作为随机字符占位。,,待单独核对行为,external mktemp
+mv,mv,--force,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,--help,flag,,partial,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,help.rs,仅单独使用时显示帮助,external mv
+mv,mv,--interactive,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,--no-clobber,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,--target-directory,directory,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,--verbose,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-T,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-b,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-f,flag,-f/-i/-n,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-h,flag,,partial,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,help.rs,仅单独使用时显示帮助,external mv
+mv,mv,-i,flag,-f/-i/-n,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-n,flag,-f/-i/-n,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-t,directory,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-u,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+mv,mv,-v,flag,,unverified,Windows,mv (GNU coreutils) 9.0,移动或重命名文件和目录。多个源需要一个目标目录。,,待单独核对行为,external mv
+nl,nl,--body-numbering,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,--help,flag,,partial,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,help.rs,仅单独使用时显示帮助,external nl
+nl,nl,--number-format,ln|rn|rz,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,--number-width,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,-b,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,-h,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,-n,ln|rn|rz,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,-s,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,-v,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nl,nl,-w,text,,unverified,Windows,nl (GNU coreutils) 9.0,给文本行编号。默认只编号正文中的非空行。,,待单独核对行为,external nl
+nohup,nohup,--help,flag,,partial,Windows,nohup (GNU coreutils) 9.0,运行命令并处理终端挂断。输出连到终端时会尝试追加到 nohup.out。,help.rs,仅单独使用时显示帮助,external nohup
+nohup,nohup,-h,flag,,partial,Windows,nohup (GNU coreutils) 9.0,运行命令并处理终端挂断。输出连到终端时会尝试追加到 nohup.out。,help.rs,仅单独使用时显示帮助,external nohup
+nproc,nproc,--all,flag,,unverified,Windows,nproc (GNU coreutils) 9.0,打印处理器数量，常用于选择构建并行度。,,待单独核对行为,external nproc
+nproc,nproc,--help,flag,,partial,Windows,nproc (GNU coreutils) 9.0,打印处理器数量，常用于选择构建并行度。,help.rs,仅单独使用时显示帮助,external nproc
+nproc,nproc,--ignore,0|1|2|4,,unverified,Windows,nproc (GNU coreutils) 9.0,打印处理器数量，常用于选择构建并行度。,,待单独核对行为,external nproc
+nproc,nproc,--version,flag,,unverified,Windows,nproc (GNU coreutils) 9.0,打印处理器数量，常用于选择构建并行度。,,待单独核对行为,external nproc
+nproc,nproc,-h,flag,,partial,Windows,nproc (GNU coreutils) 9.0,打印处理器数量，常用于选择构建并行度。,help.rs,仅单独使用时显示帮助,external nproc
+od,od,--endian,big|little,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,--format,text,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,--help,flag,,partial,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,help.rs,仅单独使用时显示帮助,external od
+od,od,--read-bytes,text,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-A,d|o|x|n,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-N,text,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-h,flag,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-j,text,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-t,text,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-v,flag,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+od,od,-x,flag,,unverified,Windows,od (GNU coreutils) 9.0,按字节查看数据，适合检查 BOM、换行和不可见字符。,,待单独核对行为,external od
+paste,paste,--delimiters,text,,unverified,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,,待单独核对行为,external paste
+paste,paste,--help,flag,,partial,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,help.rs,仅单独使用时显示帮助,external paste
+paste,paste,--serial,flag,,unverified,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,,待单独核对行为,external paste
+paste,paste,--zero-terminated,flag,,unverified,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,,待单独核对行为,external paste
+paste,paste,-d,text,,unverified,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,,待单独核对行为,external paste
+paste,paste,-h,flag,,partial,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,help.rs,仅单独使用时显示帮助,external paste
+paste,paste,-s,flag,,unverified,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,,待单独核对行为,external paste
+paste,paste,-z,flag,,unverified,Windows,paste (GNU coreutils) 9.0,把不同文件的同一行横向拼接。默认以制表符分隔，- 代表标准输入。,,待单独核对行为,external paste
+printenv,printenv,--help,flag,,partial,Windows,printenv (GNU coreutils) 9.0,显示导出的环境变量。指定名称时只打印对应的值，未找到时返回非零。,help.rs,仅单独使用时显示帮助,external printenv
+printenv,printenv,--null,flag,,unverified,Windows,printenv (GNU coreutils) 9.0,显示导出的环境变量。指定名称时只打印对应的值，未找到时返回非零。,,待单独核对行为,external printenv
+printenv,printenv,-0,flag,,unverified,Windows,printenv (GNU coreutils) 9.0,显示导出的环境变量。指定名称时只打印对应的值，未找到时返回非零。,,待单独核对行为,external printenv
+printenv,printenv,-h,flag,,partial,Windows,printenv (GNU coreutils) 9.0,显示导出的环境变量。指定名称时只打印对应的值，未找到时返回非零。,help.rs,仅单独使用时显示帮助,external printenv
+readlink,readlink,--canonicalize,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,--canonicalize-existing,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,--canonicalize-missing,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,--help,flag,,partial,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,help.rs,仅单独使用时显示帮助,external readlink
+readlink,readlink,--no-newline,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,--zero,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,-e,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,-f,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,-h,flag,,partial,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,help.rs,仅单独使用时显示帮助,external readlink
+readlink,readlink,-m,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,-n,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,-q,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+readlink,readlink,-z,flag,,unverified,Windows,readlink (GNU coreutils) 9.0,读取符号链接中存储的目标。默认不展开为绝对路径。,,待单独核对行为,external readlink
+realpath,realpath,--help,flag,,partial,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,help.rs,仅单独使用时显示帮助,external realpath
+realpath,realpath,--logical,flag,--logical/--physical,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,--physical,flag,--logical/--physical,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,--relative-base,file,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,--relative-to,file,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-L,flag,-L/-P,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-P,flag,-L/-P,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-e,flag,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-h,flag,,partial,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,help.rs,仅单独使用时显示帮助,external realpath
+realpath,realpath,-m,flag,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-q,flag,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-s,flag,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+realpath,realpath,-z,flag,,unverified,Windows,realpath (GNU coreutils) 9.0,将路径展开为规范的绝对路径。,,待单独核对行为,external realpath
+rev,rev,--help,flag,,partial,Windows,missing,逐行反转 UTF-8 文本，保留组合字符的完整性。省略文件或使用 - 时读标准输入。,help.rs,仅单独使用时显示帮助,external rev
+rev,rev,-h,flag,,partial,Windows,missing,逐行反转 UTF-8 文本，保留组合字符的完整性。省略文件或使用 - 时读标准输入。,help.rs,仅单独使用时显示帮助,external rev
+rm,rm,--dir,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,--force,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,--help,flag,,partial,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,help.rs,仅单独使用时显示帮助,external rm
+rm,rm,--interactive,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,--recursive,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,--verbose,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-I,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-R,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-d,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-f,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-h,flag,,partial,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,help.rs,仅单独使用时显示帮助,external rm
+rm,rm,-i,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-r,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rm,rm,-v,flag,,unverified,Windows,rm (GNU coreutils) 9.0,删除文件，不经过回收站。删除目录前请核对路径。,,待单独核对行为,external rm
+rmdir,rmdir,--help,flag,,partial,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,help.rs,仅单独使用时显示帮助,external rmdir
+rmdir,rmdir,--ignore-fail-on-non-empty,flag,,unverified,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,,待单独核对行为,external rmdir
+rmdir,rmdir,--parents,flag,,unverified,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,,待单独核对行为,external rmdir
+rmdir,rmdir,--verbose,flag,,unverified,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,,待单独核对行为,external rmdir
+rmdir,rmdir,-h,flag,,partial,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,help.rs,仅单独使用时显示帮助,external rmdir
+rmdir,rmdir,-p,flag,,unverified,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,,待单独核对行为,external rmdir
+rmdir,rmdir,-v,flag,,unverified,Windows,rmdir (GNU coreutils) 9.0,删除空目录。目录中仍有文件时默认报错。,,待单独核对行为,external rmdir
+sed,sed,--expression,text,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,--file,file,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,--help,flag,,partial,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,help.rs,仅单独使用时显示帮助,external sed
+sed,sed,--in-place,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,--quiet,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,--regexp-extended,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,--sandbox,flag,,partial,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,A092 B050 scripts,限制脚本 e/r/w 和变体，不隔离命令行文件,external sed
+sed,sed,--separate,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,--unbuffered,flag,,partial,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,scripts,末行地址仍需预读,external sed
+sed,sed,-E,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,-e,text,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,-f,file,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,-h,flag,,partial,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,help.rs,仅单独使用时显示帮助,external sed
+sed,sed,-i,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,-n,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,-s,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+sed,sed,-u,flag,,partial,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,scripts,末行地址仍需预读,external sed
+sed,sed,-z,flag,,unverified,Windows,sed (GNU sed) 4.10,逐行编辑文本，默认把结果写到标准输出。s/旧/新/g 替换行内全部匹配。,,待单独核对行为,external sed
+seq,seq,--equal-width,flag,,unverified,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,,待单独核对行为,external seq
+seq,seq,--format,text,,unverified,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,,待单独核对行为,external seq
+seq,seq,--help,flag,,partial,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,help.rs,仅单独使用时显示帮助,external seq
+seq,seq,--separator,text,,unverified,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,,待单独核对行为,external seq
+seq,seq,-f,text,,unverified,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,,待单独核对行为,external seq
+seq,seq,-h,flag,,partial,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,help.rs,仅单独使用时显示帮助,external seq
+seq,seq,-s,text,,unverified,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,,待单独核对行为,external seq
+seq,seq,-w,flag,,unverified,Windows,seq (GNU coreutils) 9.0,按步长生成数字，默认起点和步长都是 1，倒序时指定负步长。,,待单独核对行为,external seq
+sha256sum,md5sum,--binary,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,--check,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,--help,flag,,partial,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,help.rs,仅单独使用时显示帮助,external sha256sum
+sha256sum,md5sum,--quiet,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,--status,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,--strict,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,--text,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,--zero,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,-b,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,-c,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,-h,flag,,partial,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,help.rs,仅单独使用时显示帮助,external sha256sum
+sha256sum,md5sum,-t,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,-w,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+sha256sum,md5sum,-z,flag,,unverified,Windows,sha256sum (GNU coreutils) 9.0,计算文件摘要。未指定文件时读取标准输入。用相同命令校验生成的清单。,,待单独核对行为,external sha256sum
+shuf,shuf,--echo,flag,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,--head-count,text,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,--help,flag,,partial,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,help.rs,仅单独使用时显示帮助,external shuf
+shuf,shuf,--input-range,text,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,--output,file,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,--repeat,flag,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,-e,flag,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,-h,flag,,partial,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,help.rs,仅单独使用时显示帮助,external shuf
+shuf,shuf,-i,text,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,-n,text,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,-o,file,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,-r,flag,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+shuf,shuf,-z,flag,,unverified,Windows,shuf (GNU coreutils) 9.0,随机打乱输入行，或从参数、整数范围中抽取。,,待单独核对行为,external shuf
+sleep,sleep,--help,flag,,partial,Windows,sleep (GNU coreutils) 9.0,暂停指定时间。默认单位为秒，多个时长相加。,help.rs,仅单独使用时显示帮助,external sleep
+sleep,sleep,--version,flag,,unverified,Windows,sleep (GNU coreutils) 9.0,暂停指定时间。默认单位为秒，多个时长相加。,,待单独核对行为,external sleep
+sleep,sleep,-h,flag,,partial,Windows,sleep (GNU coreutils) 9.0,暂停指定时间。默认单位为秒，多个时长相加。,help.rs,仅单独使用时显示帮助,external sleep
+sort,sort,--field-separator,text,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--help,flag,,partial,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,help.rs,仅单独使用时显示帮助,external sort
+sort,sort,--human-numeric-sort,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--key,text,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--numeric-sort,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--output,file,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--reverse,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--unique,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,--version-sort,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-V,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-b,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-c,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-d,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-f,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-g,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-h,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-k,text,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-m,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-n,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-o,file,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-r,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-t,text,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-u,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+sort,sort,-z,flag,,unverified,Windows,sort (GNU coreutils) 9.0,对文本行排序。默认按整行比较，无文件时从标准输入读取。,,待单独核对行为,external sort
+split,split,--additional-suffix,text,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,--bytes,text,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,--help,flag,,partial,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,help.rs,仅单独使用时显示帮助,external split
+split,split,--lines,text,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,-b,text,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,-d,flag,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,-h,flag,,partial,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,help.rs,仅单独使用时显示帮助,external split
+split,split,-l,text,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,-t,text,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+split,split,-x,flag,,unverified,Windows,split (GNU coreutils) 9.0,拆成多个小文件。默认每份 1000 行，前缀为 x。用 - 读取标准输入。,,待单独核对行为,external split
+stat,stat,%%,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%F,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%G,format,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,A057 A084 metadata,Windows 账户按 SID 查询，链接 ID 取自系统,external stat
+stat,stat,%U,format,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,A057 A084 metadata,Windows 账户按 SID 查询，链接 ID 取自系统,external stat
+stat,stat,%W,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%X,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%Y,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%a,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%g,format,,unsupported,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,metadata,Windows 无 POSIX 数字 ID，使用 %U 和 %G,external stat
+stat,stat,%h,format,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,A057 A084 metadata,Windows 账户按 SID 查询，链接 ID 取自系统,external stat
+stat,stat,%i,format,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,A057 A084 metadata,Windows 账户按 SID 查询，链接 ID 取自系统,external stat
+stat,stat,%n,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%s,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%u,format,,unsupported,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,metadata,Windows 无 POSIX 数字 ID，使用 %U 和 %G,external stat
+stat,stat,%w,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%x,format,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,%y,format,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,A057 A084 metadata,Windows 账户按 SID 查询，链接 ID 取自系统,external stat
+stat,stat,--dereference,flag,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,--format,text,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,--help,flag,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,help.rs,仅单独使用时显示帮助,external stat
+stat,stat,-L,flag,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,-c,text,,unverified,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,,待单独核对行为,external stat
+stat,stat,-h,flag,,partial,Windows,stat (GNU coreutils) 9.0,查看文件的类型、大小和时间等元数据。,help.rs,仅单独使用时显示帮助,external stat
+tac,tac,--before,flag,,unverified,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,,待单独核对行为,external tac
+tac,tac,--help,flag,,partial,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,help.rs,仅单独使用时显示帮助,external tac
+tac,tac,--regex,flag,,unverified,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,,待单独核对行为,external tac
+tac,tac,--separator,text,,unverified,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,,待单独核对行为,external tac
+tac,tac,-b,flag,,unverified,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,,待单独核对行为,external tac
+tac,tac,-h,flag,,partial,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,help.rs,仅单独使用时显示帮助,external tac
+tac,tac,-r,flag,,unverified,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,,待单独核对行为,external tac
+tac,tac,-s,text,,unverified,Windows,tac (GNU coreutils) 9.0,按相反顺序输出每个文件的记录，默认以换行分隔。,,待单独核对行为,external tac
+tail,tail,--bytes,text,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,--follow,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,--help,flag,,partial,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,help.rs,仅单独使用时显示帮助,external tail
+tail,tail,--lines,text,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,--quiet,flag,--quiet/-v,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,--retry,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,--verbose,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,--zero-terminated,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-F,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-c,text,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-f,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-h,flag,,partial,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,help.rs,仅单独使用时显示帮助,external tail
+tail,tail,-n,text,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-q,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-v,flag,--quiet/-v,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tail,tail,-z,flag,,unverified,Windows,tail (GNU coreutils) 9.0,输出末尾的内容，默认取最后 10 行。跟踪日志时按 Ctrl+C 停止。,,待单独核对行为,external tail
+tee,tee,--append,flag,,unverified,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,,待单独核对行为,external tee
+tee,tee,--help,flag,,partial,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,help.rs,仅单独使用时显示帮助,external tee
+tee,tee,--ignore-interrupts,flag,,unverified,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,,待单独核对行为,external tee
+tee,tee,-a,flag,,unverified,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,,待单独核对行为,external tee
+tee,tee,-h,flag,,partial,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,help.rs,仅单独使用时显示帮助,external tee
+tee,tee,-i,flag,,recognized,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,help,S146 中断处理,external tee
+tee,tee,-p,flag,,unverified,Windows,tee (GNU coreutils) 9.0,将标准输入同时写到标准输出和指定文件。默认覆盖文件。,,待单独核对行为,external tee
+timeout,timeout,--foreground,flag,,recognized,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,help,S151 终端控制,external timeout
+timeout,timeout,--help,flag,,partial,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,help.rs,仅单独使用时显示帮助,external timeout
+timeout,timeout,--kill-after,text,,unverified,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,,待单独核对行为,external timeout
+timeout,timeout,--preserve-status,flag,,unverified,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,,待单独核对行为,external timeout
+timeout,timeout,--signal,text,,unverified,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,,待单独核对行为,external timeout
+timeout,timeout,--verbose,flag,,unverified,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,,待单独核对行为,external timeout
+timeout,timeout,-h,flag,,partial,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,help.rs,仅单独使用时显示帮助,external timeout
+timeout,timeout,-k,text,,unverified,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,,待单独核对行为,external timeout
+timeout,timeout,-s,text,,unverified,Windows,timeout (GNU coreutils) 9.0,限制命令运行时间。默认按秒，可加 s、m、h、d。超时通常返回 124，强制 KILL 时为 137。,,待单独核对行为,external timeout
+touch,touch,--date,text,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,--help,flag,,partial,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,help.rs,仅单独使用时显示帮助,external touch
+touch,touch,--no-create,flag,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,--reference,file,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,-a,flag,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,-c,flag,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,-d,text,,partial,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,A062 A100 metadata,按文件系统精度回读,external touch
+touch,touch,-h,flag,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,-m,flag,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+touch,touch,-r,file,,partial,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,A062 A100 metadata,按文件系统精度回读,external touch
+touch,touch,-t,text,,unverified,Windows,touch (GNU coreutils) 9.0,更新文件时间，默认把访问和修改时间设为现在。文件不存在时创建空文件。,,待单独核对行为,external touch
+tr,tr,--complement,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,--delete,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,--help,flag,,partial,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,help.rs,仅单独使用时显示帮助,external tr
+tr,tr,--squeeze-repeats,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,--truncate-set1,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,-c,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,-d,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,-h,flag,,partial,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,help.rs,仅单独使用时显示帮助,external tr
+tr,tr,-s,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+tr,tr,-t,flag,,unverified,Windows,tr (GNU coreutils) 9.0,从标准输入读取，替换、删除或压缩连续重复的字符。集合可写成 a-z 等范围。,,待单独核对行为,external tr
+uname,uname,--all,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,--help,flag,,partial,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,help.rs,仅单独使用时显示帮助,external uname
+uname,uname,--kernel-name,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,--kernel-release,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,--machine,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,--nodename,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,-a,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,-h,flag,,partial,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,help.rs,仅单独使用时显示帮助,external uname
+uname,uname,-m,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,-n,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,-r,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,-s,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uname,uname,-v,flag,,unverified,Windows,uname (GNU coreutils) 9.0,打印系统信息，默认显示内核名称。,,待单独核对行为,external uname
+uniq,uniq,--count,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,--help,flag,,partial,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,help.rs,仅单独使用时显示帮助,external uniq
+uniq,uniq,--ignore-case,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,--repeated,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,--unique,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-c,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-d,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-f,text,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-h,flag,,partial,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,help.rs,仅单独使用时显示帮助,external uniq
+uniq,uniq,-i,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-s,text,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-u,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-w,text,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+uniq,uniq,-z,flag,,unverified,Windows,uniq (GNU coreutils) 9.0,合并相邻的相同行。要统计整个文件中的重复行，先用 sort 排序。,,待单独核对行为,external uniq
+unix2dos,dos2unix,--help,flag,,partial,Windows,unix2dos 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,help.rs,仅单独使用时显示帮助,external unix2dos
+unix2dos,dos2unix,--stdout,flag,,unverified,Windows,unix2dos 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,,待单独核对行为,external unix2dos
+unix2dos,dos2unix,-h,flag,,partial,Windows,unix2dos 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,help.rs,仅单独使用时显示帮助,external unix2dos
+unix2dos,dos2unix,-n,input output,,unsupported,Windows,unix2dos 7.5.7 (2026-08-27),转换 UTF-8 文本的换行符。dos2unix 将 CRLF 转成 LF，unix2dos 转成 CRLF。,A014 A066,S149，当前用 --stdout 重定向到新文件,external unix2dos
+unixpath,cygpath,--absolute,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,--help,flag,,partial,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help.rs,仅单独使用时显示帮助,external cygpath
+unixpath,cygpath,--mixed,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,--path,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,--unix,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,--windows,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,-a,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,-h,flag,,partial,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help.rs,仅单独使用时显示帮助,external cygpath
+unixpath,cygpath,-l,flag,,recognized,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help,兼容拼写,external cygpath
+unixpath,cygpath,-m,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,-p,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,-u,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+unixpath,cygpath,-w,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+wc,wc,--bytes,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,--chars,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,--files0-from,file,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,--help,flag,,partial,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,help.rs,仅单独使用时显示帮助,external wc
+wc,wc,--lines,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,--max-line-length,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,--words,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,-L,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,-c,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,-h,flag,,partial,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,help.rs,仅单独使用时显示帮助,external wc
+wc,wc,-l,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,-m,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+wc,wc,-w,flag,,unverified,Windows,wc (GNU coreutils) 9.0,统计文本，默认依次输出换行符数、单词数和字节数。,,待单独核对行为,external wc
+whoami,whoami,--help,flag,,partial,Windows,whoami (GNU coreutils) 9.0,打印当前运行命令的用户名称。,help.rs,仅单独使用时显示帮助,external whoami
+whoami,whoami,--version,flag,,unverified,Windows,whoami (GNU coreutils) 9.0,打印当前运行命令的用户名称。,,待单独核对行为,external whoami
+whoami,whoami,-h,flag,,partial,Windows,whoami (GNU coreutils) 9.0,打印当前运行命令的用户名称。,help.rs,仅单独使用时显示帮助,external whoami
+winpath,cygpath,--absolute,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,--help,flag,,partial,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help.rs,仅单独使用时显示帮助,external cygpath
+winpath,cygpath,--mixed,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,--path,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,--unix,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,--windows,flag,--unix/--windows/--mixed,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,-a,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,-h,flag,,partial,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help.rs,仅单独使用时显示帮助,external cygpath
+winpath,cygpath,-l,flag,,recognized,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,help,兼容拼写,external cygpath
+winpath,cygpath,-m,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,-p,flag,,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,-u,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+winpath,cygpath,-w,flag,-u/-m/-w,unverified,Windows,cygpath (cygwin) 3.6.12,在 Unix 与 Windows 路径写法之间转换。路径含空格时要加引号。,,待单独核对行为,external cygpath
+xargs,xargs,--arg-file,file,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,--delimiter,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,--help,flag,,partial,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,help.rs,仅单独使用时显示帮助,external xargs
+xargs,xargs,--max-args,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,--max-procs,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,--no-run-if-empty,flag,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,--null,flag,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,--verbose,flag,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,-0,flag,,partial,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,A103 arguments,按批调度，最多 256 个并发工作线程,external xargs
+xargs,xargs,-I,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,-L,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,-P,text,,partial,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,A103 arguments,按批调度，最多 256 个并发工作线程,external xargs
+xargs,xargs,-a,file,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,-d,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,-h,flag,,partial,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,help.rs,仅单独使用时显示帮助,external xargs
+xargs,xargs,-n,text,,partial,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,A103 arguments,按批调度，最多 256 个并发工作线程,external xargs
+xargs,xargs,-r,flag,,partial,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,A103 arguments,按批调度，最多 256 个并发工作线程,external xargs
+xargs,xargs,-s,text,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+xargs,xargs,-t,flag,,unverified,Windows,xargs (GNU findutils) 4.11.0,把输入拆成参数，分批追加到命令末尾执行。默认按空白分隔，并处理引号和反斜杠。,,待单独核对行为,external xargs
+yes,yes,--help,flag,,partial,Windows,yes (GNU coreutils) 9.0,反复打印指定文本，每次一行。默认打印 y。按 Ctrl+C 停止，或用 head 限制行数。,help.rs,仅单独使用时显示帮助,external yes
+yes,yes,-h,flag,,partial,Windows,yes (GNU coreutils) 9.0,反复打印指定文本，每次一行。默认打印 y。按 Ctrl+C 停止，或用 head 限制行数。,help.rs,仅单独使用时显示帮助,external yes

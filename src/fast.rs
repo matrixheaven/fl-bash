@@ -175,7 +175,7 @@ pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io)
         "realpath" => Some(fs_ops::realpath(args, io, cwd)),
         "mktemp" => Some(fs_ops::mktemp(args, io, cwd)),
         "du" => Some(fs_ops::du_with_block_env(args, io, cwd, tz)),
-        "stat" => Some(crate::applets::metadata::stat(args, io, cwd)),
+        "stat" => Some(crate::applets::metadata::stat(args, io, cwd, tz)),
         "chmod" => Some(crate::applets::metadata::chmod(args, io, cwd, tz == Some("1"))),
         "install" => Some(crate::applets::metadata::install(args, io, cwd)),
         // System & time utilities
@@ -243,7 +243,7 @@ pub(crate) fn shell_locale_cat(sh: &Shell, cat: &str, temps: &[(String, String)]
 pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<String> {
     match name {
         "chmod" => sh.get_exported("FLASH_SH_CHMOD_COMPAT", temps),
-        "date" | "touch" => sh.get_exported("TZ", temps).or_else(|| sh.get_str("TZ")),
+        "date" | "stat" | "touch" => sh.get_exported("TZ", temps).or_else(|| sh.get_str("TZ")),
         "du" => ["DU_BLOCK_SIZE", "BLOCK_SIZE", "BLOCKSIZE"].iter().find_map(|k| {
             temps.iter().rev().find(|(tk, _)| tk == k).map(|(_, v)| v.clone()).or_else(|| sh.get_str(k))
         }),

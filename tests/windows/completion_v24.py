@@ -57,7 +57,7 @@ def replay(exe, root, menu, mode):
 
 def routing(exe, root, menu):
     env = environment(root, "menu" if menu else "off")
-    env.update(PATH=str(root), PATHEXT=".EXE;.CMD", BASH_ENV="", ENV="")
+    env.update(LC_ALL="zh_CN.UTF-8", PATH=str(root), PATHEXT=".EXE;.CMD", BASH_ENV="", ENV="")
     subprocess.run(["rustc", str(HERE.parent / "windows/argv_v15.rs"), "-o", str(root / "git.exe")],
                    cwd=root, check=True)
     (root / "cargo.exe").write_bytes((root / "git.exe").read_bytes())

@@ -815,6 +815,7 @@ enum CpDeref {
 
 #[derive(Clone)]
 struct CpOpts {
+    no_clone: bool,
     recursive: bool,
     force: bool,
     remove_destination: bool,
@@ -1302,12 +1303,28 @@ fn copy_one(src: &Path, dst: &Path, src_disp: &str, dst_disp: &str, opts: &CpOpt
         use std::os::unix::fs::PermissionsExt;
         fs::metadata(dst).ok().filter(|m| m.is_file()).map(|m| m.permissions().mode() & 0o7777)
     };
-    let copy_res = match fs::copy(src, dst) {
+    let copy_data = || -> std::io::Result<u64> {
+        if !opts.no_clone { return fs::copy(src, dst); }
+        // File-to-file io::copy can use copy_file_range and share extents.
+        let mut input = File::open(src)?;
+        let mut output = File::create(dst)?;
+        let mut buf = vec![0; 64 * 1024];
+        let mut total = 0;
+        loop {
+            let n = std::io::Read::read(&mut input, &mut buf)?;
+            if n == 0 { break; }
+            std::io::Write::write_all(&mut output, &buf[..n])?;
+            total += n as u64;
+        }
+        if opts.preserve_mode { output.set_permissions(smeta.permissions())?; }
+        Ok(total)
+    };
+    let copy_res = match copy_data() {
         Ok(_) => Ok(()),
         Err(e) if opts.force && dst_existed && File::open(src).is_ok() => {
             let old_tmp = unique_sibling_path(dst, "old");
             if fs::rename(dst, &old_tmp).is_ok() {
-                match fs::copy(src, dst) {
+                match copy_data() {
                     Ok(_) => {
                         clear_readonly(&old_tmp);
                         let _ = fs::remove_file(&old_tmp);
@@ -1539,6 +1556,7 @@ fn resolve_default_backup_mode(cmd: &str, env_vc: Option<&str>, io: &Io) -> Opti
 pub fn cp_with_ctx(args: &[String], io: &Io, cwd: &Path, backup_ctx: Option<&str>) -> i32 {
     let (env_vc, env_suf) = parse_backup_env(backup_ctx);
     let mut opts = CpOpts {
+        no_clone: false,
         recursive: false, force: false, remove_destination: false, inter: CpInter::Default, upd: CpUpd::All,
         preserve_mode: false, preserve_times: false, preserve_links: false,
         verbose: false, deref: CpDeref::Default,
@@ -1558,7 +1576,12 @@ pub fn cp_with_ctx(args: &[String], io: &Io, cwd: &Path, backup_ctx: Option<&str
         if !done && a == "--" {
             done = true;
         } else if !done && a.starts_with('-') && a.len() > 1 {
-            if a == "--recursive" { opts.recursive = true; }
+            if matches!(a, "--reflink=never" | "--reflink=auto") {
+                opts.no_clone = a == "--reflink=never";
+            } else if matches!(a, "--reflink" | "--reflink=always") {
+                io.err("cp: reflink cloning unavailable; use --reflink=auto\n");
+                return 1;
+            } else if a == "--recursive" { opts.recursive = true; }
             else if a == "--archive" {
                 opts.recursive = true;
                 opts.preserve_mode = true;
@@ -2395,6 +2418,7 @@ pub fn mv_with_ctx(args: &[String], io: &Io, cwd: &Path, backup_ctx: Option<&str
                     old_dst_tmp = Some(tmp);
                 }
                 let cp_opts = CpOpts {
+                    no_clone: false,
                     recursive: true, force: true, remove_destination: false, inter: CpInter::Default, upd: CpUpd::All,
                     preserve_mode: true, preserve_times: true, preserve_links: true,
                     verbose: false, deref: CpDeref::Never,

@@ -95,7 +95,7 @@ def main():
     p.add_argument('--jobs',default=8,type=int)
     a=p.parse_args()
     flash=[str(a.flash.resolve()),'-c','jq "$@"','jq']
-    jq=[str(a.jq.resolve())]
+    jq=[str(a.jq.resolve())] + (['-b'] if os.name == 'nt' else [])
     env={'HOME': str(Path('/tmp')), 'PATH':'/usr/bin:/bin','LC_ALL':'C.UTF-8','LANG':'C.UTF-8','FLASH_SH_JQ':'builtin'}
     known=repository_cases()
     rows=([x for x in make(a.seed) if (tuple(x['args']),x['stdin']) not in known] if not a.focused

@@ -1,5 +1,6 @@
 awk,gawk [OPTIONS] 'PROGRAM' [FILE...]
 Read records and run a program. By default fields are separated by whitespace.
+  --csv, -k      Read quoted and multiline CSV records, ignoring FS and RS.
   $0 is the record, $1 the first field, NF the field count and NR the record number.
   -F SEP   Set the field separator. This does not handle CSV quoting.
   -v K=V   Assign a variable before BEGIN. Repeat for more variables.
@@ -41,6 +42,8 @@ Examples
 
 chmod MODE [--] FILE...
 Change file permissions on one or more paths.
+  -R, --recursive  Recurse without following nested links. Windows changes regular files only.
+  --reference=FILE Copy mode. Unix supports u=rw,go=r and a+X. Windows maps read-only only.
   a-w / a+w        Remove or grant write access. On Windows this toggles read-only.
   +x / u+x / a+x   Add execute permission. Accepted on Windows without changing ACLs.
   Octal modes      Unix accepts modes such as 644 and 755. Windows defaults to 444 or 666.
@@ -70,6 +73,7 @@ Examples
 
 cp [OPTIONS] SOURCE... TARGET
 Copy files or directories. Multiple sources require a directory. Existing files may be overwritten.
+  --reflink=never  Copy via reads and writes. auto permits ordinary copies. always is unavailable.
   -r, -R, --recursive   Copy directories recursively. -a also preserves attributes and links where possible.
   -i, --interactive     Prompt before overwriting. -n skips existing targets.
   -f, --force           Retry by removing an inaccessible target. --remove-destination removes it first.
@@ -236,7 +240,12 @@ Compress to .gz with gzip or decompress with gunzip. With no files, read stdin a
   -c, --stdout       Write to stdout. -k keeps the source file.
   -d, --decompress   Decompress. -t tests compressed data.
   -1 through -9      Fastest to smallest. --fast means -1 and --best means -9.
-  -n, --no-name      Omit the original name. Existing output files are never overwritten.
+  -n, --no-name      Omit name and time. File compression stores both by default.
+  -N, --name         Restore stored name and time when decompressing.
+  -l, --list         Verify and list sizes and ratio across all members.
+  -f, --force        Replace existing output. -r, --recursive walks directories.
+  -S, --suffix SUF   Change .gz suffix. -v, --verbose adds details. -q, --quiet hides warnings.
+  -V, --version      Show built-in version. Exit 1 on error, 2 on warning.
   File mode removes the source after success unless you specify -k.
 Examples
   gzip -k report.txt
@@ -257,8 +266,9 @@ Examples
   hostname
   host=$(hostname)
 
-install [-m OCTAL] SOURCE DEST
+install [-D] [-m OCTAL] SOURCE... DEST
 Copy a file, or use install -d DIR... to create directories.
+  -D                Create missing destination parents. Multiple sources require an existing directory.
   -d, --directory   Create directories and missing parents.
   -m, --mode MODE   Set Unix permissions such as 755. Windows uses ACLs and rejects explicit modes.
 Examples
@@ -445,7 +455,8 @@ Edit lines and print results to stdout by default. s/old/new/g replaces every ma
   -n, --quiet           Disable automatic printing. Use p to print selected lines.
   -E, --regexp-extended  Use extended regex. Repeat -e SCRIPT or use -f FILE to read commands.
   -i[SUFFIX]            Edit files in place. Attach a backup suffix to -i. Preview first.
-  -s, --separate        Count lines per file. -z uses NUL records. -u is accepted without changing buffering.
+  -s, --separate        Count lines per file. -z uses NUL records. -u, --unbuffered writes immediately.
+  --sandbox             Reject script execution and r/R/w/W file access.
   Addresses include 2,5 for lines 2 through 5 and /error/ for matches. d deletes, p prints, q quits.
 Examples
   sed -n '2,5p' notes.txt
@@ -501,6 +512,7 @@ stat [OPTIONS] FILE...
 Show file metadata including type, size and timestamps.
   -L, --dereference   Follow symbolic links. -c FORMAT customizes output.
   %n name, %s bytes, %F type, %Y modification epoch, %h link count, %a octal mode, %% percent.
+  %y modified, %x accessed, %w created. Uppercase for epoch seconds. %i file ID, %U/%G owner/group, Unix %u/%g numeric IDs.
   On Windows %a reflects the read-only attribute only, not full access permissions.
 Examples
   stat README.md

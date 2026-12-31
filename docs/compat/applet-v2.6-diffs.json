@@ -1,0 +1,248 @@
+{
+  "A005": [
+    "rc",
+    "diagnostics"
+  ],
+  "A014": [
+    "rc",
+    "diagnostics",
+    "tree"
+  ],
+  "A016": [
+    "diagnostics"
+  ],
+  "A018": [
+    "missing reference"
+  ],
+  "A021": [
+    "diagnostics"
+  ],
+  "A034": [
+    "rc",
+    "stdout",
+    "diagnostics"
+  ],
+  "A047": [
+    "missing reference"
+  ],
+  "A064": [
+    "stdout"
+  ],
+  "A066": [
+    "rc",
+    "diagnostics",
+    "tree"
+  ],
+  "A081": [
+    "diagnostics"
+  ],
+  "A084": [
+    "stdout"
+  ],
+  "A085": [
+    "rc",
+    "diagnostics",
+    "tree"
+  ],
+  "A086": [
+    "rc",
+    "stdout",
+    "diagnostics"
+  ],
+  "A087": [
+    "stdout"
+  ],
+  "A095": [
+    "rc",
+    "stdout",
+    "diagnostics"
+  ],
+  "A098": [
+    "rc",
+    "diagnostics"
+  ],
+  "A101": [
+    "rc",
+    "stdout",
+    "diagnostics"
+  ],
+  "B002": [
+    "diagnostics"
+  ],
+  "B003": [
+    "diagnostics"
+  ],
+  "B004": [
+    "diagnostics"
+  ],
+  "B005": [
+    "diagnostics"
+  ],
+  "B006": [
+    "diagnostics"
+  ],
+  "B007": [
+    "diagnostics"
+  ],
+  "B009": [
+    "diagnostics"
+  ],
+  "B010": [
+    "diagnostics"
+  ],
+  "B011": [
+    "diagnostics"
+  ],
+  "B012": [
+    "diagnostics"
+  ],
+  "B013": [
+    "diagnostics"
+  ],
+  "B014": [
+    "stdout",
+    "diagnostics"
+  ],
+  "B015": [
+    "diagnostics"
+  ],
+  "B016": [
+    "diagnostics"
+  ],
+  "B017": [
+    "diagnostics"
+  ],
+  "B018": [
+    "missing reference"
+  ],
+  "B019": [
+    "diagnostics"
+  ],
+  "B021": [
+    "diagnostics"
+  ],
+  "B023": [
+    "diagnostics"
+  ],
+  "B026": [
+    "diagnostics"
+  ],
+  "B028": [
+    "diagnostics"
+  ],
+  "B029": [
+    "stdout"
+  ],
+  "B031": [
+    "diagnostics"
+  ],
+  "B033": [
+    "diagnostics"
+  ],
+  "B034": [
+    "diagnostics"
+  ],
+  "B035": [
+    "diagnostics"
+  ],
+  "B036": [
+    "diagnostics"
+  ],
+  "B038": [
+    "diagnostics"
+  ],
+  "B039": [
+    "diagnostics"
+  ],
+  "B040": [
+    "diagnostics"
+  ],
+  "B041": [
+    "diagnostics"
+  ],
+  "B042": [
+    "diagnostics"
+  ],
+  "B043": [
+    "diagnostics"
+  ],
+  "B044": [
+    "diagnostics"
+  ],
+  "B046": [
+    "diagnostics"
+  ],
+  "B047": [
+    "missing reference"
+  ],
+  "B048": [
+    "diagnostics"
+  ],
+  "B049": [
+    "diagnostics"
+  ],
+  "B051": [
+    "diagnostics"
+  ],
+  "B052": [
+    "diagnostics"
+  ],
+  "B053": [
+    "diagnostics"
+  ],
+  "B054": [
+    "diagnostics"
+  ],
+  "B055": [
+    "diagnostics"
+  ],
+  "B056": [
+    "diagnostics"
+  ],
+  "B058": [
+    "diagnostics"
+  ],
+  "B059": [
+    "diagnostics"
+  ],
+  "B060": [
+    "diagnostics"
+  ],
+  "B061": [
+    "diagnostics"
+  ],
+  "B062": [
+    "diagnostics"
+  ],
+  "B063": [
+    "diagnostics"
+  ],
+  "B064": [
+    "stdout"
+  ],
+  "B065": [
+    "diagnostics"
+  ],
+  "B066": [
+    "stdout",
+    "diagnostics"
+  ],
+  "B067": [
+    "stdout"
+  ],
+  "B068": [
+    "diagnostics"
+  ],
+  "B069": [
+    "diagnostics"
+  ],
+  "B070": [
+    "stdout"
+  ],
+  "B071": [
+    "diagnostics"
+  ],
+  "C009": [
+    "diagnostics"
+  ]
+}

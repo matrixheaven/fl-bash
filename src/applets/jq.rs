@@ -8400,13 +8400,7 @@ fn length(v: &J) -> Result<J, String> {
     Ok(match v {
         J::Null => J::num(0.0),
         J::Bool(_) => return Err(format!("boolean ({}) has no length", short(v))),
-        J::Num(x, l) => {
-            if *x < 0.0 {
-                J::num(-x)
-            } else {
-                J::Num(*x, l.clone())
-            }
-        }
+        J::Num(x, _) => J::num(x.abs()),
         J::Str(s) => J::num(s.chars().count() as f64),
         J::Arr(a) => J::num(a.len() as f64),
         J::Obj(o) => J::num(o.len() as f64),
@@ -12767,7 +12761,7 @@ fn run_core(
                 }
             }
             _ => {
-                io.errf(format_args!("jq: error: unsupported option {}\n", a));
+                io.errf(format_args!("jq: error: unsupported option {} (use external jq via PATH, unset FLASH_SH_JQ)\n", a));
                 return 2;
             }
         }
@@ -12776,6 +12770,10 @@ fn run_core(
         errw("Usage:\tjq [OPTIONS] FILTER [FILES...]\n");
         return 2;
     };
+    if ["import ", "include ", "module "].iter().any(|s| filter.trim_start().starts_with(s)) {
+        io.err("jq: error: modules require external jq on PATH; unset FLASH_SH_JQ\n");
+        return 3;
+    }
     let prog = match compile(&filter) {
         Ok(p) => p,
         Err(e) => {
@@ -18231,11 +18229,11 @@ fn run_core(
     } else if !out.is_empty() && !io.write(1, out.as_bytes()) {
         return 141;
     }
-    if parse_failed || last_err {
-        return 5;
-    }
     if open_err {
         return 2;
+    }
+    if parse_failed || last_err {
+        return 5;
     }
     if o.exit_status {
         return match last {

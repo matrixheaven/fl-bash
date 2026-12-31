@@ -58,7 +58,7 @@ fn mode(m: &Metadata) -> u32 {
     }
 }
 
-pub fn stat(args: &[String], io: &Io, cwd: &Path) -> i32 {
+pub fn stat(args: &[String], io: &Io, cwd: &Path, tz: Option<&str>) -> i32 {
     let mut format = "%n: %F
 Size: %s	Links: %h	Mode: %a
 Modify: %Y";
@@ -123,8 +123,39 @@ On Windows %a projects the read-only attribute; it does not report ACLs.
                         let _ = write!(out, "{}", m.len());
                     }
                     Some('F') => out.push_str(file_kind(&m)),
-                    Some('Y') => {
-                        let _ = write!(out, "{}", fs_ops::systime_to_epoch(m.modified()?).0);
+                    Some(c @ ('Y' | 'y' | 'X' | 'x' | 'W' | 'w')) => {
+                        let t = match c {
+                            'Y' | 'y' => m.modified()?,
+                            'X' | 'x' => m.accessed()?,
+                            _ => match m.created() {
+                                Ok(t) => t,
+                                Err(_) => {
+                                    out.push(if c == 'W' { '0' } else { '-' });
+                                    continue;
+                                }
+                            },
+                        };
+                        let (secs, ns) = fs_ops::systime_to_epoch(t);
+                        if c.is_ascii_uppercase() {
+                            let _ = write!(out, "{secs}");
+                        } else {
+                            let (off, zone, _) = super::sys_ops::resolve_tz_at(tz, false, secs);
+                            out.push_str(&super::sys_ops::format_date(
+                                "%Y-%m-%d %H:%M:%S.%N %z",
+                                secs,
+                                ns,
+                                off,
+                                &zone,
+                            ));
+                        }
+                    }
+                    Some(c @ ('U' | 'G' | 'u' | 'g')) => {
+                        out.push_str(&identity(&p, &m, follow, c)?)
+                    }
+                    Some('i') => {
+                        let (_, id, _) = fs_ops::file_id_nlink(&p, follow)
+                            .ok_or_else(|| io::Error::other("file ID unavailable"))?;
+                        let _ = write!(out, "{id}");
                     }
                     Some('h') => {
                         #[cfg(unix)]
@@ -172,78 +203,164 @@ fn octal(s: &str) -> Option<u32> {
     u32::from_str_radix(s, 8).ok().filter(|&m| m <= 0o7777)
 }
 
-pub fn chmod(args: &[String], io: &Io, cwd: &Path, compat: bool) -> i32 {
-    let args = if args.first().is_some_and(|a| a == "--") {
-        &args[1..]
-    } else {
-        args
+#[cfg(windows)]
+fn identity(p: &Path, _: &Metadata, follow: bool, c: char) -> io::Result<String> {
+    use std::{
+        os::windows::{fs::OpenOptionsExt, io::AsRawHandle},
+        ptr::{null, null_mut},
     };
-    if args.first().is_some_and(|a| a == "--help") {
-        return if io.out("Usage: chmod MODE [--] FILE...
-Accepts an octal mode, a+w/a-w or +x/u+x/a+x. Windows accepts +x without changing ACLs. FLASH_SH_CHMOD_COMPAT=1 also maps 644/755 to writable. Windows supports only the regular file read-only attribute (444/666 or a-w/a+w).
-") { 0 } else { 141 };
+    use windows_sys::Win32::{
+        Foundation::LocalFree,
+        Security::{
+            Authorization::{GetSecurityInfo, SE_FILE_OBJECT},
+            LookupAccountSidW, GROUP_SECURITY_INFORMATION, OWNER_SECURITY_INFORMATION,
+        },
+        Storage::FileSystem::{
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, READ_CONTROL,
+        },
+    };
+    if c.is_ascii_lowercase() {
+        return Err(io::Error::other(
+            "Unix numeric IDs unavailable on Windows; use %U or %G",
+        ));
     }
-    let Some(m) = args.first() else {
+    let flags = FILE_FLAG_BACKUP_SEMANTICS
+        | if follow {
+            0
+        } else {
+            FILE_FLAG_OPEN_REPARSE_POINT
+        };
+    let file = File::options()
+        .access_mode(READ_CONTROL)
+        .custom_flags(flags)
+        .open(p)?;
+    let (mut owner, mut group, mut desc) = (null_mut(), null_mut(), null_mut());
+    // Both SIDs are borrowed from the descriptor until LocalFree.
+    unsafe {
+        let rc = GetSecurityInfo(
+            file.as_raw_handle(),
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION,
+            &mut owner,
+            &mut group,
+            null_mut(),
+            null_mut(),
+            &mut desc,
+        );
+        if rc != 0 {
+            return Err(io::Error::from_raw_os_error(rc as i32));
+        }
+        let sid = if c == 'U' { owner } else { group };
+        let (mut name, mut domain) = ([0u16; 512], [0u16; 512]);
+        let (mut n, mut d, mut kind) = (512, 512, 0);
+        let ok = !sid.is_null()
+            && LookupAccountSidW(
+                null(),
+                sid,
+                name.as_mut_ptr(),
+                &mut n,
+                domain.as_mut_ptr(),
+                &mut d,
+                &mut kind,
+            ) != 0;
+        LocalFree(desc);
+        Ok(if ok {
+            String::from_utf16_lossy(&name[..n as usize])
+        } else {
+            "UNKNOWN".into()
+        })
+    }
+}
+
+#[cfg(unix)]
+fn identity(_: &Path, m: &Metadata, _: bool, c: char) -> io::Result<String> {
+    use std::os::unix::fs::MetadataExt;
+    let mut buf = vec![0u8; 16384];
+    let mut result = std::ptr::null();
+    unsafe {
+        match c {
+            'u' => return Ok(m.uid().to_string()),
+            'g' => return Ok(m.gid().to_string()),
+            'U' => {
+                let mut pw = std::mem::zeroed::<libc::passwd>();
+                let mut ptr = std::ptr::null_mut();
+                if libc::getpwuid_r(
+                    m.uid(),
+                    &mut pw,
+                    buf.as_mut_ptr().cast(),
+                    buf.len(),
+                    &mut ptr,
+                ) == 0
+                    && !ptr.is_null()
+                {
+                    result = pw.pw_name;
+                }
+            }
+            _ => {
+                let mut gr = std::mem::zeroed::<libc::group>();
+                let mut ptr = std::ptr::null_mut();
+                if libc::getgrgid_r(
+                    m.gid(),
+                    &mut gr,
+                    buf.as_mut_ptr().cast(),
+                    buf.len(),
+                    &mut ptr,
+                ) == 0
+                    && !ptr.is_null()
+                {
+                    result = gr.gr_name;
+                }
+            }
+        }
+        Ok(if result.is_null() {
+            "UNKNOWN".into()
+        } else {
+            std::ffi::CStr::from_ptr(result)
+                .to_string_lossy()
+                .into_owned()
+        })
+    }
+}
+
+pub fn chmod(args: &[String], io: &Io, cwd: &Path, compat: bool) -> i32 {
+    let mut recursive = false;
+    let mut args = args.iter().map(String::as_str).peekable();
+    while matches!(args.peek(), Some(&"-R" | &"--recursive")) {
+        args.next();
+        recursive = true;
+    }
+    args.next_if_eq(&"--");
+    let Some(spec) = args.next() else {
         err_msg(io, "chmod", "missing mode");
         return 1;
     };
-    let files = if args.get(1).is_some_and(|a| a == "--") {
-        &args[2..]
+    let reference = spec.strip_prefix("--reference=").or_else(|| {
+        if spec == "--reference" {
+            args.next()
+        } else {
+            None
+        }
+    });
+    let fixed = if let Some(name) = reference {
+        match path::resolve_checked(cwd, name).and_then(fs::metadata) {
+            Ok(m) => Some(mode(&m)),
+            Err(e) => {
+                err_io(io, "chmod", name, &e);
+                return 1;
+            }
+        }
     } else {
-        &args[1..]
+        octal(spec)
     };
-    if files.is_empty() {
+    args.next_if_eq(&"--");
+    if args.peek().is_none() {
         err_msg(io, "chmod", "missing file operand");
         return 1;
     }
-    let bits = octal(m);
-    let add_exec = matches!(m.as_str(), "+x" | "u+x" | "a+x");
-    if !add_exec && bits.is_none() && !matches!(m.as_str(), "a+w" | "a-w") {
-        err_msg(io, "chmod", "expected an octal mode, a+w/a-w or +x/u+x/a+x");
-        return 1;
-    }
-    let compat = matches!(bits, Some(0o644 | 0o755)) && compat;
-    if path::IS_WIN && !compat && bits.is_some_and(|m| !matches!(m, 0o444 | 0o666)) {
-        err_msg(io, "chmod", "this Unix mode cannot be enforced with Windows ACLs; use a-w/a+w for the read-only attribute");
-        return 1;
-    }
     let mut status = 0;
-    for name in files {
-        let res = path::resolve_checked(cwd, name).and_then(|p| {
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                let new_mode = match bits {
-                    Some(bits) => bits,
-                    None => {
-                        let prev = mode(&fs::metadata(&p)?);
-                        if add_exec {
-                            prev | match m.as_str() {
-                                "u+x" => 0o100, "a+x" => 0o111, _ => 0o111 & !crate::umask::override_mask().unwrap_or_else(crate::umask::process_umask)
-                            }
-                        } else if m == "a+w" {
-                            prev | 0o222
-                        } else {
-                            prev & !0o222
-                        }
-                    }
-                };
-                fs::set_permissions(p, fs::Permissions::from_mode(new_mode))
-            }
-            #[cfg(not(unix))]
-            {
-                let meta = fs::symlink_metadata(&p)?;
-                if !meta.is_file() || is_reparse(&meta) {
-                    return Err(io::Error::other(
-                        "only regular non-reparse files support this attribute change",
-                    ));
-                }
-                if add_exec { return Ok(()); }
-                let mut perms = meta.permissions();
-                perms.set_readonly(bits == Some(0o444) || m == "a-w");
-                fs::set_permissions(p, perms)
-            }
-        });
+    for name in args {
+        let res = path::resolve_checked(cwd, name)
+            .and_then(|p| change_mode(&p, spec, fixed, compat, recursive, false));
         if let Err(e) = res {
             err_io(io, "chmod", name, &e);
             status = 1;
@@ -252,7 +369,78 @@ Accepts an octal mode, a+w/a-w or +x/u+x/a+x. Windows accepts +x without changin
     status
 }
 
-fn is_reparse(m: &Metadata) -> bool {
+fn change_mode(
+    p: &Path,
+    spec: &str,
+    fixed: Option<u32>,
+    compat: bool,
+    recursive: bool,
+    child: bool,
+) -> io::Result<()> {
+    let mut m = fs::symlink_metadata(p)?;
+    if is_reparse(&m) {
+        if child {
+            return Ok(());
+        }
+        if path::IS_WIN || recursive {
+            return Err(io::Error::other("refusing recursive or Windows link"));
+        }
+        m = fs::metadata(p)?;
+    }
+    let bits = match fixed {
+        Some(bits) => bits,
+        None => crate::builtins::apply_symbolic_mode(
+            mode(&m),
+            spec,
+            crate::umask::effective(),
+            m.is_dir(),
+        )
+        .map_err(io::Error::other)?,
+    };
+    if path::IS_WIN
+        && fixed.is_some()
+        && !matches!(bits, 0o444 | 0o666)
+        && !(compat && matches!(bits, 0o644 | 0o755))
+    {
+        return Err(io::Error::other(
+            "this Unix mode cannot be enforced with Windows ACLs",
+        ));
+    }
+    if recursive && m.is_dir() {
+        for entry in fs::read_dir(p)? {
+            change_mode(&entry?.path(), spec, fixed, compat, true, true)?;
+        }
+        if path::IS_WIN {
+            return Ok(());
+        }
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(p, fs::Permissions::from_mode(bits))
+    }
+    #[cfg(windows)]
+    {
+        if !m.is_file() {
+            return Err(io::Error::other(
+                "only regular non-reparse files support this attribute change",
+            ));
+        }
+        if matches!(spec, "+x" | "u+x" | "a+x" | "+X" | "a+X") {
+            return Ok(());
+        }
+        if !matches!(bits, 0o444 | 0o666)
+            && !(compat && fixed.is_some() && matches!(bits, 0o644 | 0o755))
+        {
+            return Err(io::Error::other("this Unix mode cannot be enforced with Windows ACLs; use a-w/a+w for the read-only attribute"));
+        }
+        let mut perms = m.permissions();
+        perms.set_readonly(bits == 0o444);
+        fs::set_permissions(p, perms)
+    }
+}
+
+pub(super) fn is_reparse(m: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -331,7 +519,7 @@ mod acl {
 }
 
 #[cfg(windows)]
-fn stage_with_destination_dacl(stage: &Path, dest: &Path) -> io::Result<()> {
+pub(super) fn stage_with_destination_dacl(stage: &Path, dest: &Path) -> io::Result<()> {
     use windows_sys::Win32::Security::{
         DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, SE_DACL_PROTECTED,
     };
@@ -366,7 +554,7 @@ fn stage_with_destination_dacl(stage: &Path, dest: &Path) -> io::Result<()> {
     Ok(())
 }
 
-struct StagedFile(PathBuf);
+pub(super) struct StagedFile(pub(super) PathBuf);
 
 impl Drop for StagedFile {
     fn drop(&mut self) {
@@ -375,10 +563,17 @@ impl Drop for StagedFile {
 }
 
 impl StagedFile {
-    fn create(parent: &Path) -> io::Result<(Self, File)> {
+    pub(super) fn create(parent: &Path) -> io::Result<(Self, File)> {
+        Self::create_with(parent, |p| crate::shell::open_private_temp_file(p))
+    }
+
+    pub(super) fn create_with(
+        parent: &Path,
+        open: impl Fn(&Path) -> io::Result<File>,
+    ) -> io::Result<(Self, File)> {
         for _ in 0..128 {
             let name = temp_name(parent);
-            match crate::shell::open_private_temp_file(&name) {
+            match open(&name) {
                 Ok(file) => return Ok((Self(name), file)),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(e) => return Err(e),
@@ -389,7 +584,7 @@ impl StagedFile {
 }
 
 #[cfg(windows)]
-fn commit(stage: &Path, dest: &Path, existed: bool) -> io::Result<()> {
+pub(super) fn commit(stage: &Path, dest: &Path, existed: bool) -> io::Result<()> {
     use windows_sys::Win32::Storage::FileSystem::{MoveFileExW, ReplaceFileW};
     let src_w = wide_path(stage);
     let dst_w = wide_path(dest);
@@ -450,7 +645,10 @@ fn commit(stage: &Path, dest: &Path, existed: bool) -> io::Result<()> {
 }
 
 #[cfg(not(windows))]
-fn commit(stage: &Path, dest: &Path, _existed: bool) -> io::Result<()> {
+pub(super) fn commit(stage: &Path, dest: &Path, existed: bool) -> io::Result<()> {
+    if !existed {
+        return fs::hard_link(stage, dest);
+    }
     fs::rename(stage, dest)
 }
 
@@ -517,6 +715,7 @@ fn install_file(src: &Path, dest: &Path, bits: u32) -> io::Result<()> {
 }
 
 pub fn install(args: &[String], io: &Io, cwd: &Path) -> i32 {
+    let mut parents = false;
     let mut folders = false;
     let mut mode_arg = None;
     let mut done = false;
@@ -525,6 +724,11 @@ pub fn install(args: &[String], io: &Io, cwd: &Path) -> i32 {
     while let Some(a) = iter.next() {
         match a {
             "--" if !done => done = true,
+            "-D" => parents = true,
+            "-dD" | "-Dd" => {
+                parents = true;
+                folders = true;
+            }
             "-d" | "--directory" if !done => folders = true,
             "-m" | "--mode" if !done => match iter.next() {
                 Some(v) => mode_arg = Some(v),
@@ -595,26 +799,35 @@ Windows inherits or preserves the destination DACL and rejects explicit Unix mod
         }
         return status;
     }
-    if files.len() != 2 || folders {
-        err_msg(io, "install", "expected SOURCE DEST or -d DIRECTORY...");
+    if files.len() < 2 || folders {
+        err_msg(io, "install", "expected SOURCE... DEST or -d DIRECTORY...");
         return 1;
     }
-    let (src, dest) = (files[0], files[1]);
-    let result = path::resolve_checked(cwd, src).and_then(|from| {
-        let mut to = path::resolve_checked(cwd, dest)?;
-        if fs::symlink_metadata(&to).is_ok_and(|m| m.is_dir() && !is_reparse(&m)) {
-            let name = from
-                .file_name()
-                .ok_or_else(|| io::Error::other("invalid source name"))?;
-            to.push(name);
+    let dest = files.pop().unwrap();
+    let mut status = 0;
+    for src in &files {
+        let result = path::resolve_checked(cwd, src).and_then(|from| {
+            let mut to = path::resolve_checked(cwd, dest)?;
+            if fs::symlink_metadata(&to).is_ok_and(|m| m.is_dir() && !is_reparse(&m)) {
+                to.push(
+                    from.file_name()
+                        .ok_or_else(|| io::Error::other("invalid source name"))?,
+                );
+            } else if files.len() > 1 {
+                return Err(io::Error::other("multiple sources require a directory"));
+            }
+            let to = path::win_verbatim_if_trailing(to);
+            if parents {
+                if let Some(parent) = to.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+            }
+            install_file(&from, &to, bits)
+        });
+        if let Err(e) = result {
+            err_path_msg(io, "install", dest, &crate::shell::io_err_text(&e));
+            status = 1;
         }
-        let to = path::win_verbatim_if_trailing(to);
-        install_file(&from, &to, bits)
-    });
-    if let Err(e) = result {
-        err_path_msg(io, "install", dest, &crate::shell::io_err_text(&e));
-        1
-    } else {
-        0
     }
+    status
 }

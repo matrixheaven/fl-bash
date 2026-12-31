@@ -7087,7 +7087,7 @@ impl Shell {
             && temps.iter().all(|(k, _)| {
                 k.starts_with("LC_")
                     || k == "LANG"
-                    || (matches!(name, "date" | "touch" | "ls") && k == "TZ")
+                    || (matches!(name, "date" | "stat" | "touch" | "ls") && k == "TZ")
                     || (name == "du" && matches!(k.as_str(), "DU_BLOCK_SIZE" | "BLOCK_SIZE" | "BLOCKSIZE"))
                     || (matches!(name, "cp" | "mv") && matches!(k.as_str(), "SIMPLE_BACKUP_SUFFIX" | "VERSION_CONTROL"))
                     || (matches!(name, "ls" | "basename" | "dirname") && k == "POSIXLY_CORRECT")

@@ -3478,6 +3478,7 @@ struct LineSource<'a> {
     cur: Option<Box<dyn BufRead>>,
     cur_name: String,
     sep: u8,
+    lookahead: bool,
     peeked: Option<(Vec<u8>, bool /* had_sep */, String /* filename */)>,
     io: &'a Io,
     abort_on_read_err: bool,
@@ -3492,6 +3493,7 @@ impl<'a> LineSource<'a> {
             cur: Some(Box::new(std::io::Cursor::new(input))),
             cur_name: "-".to_string(),
             sep,
+            lookahead: true,
             peeked: None,
             io,
             abort_on_read_err: false,
@@ -3508,6 +3510,7 @@ impl<'a> LineSource<'a> {
             cur: None,
             cur_name: "-".to_string(),
             sep,
+            lookahead: true,
             peeked: None,
             io,
             abort_on_read_err,
@@ -3606,12 +3609,13 @@ impl<'a> LineSource<'a> {
     }
 
     fn next_line(&mut self) -> Result<Option<(Vec<u8>, bool, bool /* is_last */, String /* filename */)>, String> {
+        if !self.lookahead && self.peeked.is_none() { self.fill_peek(None)?; }
         let cur = match self.peeked.take() {
             Some(v) => v,
             None => return Ok(None),
         };
-        self.fill_peek(None)?;
-        let is_last = self.peeked.is_none();
+        if self.lookahead { self.fill_peek(None)?; }
+        let is_last = self.lookahead && self.peeked.is_none();
         Ok(Some((cur.0, cur.1, is_last, cur.2)))
     }
 }
@@ -4176,6 +4180,12 @@ fn run_stream_src<'a>(
     wfiles: &'a mut WriteFiles,
     env_override: Option<&'a [(String, String)]>,
 ) -> Result<StreamExit, String> {
+    fn needs_last(cmds: &[Cmd]) -> bool {
+        cmds.iter().any(|c| matches!(c.addr.start, Some(Addr::Last))
+            || matches!(c.addr.end, Some(AddrEnd::Addr(Addr::Last)))
+            || matches!(&c.action, Action::Block(inner) if needs_last(inner)))
+    }
+    src.lookahead = needs_last(cmds);
     let mut st = ExecState {
         pat: Vec::new(),
         had_sep: true,
@@ -9217,6 +9227,8 @@ pub fn run_with_env(
     c_locale: bool,
     env_override: Option<Vec<(String, String)>>,
 ) -> i32 {
+    let mut sandbox = false;
+    let mut unbuffered = false;
     let mut quiet = false;
     let mut ere = false;
     let mut separate = false;
@@ -9247,7 +9259,9 @@ pub fn run_with_env(
         } else if a == "--separate" || a == "-s" {
             separate = true;
         } else if a == "--unbuffered" || a == "-u" {
-            // accepted
+            unbuffered = true;
+        } else if a == "--sandbox" {
+            sandbox = true;
         } else if a == "--in-place" {
             in_place = Some(String::new());
         } else if let Some(suf) = a.strip_prefix("--in-place=") {
@@ -9301,7 +9315,7 @@ pub fn run_with_env(
                     b'E' | b'r' => ere = true,
                     b'z' => sep = 0,
                     b's' => separate = true,
-                    b'u' => {}
+                    b'u' => unbuffered = true,
                     b'i' => {
                         in_place = Some(a[k + 1..].to_string());
                         break;
@@ -9381,6 +9395,10 @@ pub fn run_with_env(
         }
     };
 
+    if sandbox && cmds_has_side_io(&cmds) {
+        io.err("sed: e/r/w commands disabled in sandbox mode\n");
+        return 1;
+    }
     let mut wfiles = Vec::new();
     if let Some(ref suf) = in_place {
         if files.is_empty() {
@@ -9465,7 +9483,7 @@ pub fn run_with_env(
         Some(f) => f,
         None => return 1,
     };
-    let mut out = BufWriter::with_capacity(64 * 1024, out_fd);
+    let mut out = BufWriter::with_capacity(if unbuffered { 0 } else { 64 * 1024 }, out_fd);
 
     // -s / --separate: treat each input file independently (reset line_no, ranges, $ EOF)
     if separate && inputs.len() > 1 {
@@ -9493,7 +9511,7 @@ pub fn run_with_env(
 
     let mut unterminated_out = false;
     let text_pipe = sep == b'\n' && stdin_f.as_ref().is_some_and(super::pipe_text::active);
-    let r = match if has_non_stdin_dev_fd || text_pipe {
+    let r = match if unbuffered || has_non_stdin_dev_fd || text_pipe {
         None
     } else {
         try_fast_subst(&cmds, quiet, sep, &fast_inputs, stdin_f.as_ref().and_then(|f| f.try_clone().ok()), &mut out, io, false)
