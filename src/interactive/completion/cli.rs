@@ -8,8 +8,6 @@ use crate::{
 };
 use std::io::Write;
 
-const USAGE: &str = "Usage: fsh --completions recommend [--all] [--json | --select]\n       fsh --completions list | search TERM | info NAME | catalog refresh [--file JSON SIG]\n       fsh --completions install NAME[@VERSION]|@GROUP [--exclude a,b] [--offline DIR]\n       fsh --completions install (--file FILE | github:OWNER/REPO/NAME@VERSION) --sha256 HEX\n       install/update/restore options: [--dry-run] [--yes] [--switch-source]\n       fsh --completions update [NAME] | enable|disable|pin|unpin|rollback|remove NAME | prune [--dry-run]\n       fsh --completions export --lock|--bundle PATH | restore --offline DIR\n       fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider enable ssh | enable wsl|docker --exe ABSOLUTE_PATH\n       fsh --completions provider disable|clear git|ssh|wsl|docker\n       fsh --completions rank show|clear\n       fsh --completions query [--match prefix|fallback|fuzzy] [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
-
 pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
         J::Str(s) if !s.is_empty() && s.len() <= 256 && !s.chars().any(char::is_control) => {
@@ -131,7 +129,32 @@ pub(super) fn array(values: &[String]) -> String {
     )
 }
 
+fn usage() -> String {
+    super::help::page(None).unwrap()
+}
+
 fn run(args: Vec<String>) -> Result<String, String> {
+    let help = |s: &str| matches!(s, "--help" | "-h");
+    match args.as_slice() {
+        [flag] if help(flag) => return Ok(super::help::page(None).unwrap()),
+        [topic, flag] if help(flag) => {
+            if let Some(page) = super::help::page(Some(topic)) {
+                return Ok(page);
+            }
+        }
+        [topic, action, flag]
+            if help(flag)
+                && matches!(
+                    (topic.as_str(), action.as_str()),
+                    ("catalog", "refresh")
+                        | ("provider", "enable" | "disable" | "clear")
+                        | ("rank", "show" | "clear")
+                ) =>
+        {
+            return Ok(super::help::page(Some(topic)).unwrap())
+        }
+        _ => {}
+    }
     if let Some(result) = super::packages::dispatch(&args) {
         return result;
     }
@@ -163,39 +186,40 @@ fn run(args: Vec<String>) -> Result<String, String> {
                 .filter(|s| {
                     !s.is_empty() && !s.starts_with('-') && !s.chars().any(char::is_control)
                 })
-                .ok_or(USAGE)?;
+                .ok_or_else(usage)?;
             line = Some(format!("{} ", super::quoted(&cmd, None, true, false)));
             true
         }
-        Some("--help" | "-h") if it.next().is_none() => return Ok(USAGE.into()),
-        _ => return Err(USAGE.into()),
+        _ => return Err(usage()),
     };
     let (mut cursor, mut file, mut as_json) = (None, None, false);
     while let Some(flag) = it.next() {
         match flag.as_str() {
             "--match" if !explain && matching.is_none() => {
-                matching =
-                    Some(super::matching::Mode::parse(&it.next().ok_or(USAGE)?).ok_or(USAGE)?);
+                matching = Some(
+                    super::matching::Mode::parse(&it.next().ok_or_else(usage)?)
+                        .ok_or_else(usage)?,
+                );
             }
             "--project" if !explain && !project => project = true,
-            "--line" if line.is_none() => line = Some(it.next().ok_or(USAGE)?),
+            "--line" if line.is_none() => line = Some(it.next().ok_or_else(usage)?),
             "--cursor" if !explain && cursor.is_none() => {
                 cursor = Some(
                     it.next()
-                        .ok_or(USAGE)?
+                        .ok_or_else(usage)?
                         .parse::<usize>()
                         .map_err(|_| "invalid cursor")?,
                 )
             }
             "--fixture" | "--file" if file.is_none() => {
                 standalone = flag == "--file";
-                file = Some(it.next().ok_or(USAGE)?);
+                file = Some(it.next().ok_or_else(usage)?);
             }
             "--json" if !as_json => as_json = true,
-            _ => return Err(USAGE.into()),
+            _ => return Err(usage()),
         }
     }
-    let line = line.ok_or(USAGE)?;
+    let line = line.ok_or_else(usage)?;
     let cursor = cursor.unwrap_or(line.len());
     if !line.is_char_boundary(cursor) {
         return Err("cursor must be a UTF-8 byte boundary inside the line".into());
@@ -280,12 +304,13 @@ fn run(args: Vec<String>) -> Result<String, String> {
     if !as_json {
         return Ok(if explain {
             format!(
-                "{}: {} {} ({})\n{}\nfallback: {}",
+                "{}: {} {} ({})\n{}\n{}: {}",
                 d.command,
                 d.source,
                 d.version,
                 d.reason,
                 trace.join(", "),
+                crate::messages::tr("回退方式", "fallback"),
                 fallback
             )
         } else {

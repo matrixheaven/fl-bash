@@ -107,10 +107,8 @@ impl Decision {
         self.kinds.get(label).copied().unwrap_or(self.kind)
     }
     pub fn description(&self, label: &str) -> &str {
-        self.descriptions
-            .get(label)
-            .map(String::as_str)
-            .unwrap_or("")
+        let desc = self.descriptions.get(label).map(String::as_str).unwrap_or("");
+        if self.source == "builtin" && !crate::messages::zh() { super::labels::english(desc) } else { desc }
     }
     pub fn id(&self, label: &str) -> String {
         format!(

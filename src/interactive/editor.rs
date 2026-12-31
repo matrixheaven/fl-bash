@@ -326,7 +326,7 @@ impl Features<'_> {
                     (c.label.clone(), note)
                 }).collect();
                 if end < menu.visible.len() || start > 0 {
-                    let more = if menu.matches.truncated { "+ 继续输入缩小范围后按 Tab" } else { "" };
+                    let more = if menu.matches.truncated { crate::messages::tr("+ 继续输入缩小范围后按 Tab", "+ Type more and press Tab") } else { "" };
                     decor.menu.push((format!("  {}-{} / {}{}", start + 1, end, menu.visible.len(), more), String::new()));
                 }
             } else if self.settings.suggest && !self.skip_suggestion && line.cursor == line.text.len() {

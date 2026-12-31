@@ -122,13 +122,13 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
             ));
         } else {
             let section = match why {
-                "user" => "自定义规则",
-                "builtin" => "已有内置",
-                "installed" => "已安装",
-                "disabled" => "已停用",
-                "pinned" => "已固定",
-                "revoked" => "已撤销",
-                "incompatible" => "不兼容",
+                "user" => crate::messages::tr("自定义规则", "Custom"),
+                "builtin" => crate::messages::tr("已有内置", "Built-in"),
+                "installed" => crate::messages::tr("已安装", "Installed"),
+                "disabled" => crate::messages::tr("已停用", "Disabled"),
+                "pinned" => crate::messages::tr("已固定", "Pinned"),
+                "revoked" => crate::messages::tr("已撤销", "Revoked"),
+                "incompatible" => crate::messages::tr("不兼容", "Unsupported"),
                 _ => group(&m.group),
             };
             groups.entry(section).or_default().push(k);
@@ -168,23 +168,23 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
 
 fn group(g: &str) -> &str {
     match g {
-        "ai" => "AI 工具",
-        "backend" => "后端",
-        "build" => "构建",
-        "cloud" => "云服务",
-        "containers" => "容器",
+        "ai" => crate::messages::tr("AI 工具", "AI tools"),
+        "backend" => crate::messages::tr("后端", "Backend"),
+        "build" => crate::messages::tr("构建", "Build"),
+        "cloud" => crate::messages::tr("云服务", "Cloud"),
+        "containers" => crate::messages::tr("容器", "Containers"),
         "cpp" => "C/C++",
-        "database" => "数据库",
-        "frontend" => "前端",
-        "media" => "多媒体",
-        "mobile" => "移动开发",
+        "database" => crate::messages::tr("数据库", "Databases"),
+        "frontend" => crate::messages::tr("前端", "Frontend"),
+        "media" => crate::messages::tr("多媒体", "Media"),
+        "mobile" => crate::messages::tr("移动开发", "Mobile"),
         "python" => "Python",
         "rust" => "Rust",
-        "terminal" => "终端",
-        "tools" => "常用工具",
+        "terminal" => crate::messages::tr("终端", "Terminal"),
+        "tools" => crate::messages::tr("常用工具", "Tools"),
         "web" => "Web",
         "windows" => "Windows",
-        "windows-dev" => "系统管理",
+        "windows-dev" => crate::messages::tr("系统管理", "System"),
         _ => g,
     }
 }
@@ -192,9 +192,13 @@ fn group(g: &str) -> &str {
 fn summary(groups: &BTreeMap<&str, Vec<&str>>, count: usize, width: usize) -> String {
     use unicode_width::UnicodeWidthStr;
     let mut lines = vec![if count == 0 {
-        "暂无可新增的补全包".into()
+        crate::messages::tr("暂无可新增的补全包", "No new completions available").into()
     } else {
-        format!("可为本机的 {count} 个命令添加补全\n")
+        if crate::messages::zh() {
+            format!("可为本机的 {count} 个命令添加补全\n")
+        } else {
+            format!("Commands with available completions: {count}\n")
+        }
     }];
     for (label, names) in groups {
         let mut line = format!(
@@ -217,7 +221,13 @@ fn summary(groups: &BTreeMap<&str, Vec<&str>>, count: usize, width: usize) -> St
         lines.push(line);
     }
     if count > 0 {
-        lines.push("\n选择安装  fsh --completions recommend --select".into());
+        lines.push(
+            crate::messages::tr(
+                "\n选择安装  fsh --completions recommend --select",
+                "\nChoose packages  fsh --completions recommend --select",
+            )
+            .into(),
+        );
     }
     lines.join("\n")
 }
@@ -236,7 +246,7 @@ impl<'a> Screen<'a> {
         if crate::interactive::write_vt(self.0, s) == Some(true) {
             Ok(())
         } else {
-            Err("无法绘制选择菜单".into())
+            Err(crate::messages::tr("无法绘制选择菜单", "Could not draw the selection menu").into())
         }
         #[cfg(unix)]
         {
@@ -253,7 +263,10 @@ impl<'a> Screen<'a> {
         picked: &BTreeSet<String>,
         total: Option<usize>,
     ) -> Result<bool> {
-        let (h, w) = crate::interactive::window_size(self.0).ok_or("无法读取终端大小")?;
+        let (h, w) = crate::interactive::window_size(self.0).ok_or(crate::messages::tr(
+            "无法读取终端大小",
+            "Could not read terminal size",
+        ))?;
         let visible = h >= 3
             && w >= 19
             && (total.is_none()
@@ -263,7 +276,10 @@ impl<'a> Screen<'a> {
         } else {
             self.send(&format!(
                 "\x1b[H{}\x1b[J",
-                clip("请放大窗口或按 Esc", w as usize - 1)
+                clip(
+                    crate::messages::tr("请放大窗口或按 Esc", "Resize or Esc"),
+                    w as usize - 1
+                )
             ))?;
         }
         Ok(visible)
@@ -330,16 +346,36 @@ fn frame(
             .min(20);
         if let Some(bytes) = total {
             if width < 48 {
-                line(&format!("下载及新增 {bytes} B"), false);
+                line(
+                    &(if crate::messages::zh() {
+                        format!("下载及新增 {bytes} B")
+                    } else {
+                        format!("Download {bytes} B")
+                    }),
+                    false,
+                );
             } else {
                 line(
-                    &format!("安装 {} 项   下载 {bytes} B   磁盘 +{bytes} B", n),
+                    &(if crate::messages::zh() {
+                        format!("安装 {} 项   下载 {bytes} B   磁盘 +{bytes} B", n)
+                    } else {
+                        format!("Install {}   Download {bytes} B   Disk +{bytes} B", n)
+                    }),
                     false,
                 );
             }
         } else {
             line(
-                &format!("已选 {}   {}/{}   推荐补全", picked.len(), pos + 1, n),
+                &(if crate::messages::zh() {
+                    format!("已选 {}   {}/{}   推荐补全", picked.len(), pos + 1, n)
+                } else {
+                    format!(
+                        "Selected {}   {}/{}   Recommended completions",
+                        picked.len(),
+                        pos + 1,
+                        n
+                    )
+                }),
                 false,
             );
         }
@@ -350,16 +386,28 @@ fn frame(
                 format!("{mark} {:col$}   {}   {} B", m.name, m.ver, i.size)
             } else {
                 let tick = if picked.contains(&m.name) { "x" } else { " " };
-                format!("{mark} [{tick}] {:col$}   {}", m.name, m.description)
+                format!(
+                    "{mark} [{tick}] {:col$}   {}",
+                    m.name,
+                    localized(&m.description)
+                )
             };
             line(&text, j == pos);
         }
         let help = match (total, width) {
-            (Some(_), 0..=39) => "Y 安装  Esc 取消",
-            (Some(_), _) => "Y 确认安装   N 返回   Esc 取消   ↑↓ 浏览",
-            (None, 0..=26) => "空格选 回车 Esc",
-            (None, 27..=39) => "空格选  回车预览  Esc 退出",
-            (None, _) => "↑↓ 移动  空格勾选  回车预览  Esc 取消",
+            (Some(_), 0..=39) => crate::messages::tr("Y 安装  Esc 取消", "Y Install  Esc Cancel"),
+            (Some(_), _) => crate::messages::tr(
+                "Y 确认安装   N 返回   Esc 取消   ↑↓ 浏览",
+                "Y Install  N Back  Esc Cancel  ↑↓ Move",
+            ),
+            (None, 0..=26) => crate::messages::tr("空格选 回车 Esc", "Space  Enter  Esc"),
+            (None, 27..=39) => {
+                crate::messages::tr("空格选  回车预览  Esc 退出", "Space Pick  Enter View  Esc")
+            }
+            (None, _) => crate::messages::tr(
+                "↑↓ 移动  空格勾选  回车预览  Esc 取消",
+                "↑↓ Move  Space Pick  Enter View  Esc Cancel",
+            ),
         };
         line(help, false);
     }
@@ -382,7 +430,13 @@ fn select(
         let visible = screen.draw(choices, pos, &picked, None)?;
         let name = &choices[pos].m.name;
         match key()? {
-            27 | 3 => return Ok("已取消，未安装补全包".into()),
+            27 | 3 => {
+                return Ok(crate::messages::tr(
+                    "已取消，未安装补全包",
+                    "Canceled. No packages installed.",
+                )
+                .into())
+            }
             _ if !visible => continue,
             b'A' => pos = (pos + choices.len() - 1) % choices.len(),
             b'B' => pos = (pos + 1) % choices.len(),
@@ -421,7 +475,13 @@ fn select(
                         b'A' => at = (at + selected.len() - 1) % selected.len(),
                         b'B' => at = (at + 1) % selected.len(),
                         b'n' | b'N' | 8 | 127 => continue 'choose,
-                        27 | 3 | b'\r' | b'\n' => return Ok("已取消，未安装补全包".into()),
+                        27 | 3 | b'\r' | b'\n' => {
+                            return Ok(crate::messages::tr(
+                                "已取消，未安装补全包",
+                                "Canceled. No packages installed.",
+                            )
+                            .into())
+                        }
                         _ => {}
                     }
                 }
@@ -434,11 +494,16 @@ fn select(
         || names.iter().any(|k| user(root, k) || !found(dirs, exts, k))
         || install(root, dir, idx.clone(), "install", options(&names, true))? != preview
     {
-        return Err("选项已变化，请重新运行 recommend --select".into());
+        return Err(crate::messages::tr(
+            "选项已变化，请重新运行 recommend --select",
+            "Selection changed. Run recommend --select again.",
+        )
+        .into());
     }
     install(root, dir, idx, "install", options(&names, false))?;
     Ok(format!(
-        "已安装 {} 个补全包  {}",
+        "{} {}  {}",
+        crate::messages::tr("已安装", "Installed"),
         names.len(),
         names.join("  ")
     ))

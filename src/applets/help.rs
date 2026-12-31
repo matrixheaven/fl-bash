@@ -1,6 +1,7 @@
 //! Shared by direct applets, pipeline stages and the shell's help builtin.
 use crate::shell::Io;
 
+const ENGLISH: &str = include_str!("help.en.txt");
 const MANUAL: &str = include_str!("help.txt");
 
 fn short_help(name: &str) -> bool {
@@ -15,8 +16,9 @@ pub(crate) fn requested(name: &str, args: &[String]) -> bool {
 }
 
 #[cold]
-pub(crate) fn show(name: &str, short: bool, io: &Io) -> Option<i32> {
-    let (syntax, body) = MANUAL.split("\n\n").find_map(|entry| {
+pub(crate) fn show(name: &str, short: bool, io: &Io, zh: bool) -> Option<i32> {
+    let manual = if zh { MANUAL } else { ENGLISH };
+    let (syntax, body) = manual.split("\n\n").find_map(|entry| {
         let (heading, body) = entry.split_once('\n')?;
         let (names, syntax) = heading.split_once(' ').unwrap_or((heading, ""));
         names
@@ -34,8 +36,13 @@ pub(crate) fn show(name: &str, short: bool, io: &Io) -> Option<i32> {
         } else {
             "--help"
         };
+        let (full, brief) = if zh {
+            ("查看完整帮助", "只看用法")
+        } else {
+            ("Show help", "Show usage only")
+        };
         format!(
-            "Usage: {usage}\n{}\n\n  {flags}  查看完整帮助    help -s {name}  只看用法\n",
+            "Usage: {usage}\n{}\n\n  {flags}  {full}    help -s {name}  {brief}\n",
             body.trim_end()
         )
     };
@@ -46,17 +53,23 @@ pub(crate) fn show(name: &str, short: bool, io: &Io) -> Option<i32> {
 mod tests {
     #[test]
     fn manual_covers_each_applet_once() {
-        let mut names = Vec::new();
-        for entry in super::MANUAL.trim_end().split("\n\n") {
-            let (heading, body) = entry.split_once('\n').unwrap();
-            let (description, examples) = body.split_once("\n示例\n").expect(heading);
-            assert!(
-                !description.trim().is_empty() && !examples.trim().is_empty(),
-                "{heading}"
-            );
-            names.extend(heading.split_whitespace().next().unwrap().split(','));
+        assert!(super::ENGLISH.is_ascii());
+        for (manual, marker) in [
+            (super::MANUAL, "\n示例\n"),
+            (super::ENGLISH, "\nExamples\n"),
+        ] {
+            let mut names = Vec::new();
+            for entry in manual.trim_end().split("\n\n") {
+                let (heading, body) = entry.split_once('\n').unwrap();
+                let (description, examples) = body.split_once(marker).expect(heading);
+                assert!(
+                    !description.trim().is_empty() && !examples.trim().is_empty(),
+                    "{heading}"
+                );
+                names.extend(heading.split_whitespace().next().unwrap().split(','));
+            }
+            names.sort_unstable();
+            assert_eq!(names.join(" "), super::super::names());
         }
-        names.sort_unstable();
-        assert_eq!(names.join(" "), super::super::names());
     }
 }

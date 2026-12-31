@@ -1,5 +1,6 @@
 //! Management runs only via --completions. Interactive lookup is local and read-only.
 use super::{
+    labels::localized,
     author,
     catalog::{self, array, field, fields, strings},
     cli::{json, string},
@@ -302,7 +303,7 @@ fn refresh(dir: &Path, idx: &Index, args: &[String]) -> Result<String> {
                 .filter(|c| c.current().is_ok())
                 .map_or(0, |c| c.issued);
             let Some(body) = network::fetch(format!("{base}/catalog.json"), MAX, since)? else {
-                return Ok("catalog unchanged".into());
+                return Ok(crate::messages::tr("补全目录没有变化", "catalog unchanged").into());
             };
             let sig = network::fetch(format!("{base}/catalog.sig"), 130, 0)?
                 .ok_or("missing signature")?;
@@ -328,6 +329,9 @@ fn refresh(dir: &Path, idx: &Index, args: &[String]) -> Result<String> {
         idx,
         &BTreeMap::from([(format!("catalog-{hash}"), data)]),
     )?;
+    if crate::messages::zh() {
+        return Ok(format!("目录版本 {}，共 {} 个补全包，到期时间（Unix）{}", c.seq, c.items.len(), c.expires));
+    }
     Ok(format!(
         "catalog {}: {} packages, expires {}",
         c.seq,
@@ -379,7 +383,7 @@ fn listing(root: &Path, dir: &Path, idx: &Index, op: &str, term: &str) -> Result
                 " {} {}{}",
                 e.active.ver,
                 e.active.src,
-                if e.pin { " pinned" } else { "" }
+                if e.pin { crate::messages::tr(" 已固定", " pinned") } else { "" }
             ));
             if op == "info" && term == k {
                 match idx.check(dir, k, &e.active) {
@@ -393,9 +397,9 @@ fn listing(root: &Path, dir: &Path, idx: &Index, op: &str, term: &str) -> Result
                             m.license,
                             m.author,
                             m.tool,
-                            m.description,
+                            if e.active.src == "official" { localized(&m.description) } else { &m.description },
                             m.example,
-                            m.limits
+                            if e.active.src == "official" { localized(&m.limits) } else { &m.limits }
                         ));
                         if network::repo(&e.active.src) {
                             line.push_str(&format!(
@@ -408,18 +412,25 @@ fn listing(root: &Path, dir: &Path, idx: &Index, op: &str, term: &str) -> Result
                 }
             }
         }
-        line.push_str(&format!(" {state}"));
+        let status = if crate::messages::zh() {
+            match state {
+                "builtin" => "内置", "available" => "可安装", "installed" => "已安装",
+                "disabled" => "已停用", "revoked" => "已撤销", "incompatible" => "不兼容",
+                _ => state,
+            }
+        } else { state };
+        line.push_str(&format!(" {status}"));
         if user(root, k) {
-            line.push_str(" shadowed by user")
+            line.push_str(crate::messages::tr(" 已由用户规则覆盖", " shadowed by user"))
         }
         if let Some(i) = item {
             let m = &i.m;
             line.push_str(&format!(
                 " @{} {} {} {} B {}",
-                m.group, m.ver, m.license, i.size, m.description
+                m.group, m.ver, m.license, i.size, localized(&m.description)
             ));
             if op == "info" {
-                line.push_str(&format!("\n{} / {} / {} / fsh >= {}\n{} | limits: {}\nhttps://github.com/{REPO}/releases/download/{}/{}.json\n{} {}",m.author,m.tool,m.platform,m.min,m.example,m.limits,i.tag,k,i.commit,i.hash))
+                line.push_str(&format!("\n{} / {} / {} / fsh >= {}\n{} | limits: {}\nhttps://github.com/{REPO}/releases/download/{}/{}.json\n{} {}",m.author,m.tool,m.platform,m.min,m.example,localized(&m.limits),i.tag,k,i.commit,i.hash))
             }
         }
         if op == "list"
@@ -750,7 +761,7 @@ fn install(root: &Path, dir: &Path, idx: Index, op: &str, o: Options) -> Result<
         changed |= !skip;
     }
     if report.is_empty() {
-        return Ok("nothing selected".into());
+        return Ok(crate::messages::tr("未选择任何补全包", "nothing selected").into());
     }
     let report = report.join("\n");
     if o.dry || !changed {
@@ -861,7 +872,7 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<String>> {
                 .map(|_| "exported".into()),
             ("prune", []) => idx.clean(&dir, false, None),
             ("prune", [s]) if s == "--dry-run" => idx.clean(&dir, true, None),
-            _ => Err("invalid arguments, see --completions --help".into()),
+            _ => Err(crate::messages::tr("参数无效，请查看 fsh --completions --help", "invalid arguments, see --completions --help").into()),
         };
         result.map_err(|e| {
             if matches!(op.as_str(), "catalog" | "install" | "update") {

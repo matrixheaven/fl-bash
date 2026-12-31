@@ -2816,7 +2816,7 @@ impl Shell {
         if dev_special_enabled() && argv[1..].iter().any(|a| dev_kind(a).is_some()) {
             return Ok(None);
         }
-        if !crate::fast::is_stateless_applet(name, &argv[1..]) {
+        if applets::help::requested(name, &argv[1..]) || !crate::fast::is_stateless_applet(name, &argv[1..]) {
             return Ok(None);
         }
         if self.opts.strict_line_endings && matches!(name.as_str(), "awk" | "gawk" | "sed") { return Ok(None); }
@@ -7080,7 +7080,7 @@ impl Shell {
         }
         let name = argv[0].as_str();
         let res = if applet && name == "timeout" && crate::applets::help::requested(name, &argv[1..]) {
-            Ok(crate::applets::help::show(name, false, io).unwrap_or(1))
+            Ok(crate::applets::help::show(name, false, io, crate::messages::shell(self, temps)).unwrap_or(1))
         } else if applet && name == "timeout" {
             Ok(crate::timeout::run(self, argv, temps, io))
         } else if applet && crate::fast::enabled()

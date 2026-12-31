@@ -140,7 +140,7 @@ pub fn err_arg_for(io: &crate::shell::Io, cmd: &str, val: &str, opt: &str) {
     io.errf(format_args!("{}: invalid argument '{}' for '{}'\n", cmd, val, opt));
 }
 
-fn env_locale_cat(cat: &str) -> Option<String> {
+pub(crate) fn env_locale_cat(cat: &str) -> Option<String> {
     for k in ["LC_ALL", cat, "LANG"] {
         if let Ok(v) = std::env::var(k) {
             if !v.is_empty() {

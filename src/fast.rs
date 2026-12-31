@@ -131,7 +131,7 @@ pub fn is_stateless_applet(name: &str, args: &[String]) -> bool {
 pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io) -> Option<i32> {
     let args = &argv[1..];
     if crate::applets::help::requested(&argv[0], args) {
-        return crate::applets::help::show(&argv[0], false, io);
+        return crate::applets::help::show(&argv[0], false, io, crate::messages::zh());
     }
     match argv[0].as_str() {
         "rev" | "dos2unix" | "unix2dos" => Some(crate::applets::workflow::run(&argv[0], args, io, cwd)),
@@ -225,7 +225,7 @@ fn merged_env(sh: &Shell, temps: &[(String, String)]) -> Vec<(String, String)> {
     env
 }
 
-fn shell_locale_cat(sh: &Shell, cat: &str, temps: &[(String, String)]) -> Option<String> {
+pub(crate) fn shell_locale_cat(sh: &Shell, cat: &str, temps: &[(String, String)]) -> Option<String> {
     for k in ["LC_ALL", cat, "LANG"] {
         if let Some((_, v)) = temps.iter().rev().find(|(tk, _)| tk == k) {
             if !v.is_empty() {
@@ -320,7 +320,7 @@ pub fn try_run(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io)
 fn try_run_inner(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
     let args = &argv[1..];
     if crate::applets::help::requested(&argv[0], args) {
-        return crate::applets::help::show(&argv[0], false, io);
+        return crate::applets::help::show(&argv[0], false, io, crate::messages::shell(sh, temps));
     }
     match argv[0].as_str() {
         "sleep" if crate::jobs::current().is_some_and(|job| job.cooperative || job.wait_for_foreground_input) => {

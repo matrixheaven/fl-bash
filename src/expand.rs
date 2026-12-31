@@ -703,7 +703,7 @@ impl Shell {
                 }
             }
             let args = self.expand_words(&sc.words[1..], io)?;
-            if args.iter().any(|a| a.starts_with("/dev/"))
+            if crate::applets::help::requested(cmd, &args) || args.iter().any(|a| a.starts_with("/dev/"))
                 || (cmd == "wc" && args.iter().any(|a| a.starts_with("--files0-from")))
                 || (cmd == "expr" && args.iter().map(|a| a.len()).sum::<usize>() > 2048)
             {
@@ -947,7 +947,7 @@ impl Shell {
         // 2-stage bounded-output zero-thread path for stdin-only `uniq`/`sort`/`tac`/`md5sum`/`sha256sum`.
         let (cmd1, sc1) = stage_cmds[0];
         let args1 = self.expand_words(&sc1.words[1..], io)?;
-        if args1.iter().any(|a| a.starts_with("/dev/")) || in_bytes.len() > 1024 {
+        if crate::applets::help::requested(cmd1, &args1) || args1.iter().any(|a| a.starts_with("/dev/")) || in_bytes.len() > 1024 {
             return Ok(None);
         }
         let stdin_only_bounded = if matches!(cmd1, "md5sum" | "sha256sum") {

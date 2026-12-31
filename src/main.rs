@@ -5,6 +5,7 @@ mod ast;
 mod builtins;
 mod check;
 mod doctor;
+mod messages;
 mod dirspell;
 mod expand;
 mod fast;
@@ -54,7 +55,9 @@ options:
   --applets          list built-in commands (coreutils/grep/sed/find/xargs)
                      In fsh, use help NAME or NAME --help. Use help -s NAME for syntax.
   --doctor --tools   list migration tools and their sources
-  --completions query|explain  inspect literal static completions without startup files
+  --completions -h   manage, inspect and author completion rules
+  --standby          process one framed request on stdin
+  -h, --help         show this help
   --version          print version
 ";
 
@@ -105,9 +108,22 @@ fn main() {
         std::process::exit(code);
     }
 
+    let mut args = args.peekable();
     let mut arg = args.next();
     if arg.as_deref() == Some("--completions") {
         std::process::exit(interactive::completion_cli(args.collect()));
+    }
+    if args.len() == 1 && matches!(args.peek().map(String::as_str), Some("--help" | "-h")) {
+        let detail = match arg.as_deref() {
+            Some("--doctor") => Some(messages::tr("检查本机环境。--json 输出结构化报告，--tools 列出工具来源。", "Inspect the local environment. --json prints a structured report. --tools lists tool sources.")),
+            Some("--applets") => Some(messages::tr("列出内置工具。用 fsh -c 'help grep' 查看用法和示例。", "List bundled tools. Use fsh -c 'help grep' for usage and examples.")),
+            Some("--standby") => Some(messages::tr("从标准输入读取一帧请求，执行后退出。供自动化客户端使用。", "Read one framed request from stdin, execute it and exit. Intended for automation clients.")),
+            Some("--inspect") => Some(messages::tr("静态分析脚本并输出 JSON，不执行脚本。示例  fsh --inspect script.sh", "Inspect a script and print JSON without executing it. Example  fsh --inspect script.sh")),
+            Some("--check" | "--check=read-only") => Some(messages::tr("静态检查脚本是否只读。0 通过，1 拒绝，2 出错。示例  fsh --check=read-only script.sh", "Check for read-only operations without execution. Exit 0 for allowed, 1 for denied, 2 on error. Example  fsh --check=read-only script.sh")),
+            Some("--timeout") => Some(messages::tr("超时后终止进程树并返回 124。示例  fsh --timeout 3 script.sh", "Stop the process tree on timeout and exit 124. Example  fsh --timeout 3 script.sh")),
+            _ => None,
+        };
+        if let Some(text) = detail { println!("{text}"); return; }
     }
     if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
         let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {
@@ -201,7 +217,7 @@ fn main() {
                 return;
             }
             "--help" | "-h" if a == "--help" || args.len() == 0 => {
-                print!("{}", HELP);
+                print!("{}", messages::tr(include_str!("help.zh.txt"), HELP));
                 return;
             }
             "--applets" => {

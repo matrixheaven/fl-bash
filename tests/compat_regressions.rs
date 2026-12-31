@@ -11704,7 +11704,7 @@ set +o nolog; show"#;
         let s = String::from_utf8(out.stdout).unwrap();
         assert!(s.lines().any(|l| l.split_whitespace().eq(["nolog", value])), "{s}");
         assert!(s.lines().any(|l| l == format!("set {switch} nolog")), "{s}");
-        assert!(s.contains("no privacy protection"));
+        assert!(s.contains("no privacy protection") || s.contains("不提供隐私保护"));
     }
     let out = w.check(&["-c", "set -x; echo before; set -o nolog; echo during; set +o nolog; echo after"],
         0, "before\nduring\nafter\n");
@@ -11720,6 +11720,7 @@ fn applet_help_dispatch_and_short_flags() {
     let run = |script: &str, child: bool| {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_flash-sh"));
         cmd.args(["--noprofile", "--norc", "-ec", script])
+            .env("LC_ALL", "zh_CN.UTF-8")
             .env_remove("FLASH_SH_APPLET")
             .env_remove("FLASH_SH_NO_INPROC")
             .env("FLASH_SH_JQ", "builtin")
@@ -11757,4 +11758,37 @@ fn applet_help_dispatch_and_short_flags() {
         assert_eq!(run("printf x | sed -h | head -n 1 > out; cat out", child), "Usage: sed [选项] '脚本' [文件...]\n");
         assert_eq!(run("printf '%s\\n' -h --help", child), "-h\n--help\n");
     }
+}
+
+#[test]
+fn locale_selects_human_help_without_running_subcommands() {
+    let w = Work::new();
+    let run = |args: &[&str], all: &str, messages: &str, lang: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_flash-sh"))
+            .args(args)
+            .env_remove("FLASH_SH_APPLET")
+            .env_remove("BASH_ENV")
+            .env("HOME", &w.0).env("USERPROFILE", &w.0)
+            .env("LC_ALL", all).env("LC_MESSAGES", messages).env("LANG", lang)
+            .current_dir(&w.0).output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty(), "{args:?} {out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    for args in [
+        &["--help"][..], &["--doctor", "-h"], &["--completions", "-h"],
+        &["--completions", "install", "--help"], &["--completions", "catalog", "refresh", "-h"],
+        &["-c", "help help; help cd; help -s grep; cp -h; sort --help | head -n 1"],
+    ] {
+        let en = run(args, "C.UTF-8", "zh-CN", "zh");
+        let cn = run(args, "", "zh-Hant-TW", "en_US");
+        assert!(en.is_ascii() && !cn.is_ascii(), "{args:?} {en} {cn}");
+        assert_eq!(run(args, "", "", "fr_FR.UTF-8"), en);
+        assert_eq!(run(args, "zh_CN.UTF-8", "en", "ja_JP"), cn);
+    }
+    let out = run(&["-c", "LC_ALL=zh_CN help -s grep; LC_ALL=zh_CN cp -h | head -n 1; help -s grep"], "en", "", "");
+    assert_eq!(out, "grep: grep [选项] 模式 [文件...]\nUsage: cp [选项] 源... 目标\ngrep: grep [OPTIONS] PATTERN [FILE...]\n");
+    let query = ["--completions", "query", "--line", "cargo bu", "--json"];
+    assert!(run(&query, "zh", "", "").contains("构建项目"));
+    assert!(run(&query, "de_DE", "", "").contains("Build the project"));
+    assert_eq!(fs::read_dir(&w.0).unwrap().count(), 0);
 }

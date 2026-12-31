@@ -1,4 +1,4 @@
-use crate::{check::push_json_str, path, shell};
+use crate::{check::push_json_str, messages::tr, path, shell};
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -141,37 +141,37 @@ pub fn run(json: bool) -> io::Result<i32> {
     } else {
         let _ = writeln!(
             out,
-            "flash-sh {version} ({os}/{arch})\nExecutable: {}",
-            program.display()
+            "flash-sh {version} ({os}/{arch})\n{}: {}",
+            tr("可执行文件", "Executable"), program.display()
         );
         let _ = writeln!(
             out,
-            "Terminal: stdin={stdin} stdout={stdout} stderr={stderr} vt_output={vt}"
+            "{}: stdin={stdin} stdout={stdout} stderr={stderr} vt_output={vt}", tr("终端", "Terminal")
         );
-        let _ = writeln!(out, "Prefer this shell for bare sh and bash: {self_sh}");
+        let _ = writeln!(out, "{}: {self_sh}", tr("调用 sh 或 bash 时优先使用本程序", "Prefer this shell for bare sh and bash"));
         for (name, hits) in commands {
-            let _ = writeln!(out, "{name} on PATH:");
+            let _ = writeln!(out, "{name} {}:", tr("在 PATH 中的位置", "on PATH"));
             if hits.is_empty() {
-                out.push_str("  (not found)\n");
+                out.push_str(tr("  (未找到)\n", "  (not found)\n"));
             }
             for hit in hits {
                 let _ = writeln!(out, "  {}", hit.display());
             }
         }
         if fsh_conflict {
-            out.push_str("Warning: PATH has a conflicting fsh installation.\n");
+            out.push_str(tr("警告：PATH 中存在冲突的 fsh 安装。\n", "Warning: PATH has a conflicting fsh installation.\n"));
         }
         if path::IS_WIN {
             out.push_str(
-                "WSL launcher or alias files (presence does not imply a working distribution):\n",
+                tr("WSL 启动器或别名文件（文件存在不代表发行版可用）\n", "WSL launcher or alias files (presence does not imply a working distribution):\n"),
             );
             if launchers.is_empty() {
-                out.push_str("  (none found in standard locations)\n");
+                out.push_str(tr("  (标准位置未找到)\n", "  (none found in standard locations)\n"));
             }
             for p in launchers {
                 let _ = writeln!(out, "  {}", p.display());
             }
-            out.push_str("Optional: PowerShell 7 is needed for .ps1 execution. Git is optional.\n");
+            out.push_str(tr("执行 .ps1 文件需要 PowerShell 7。Git 为可选工具。\n", "Optional: PowerShell 7 is needed for .ps1 execution. Git is optional.\n"));
         }
     }
     io::stdout().lock().write_all(out.as_bytes())?;

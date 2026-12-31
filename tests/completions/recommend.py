@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp).resolve()
     tools = root / "工具 A"
     tools.mkdir()
-    env = dict(os.environ, HOME=str(root), USERPROFILE=str(root), PATHEXT=".CMD;.EXE",
+    env = dict(os.environ, LC_ALL="zh_CN.UTF-8", HOME=str(root), USERPROFILE=str(root), PATHEXT=".CMD;.EXE",
                PATH=os.pathsep.join([str(tools), "", ".", str(tools), str(root/"missing"), "//invalid/share"]))
     def run(*args, fail=False):
         p = subprocess.run([exe, "--completions", *args], env=env, cwd=root, capture_output=True,
@@ -25,6 +25,9 @@ with tempfile.TemporaryDirectory() as tmp:
     snap=idx.read_bytes()
     assert not json.loads(run("recommend","--json"))["recommendations"]
     assert run("recommend").strip()=="暂无可新增的补全包"
+    env["LC_ALL"]="fr_FR.UTF-8"
+    assert run("recommend").strip()=="No new completions available"
+    env["LC_ALL"]="zh_CN.UTF-8"
     for k in ["rg","bat","ansible"]:
         f=tools/(k+(".cmd" if os.name=="nt" else ""))
         f.write_text("echo called > marker\n")

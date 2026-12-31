@@ -5,6 +5,8 @@ use crate::shell::{Io, Shell};
 use std::collections::BTreeMap;
 
 mod catalog;
+mod labels;
+mod help;
 pub(super) mod matching;
 pub(super) mod rank;
 mod author;
@@ -41,23 +43,23 @@ impl Candidate {
     pub fn annotation(&self) -> String {
         if !matches!(self.source, "builtin" | "project" | "user" | "generated" | "installed") { return String::new(); }
         let group = match self.kind {
-            "subcommand" => "子命令",
-            "option" => "选项",
-            "branch" => "分支",
-            "remote-branch" => "远程跟踪分支",
-            "remote" => "远程",
-            "tag" => "标签",
-            "dependency" => "依赖",
-            "modified" => "已修改",
-            "stash" => "暂存",
-            "distribution" => "发行版",
-            "container" => "容器",
-            "host" => "主机",
-            "script" => "脚本",
-            "bin" => "二进制目标",
-            "test" => "测试目标",
-            "path" => "路径",
-            _ => "值",
+            "subcommand" => crate::messages::tr("子命令", "Subcommand"),
+            "option" => crate::messages::tr("选项", "Option"),
+            "branch" => crate::messages::tr("分支", "Branch"),
+            "remote-branch" => crate::messages::tr("远程跟踪分支", "Remote branch"),
+            "remote" => crate::messages::tr("远程", "Remote"),
+            "tag" => crate::messages::tr("标签", "Tag"),
+            "dependency" => crate::messages::tr("依赖", "Dependency"),
+            "modified" => crate::messages::tr("已修改", "Modified"),
+            "stash" => crate::messages::tr("暂存", "Stash"),
+            "distribution" => crate::messages::tr("发行版", "Distribution"),
+            "container" => crate::messages::tr("容器", "Container"),
+            "host" => crate::messages::tr("主机", "Host"),
+            "script" => crate::messages::tr("脚本", "Script"),
+            "bin" => crate::messages::tr("二进制目标", "Binary target"),
+            "test" => crate::messages::tr("测试目标", "Test target"),
+            "path" => crate::messages::tr("路径", "Path"),
+            _ => crate::messages::tr("值", "Value"),
         };
         if self.description.is_empty() { group.to_string() } else { format!("{group} · {}", self.description) }
     }
@@ -89,7 +91,7 @@ pub(super) fn display(found: Matches) -> (usize, String, Vec<String>) {
     let mut display: Vec<String> = if found.candidates.len() == 1 { Vec::new() } else {
         found.candidates.into_iter().take(40).map(|c| c.label).collect()
     };
-    if found.truncated { display.push("… 继续输入缩小范围".into()); }
+    if found.truncated { display.push(crate::messages::tr("… 继续输入缩小范围", "... Type more to narrow results").into()); }
     (found.start, found.insert, display)
 }
 

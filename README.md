@@ -163,6 +163,15 @@ help -s sed    # 只显示一行用法
 
 帮助参数单独使用。`ls`、`du`、`sort`、`grep`、`egrep`、`fgrep`、`touch`、`nl`、`od` 保留原有的 `-h` 含义，请用 `--help` 查看说明。在 PowerShell 中可以运行 `fsh -c 'help grep'`。
 
+帮助和补全界面按非空的 `LC_ALL`、`LC_MESSAGES`、`LANG` 依次选择语言。`zh_CN`、`zh-TW` 等中文环境显示简体中文，其他语言（包括 `C.UTF-8`）显示英文。未设置时 Windows 使用当前用户的显示语言，其他平台回退到英文。交互菜单使用启动时的语言。
+
+```bash
+LC_ALL=C grep --help
+LC_ALL=zh_CN.UTF-8 help grep
+fsh --completions -h
+fsh --completions install --help
+```
+
 ### 上游预编译二进制（Windows x64）
 
 [上游 Releases](https://github.com/LarryE135/fl-bash/releases) 提供 `flash-sh.exe`、Windows x64 压缩包和 MCP 包。要使用本仓库的修复，请按上面的步骤从源码构建。下载上游二进制后可用 `SHA256SUMS.txt` 核对文件。

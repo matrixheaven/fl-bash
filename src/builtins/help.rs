@@ -1,11 +1,41 @@
 //! Keep syntax and long help together so both forms describe the same subset.
 use super::{Io, Shell, BUILTINS, usage_opt};
 
+fn chinese_topic(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "help" => "列出内建命令和工具，或按名称查询。-s 只看用法。找不到主题时返回 1。\n用 help --support set|shopt NAME 查询支持程度。\n用 help grep 或 grep --help 查看工具示例。ls -h 等命令保留原有含义。",
+        "cd" => "切换目录。不带参数时进入 HOME，cd - 返回 OLDPWD。\n-L 按逻辑路径切换，-P 解析实际路径。",
+        "pwd" => "打印当前工作目录。-L 显示逻辑路径，-P 显示实际路径。",
+        "pushd" => "将目录压栈或旋转目录栈。省略参数时交换栈顶两项。-n 只修改栈，不切换目录。",
+        "popd" => "移除目录栈中的一项，默认为栈顶。-n 保持当前目录。",
+        "dirs" => "查看目录栈。+N 从左起，-N 从右起，均从 0 计数。\n-l 显示完整路径，-p 每行一项，-v 显示序号，-c 清空。",
+        "set" => "设置 Shell 选项和位置参数。-o 查看状态，+o 输出恢复命令。\n-o 名称 开启，+o 名称 关闭，-- 重设位置参数。\nnolog 仅记录兼容状态，无法关闭历史或跟踪，也不提供隐私保护。\n用 help --support set NAME 查询支持程度。",
+        "shopt" => "查看或修改选项。-s 开启，-u 关闭，-q 静默查询，-p 打印恢复命令，-o 选择 set 选项。\n示例  shopt -q interactive_comments\n用 help --support shopt NAME 查询支持程度。",
+        "shift" => "移除前 n 个位置参数，默认为 1。超出数量时返回 1，开启 shift_verbose 可显示原因。",
+        "hash" => "缓存命令路径，需要开启 hashall。-p 指定路径，-t 显示，-d 移除，-r 清空，-l 输出恢复命令。",
+        "history" => "显示历史。-c 清空，-s 添加，-d 删除指定记录或范围。\n-a 追加新记录，-n 读取未见记录，-r 全部读取，-w 覆盖写入，默认使用 HISTFILE。\nset -H 启用 !!、!$、!前缀 和 :p，set +H 关闭。shopt -s histverify 可在执行前检查展开结果。",
+        "fc" => "按编号、负偏移或前缀编辑并执行历史。-l 列出，-n 隐藏序号，-r 反序，-s 直接重跑。\n编辑器依次选择 -e、FCEDIT、EDITOR、vi。空内容、未修改或编辑失败均取消。Windows 文件比较请用 fc.exe。",
+        "jobs" => "列出作业。-l 包含进程号，-p 只显示进程号，-n 只显示变化，-r 运行中，-s 已停止。\nWindows 编辑期间可用 set -b 立即通知。set -m +b 在提示符处通知。",
+        "fg" => "将作业转到前台并等待，默认选择 %+。需要交互作业控制。Windows 无法重新连接已分离的原生作业标准输入。",
+        "bg" => "在后台恢复协作暂停的作业。默认选择 %+，需要交互作业控制。",
+        "wait" => "按进程号或作业编号等待。-n 等待任一作业，-p 保存其编号，-f 等待终止而非暂停。",
+        "disown" => "将作业移出当前 Shell 的管理范围。默认选择当前作业，-a 选择全部，-r 选择运行中的作业。",
+        "kill" => "向作业或进程发送信号，默认 TERM。-l 列出或转换信号。Windows 支持程度取决于目标进程。",
+        "read" => "将字段读入变量（默认 REPLY）或数组（-a）。-r 保留反斜杠，-d 设置分隔符。\n-n 达到数量或分隔符时停止，-N 忽略分隔符。-t 设置超时，-u 选择描述符。\n终端上 -s 隐藏输入，-p 显示提示。Windows 下 -e 开启编辑，-E 支持可编程补全，-i 设置初始文本。",
+        "type" => "查看命令解析结果。-a 列出全部匹配，-f 跳过函数，-t 只显示类型。\n内置工具按文件处理。-p 显示文件或工具，-P 搜索外部文件。",
+        "bind" => "设置按键绑定。-m 选择键位表，-l 列出动作，-p 或 -P 显示绑定，-q 查询动作，-f 加载文件，-r 解除绑定。",
+        "compgen" => "打印候选或用 -V 存入数组。无匹配时返回 1。\n-F 调用函数并传入 compgen、前缀和空的前一个词。函数通过 COMPREPLY 返回结果。",
+        "complete" => "注册 Tab 补全。-p 显示规则，-r 移除规则。未给名称时作用于所有规则。\n-D 设置默认规则，-E 用于空行，-I 用于首词。示例  complete -W 'start stop status' service",
+        "clear" | "cls" => "清空 Windows 终端并请求清除滚动记录。-x 保留滚动记录。Ctrl+L 清屏并重绘当前输入，不执行命令。",
+        _ => return None,
+    })
+}
+
 fn topic(name: &str) -> Option<(&'static str, &'static str)> {
     Some(match name {
         "help" => ("[-s] [--] [name ...]",
             "List builtins and applets, or show help for exact topic names.\n\
-             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1.\n内置工具可用 help grep 或 grep --help 查看示例，用 help -s grep 只看用法。\n-h 在部分工具中另有含义，如 ls -h 显示易读的文件大小。"),
+             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1.\nUse help grep or grep --help for examples. Some tools reserve -h, such as ls -h for human-readable sizes."),
         "cd" => ("[-L|-P] [--] [dir]",
             "Change directory. Use HOME with no argument or cd - for OLDPWD.\n\
              -L follows the logical path. -P resolves the physical path."),
@@ -149,10 +179,10 @@ pub(super) fn run(sh: &Shell, mut args: &[String], io: &Io) -> i32 {
         if let Some((syntax, detail)) = topic(name) {
             io.outf(format_args!("{name}: {name} {syntax}\n"));
             if !short {
-                io.out(detail);
+                io.out(if crate::messages::shell(sh, &[]) { chinese_topic(name).unwrap_or(detail) } else { detail });
                 io.out("\n");
             }
-        } else if let Some(code) = crate::applets::help::show(name, short, io) {
+        } else if let Some(code) = crate::applets::help::show(name, short, io, crate::messages::shell(sh, &[])) {
             if code != 0 { return code; }
         } else {
             sh.errf(io, format_args!("help: no help topics match '{}'", name));
