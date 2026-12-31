@@ -2,6 +2,7 @@
 
 | 文档 | 用途 |
 |---|---|
+| **[路线图 v2.5 · 补全生态与智能交互](ROADMAP-v2.5.md)** | 规划中，S100–S127。先补深常用规则，再做[交互](ROADMAP-v2.5.md#interaction)、[自选安装](ROADMAP-v2.5.md#discover)、[动态候选](ROADMAP-v2.5.md#dynamic)与[扩展生态](ROADMAP-v2.5.md#ecosystem) |
 | **[路线图 v2.4 · 命令补全与按需扩展](ROADMAP-v2.4.md)** | 前五批 S73–S93 已完成，[官方补全包](../completions/PACKAGES.md)已上线。下一项 S94。[体验与范围](ROADMAP-v2.4.md#experience)、[用户自定义](ROADMAP-v2.4.md#local)、[GitHub 选装](ROADMAP-v2.4.md#packages)和[验收预算](ROADMAP-v2.4.md#verify) |
 | **[路线图 v2.3 · Windows 原生互操作与脚本迁移](ROADMAP-v2.3.md)** | S58–S72 功能、使用限制和本机验证记录 |
 | **[路线图 v2.2 · 选项行为与完善计划](ROADMAP-v2.2.md)** | [第五批实测](ROADMAP-v2.2.md#results5)已记录。S56 待 Linux 复跑，Windows 首屏和按键超预算，暂不发布 |
