@@ -109,18 +109,119 @@
       "--doctor",
       "--json",
       "--applets",
-      {"name": "--completions", "values": ["query", "explain", "provider", "init", "validate", "test", "generate", "list", "search", "info", "catalog", "install", "update", "pin", "unpin", "disable", "enable", "remove", "rollback", "prune", "export", "restore"]},
+      {
+        "name": "--completions",
+        "values": [
+          "query",
+          "explain",
+          "provider",
+          "init",
+          "validate",
+          "test",
+          "generate",
+          "list",
+          "search",
+          "info",
+          "catalog",
+          "install",
+          "update",
+          "pin",
+          "unpin",
+          "disable",
+          "enable",
+          "remove",
+          "rollback",
+          "prune",
+          "export",
+          "restore",
+          "rank"
+        ]
+      },
       {"name": "--help", "description": "显示帮助"},
       {"name": "--version", "description": "显示版本"}
+    ],
+    "subcommands": [
+      {
+        "name": "query",
+        "options": [
+          {"name": "--line", "takes": "text"},
+          {"name": "--cursor", "takes": "text"},
+          {"name": "--fixture", "takes": "file"},
+          {"name": "--file", "takes": "file"},
+          "--json",
+          {"name": "--match", "values": ["prefix", "fallback", "fuzzy"]},
+          "--project"
+        ],
+        "files": "never",
+        "exclusive": [["--file", "--fixture", "--project"]]
+      },
+      {
+        "name": "explain",
+        "options": [{"name": "--fixture", "takes": "file"}, {"name": "--file", "takes": "file"}, "--json"],
+        "files": "never",
+        "exclusive": [["--file", "--fixture"]]
+      },
+      {
+        "name": "provider",
+        "files": "never",
+        "subcommands": [
+          {"name": "enable", "subcommands": [{"name": "git", "options": [{"name": "--exe", "takes": "file"}]}]},
+          {"name": "disable", "subcommands": [{"name": "git"}]}
+        ]
+      },
+      {"name": "init", "options": ["--save"], "files": "never"},
+      {"name": "validate", "files": "paths"},
+      {"name": "test", "files": "paths"},
+      {
+        "name": "generate",
+        "options": [{"name": "--from-help", "takes": "file"}, {"name": "--from-man", "takes": "file"}, "--save"],
+        "files": "never",
+        "exclusive": [["--from-help", "--from-man"]]
+      },
+      {"name": "list", "files": "never"},
+      {"name": "search", "files": "never"},
+      {"name": "info", "files": "never"},
+      {
+        "name": "catalog",
+        "files": "never",
+        "subcommands": [{"name": "refresh", "options": [{"name": "--file", "takes": "file"}]}]
+      },
+      {
+        "name": "install",
+        "options": [
+          {"name": "--file", "takes": "file"},
+          {"name": "--sha256", "takes": "text"},
+          {"name": "--offline", "takes": "directory"},
+          {"name": "--exclude", "takes": "text"},
+          "--dry-run",
+          "--yes",
+          "--switch-source"
+        ],
+        "files": "never"
+      },
+      {"name": "update", "options": ["--dry-run", "--yes", "--switch-source"], "files": "never"},
+      {"name": "pin", "files": "never"},
+      {"name": "unpin", "files": "never"},
+      {"name": "disable", "files": "never"},
+      {"name": "enable", "files": "never"},
+      {"name": "remove", "files": "never"},
+      {"name": "rollback", "files": "never"},
+      {"name": "prune", "options": ["--dry-run"], "files": "never"},
+      {
+        "name": "export",
+        "options": [{"name": "--lock", "takes": "file"}, {"name": "--bundle", "takes": "directory"}],
+        "files": "never",
+        "exclusive": [["--lock", "--bundle"]]
+      },
+      {
+        "name": "restore",
+        "options": [{"name": "--offline", "takes": "directory"}, "--dry-run", "--yes", "--switch-source"],
+        "files": "never"
+      },
+      {"name": "rank", "files": "never", "positions": ["show", "clear"]}
     ]
   },
-  {
-    "schema": 1,
-    "command": "cd",
-    "files": "directories",
-    "options": ["-L", "-P"],
-    "exclusive": [["-L", "-P"]]
-  },
+  {"schema": 1, "command": "cd", "files": "directories", "options": ["-L", "-P"], "exclusive": [["-L", "-P"]]},
   {
     "schema": 1,
     "command": "set",
@@ -312,17 +413,7 @@
       {
         "name": "-o",
         "repeatable": true,
-        "values": [
-          "bashdefault",
-          "default",
-          "dirnames",
-          "filenames",
-          "fullquote",
-          "noquote",
-          "nosort",
-          "nospace",
-          "plusdirs"
-        ]
+        "values": ["bashdefault", "default", "dirnames", "filenames", "fullquote", "noquote", "nosort", "nospace", "plusdirs"]
       },
       "-p",
       "-r",
@@ -337,7 +428,305 @@
       "-j",
       "-k",
       "-v"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "history",
+    "files": "never",
+    "options": [
+      {"name": "-c", "description": "清空历史"},
+      {"name": "-d", "takes": "text"},
+      {"name": "-s", "takes": "text"},
+      {"name": "-a", "description": "追加历史", "takes": "file"},
+      {"name": "-n", "takes": "file"},
+      {"name": "-r", "takes": "file"},
+      {"name": "-w", "takes": "file"}
+    ]
+  },
+  {"schema": 1, "command": "alias", "files": "never", "options": ["-p"]},
+  {"schema": 1, "command": "unalias", "files": "never", "options": ["-a"]},
+  {"schema": 1, "command": "export", "files": "never", "options": ["-f", "-n", "-p"]},
+  {"schema": 1, "command": "unset", "files": "never", "options": ["-v", "-f", "-n"], "exclusive": [["-f", "-v"]]},
+  {
+    "schema": 1,
+    "command": "declare",
+    "files": "never",
+    "options": [
+      {"name": "-a", "description": "索引数组"},
+      {"name": "-A", "description": "关联数组"},
+      "-f",
+      "-F",
+      "-g",
+      "-i",
+      "-l",
+      "-n",
+      "-p",
+      "-r",
+      "-u",
+      "-x"
     ],
-    "exclusive": [["-E", "-F", "-G", "-P"]]
+    "aliases": ["typeset"],
+    "exclusive": [["-a", "-A"]]
+  },
+  {
+    "schema": 1,
+    "command": "local",
+    "files": "never",
+    "options": ["-a", "-A", "-i", "-l", "-n", "-p", "-r", "-u", "-x"],
+    "exclusive": [["-a", "-A"]]
+  },
+  {"schema": 1, "command": "readonly", "files": "never", "options": ["-a", "-A", "-f", "-p"]},
+  {
+    "schema": 1,
+    "command": "printf",
+    "files": "never",
+    "options": [{"name": "-v", "description": "写入变量", "takes": "text"}]
+  },
+  {
+    "schema": 1,
+    "command": "read",
+    "files": "never",
+    "options": [
+      {"name": "-r", "description": "保留反斜杠"},
+      "-s",
+      "-e",
+      "-E",
+      {"name": "-i", "takes": "text"},
+      {"name": "-p", "takes": "text"},
+      {"name": "-a", "takes": "text"},
+      {"name": "-d", "takes": "text"},
+      {"name": "-n", "takes": "text"},
+      {"name": "-N", "takes": "text"},
+      {"name": "-t", "takes": "text"},
+      {"name": "-u", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "mapfile",
+    "files": "never",
+    "options": [
+      {"name": "-t", "description": "去除行尾分隔符"},
+      {"name": "-d", "takes": "text"},
+      {"name": "-n", "takes": "text"},
+      {"name": "-s", "takes": "text"},
+      {"name": "-u", "takes": "text"},
+      {"name": "-O", "takes": "text"},
+      {"name": "-C", "takes": "text"},
+      {"name": "-c", "takes": "text"}
+    ],
+    "aliases": ["readarray"]
+  },
+  {
+    "schema": 1,
+    "command": "bind",
+    "files": "never",
+    "options": [
+      "-l",
+      "-p",
+      "-P",
+      {"name": "-q", "takes": "text"},
+      {"name": "-r", "takes": "text"},
+      {"name": "-f", "takes": "file"},
+      {"name": "-m", "values": ["emacs", "vi", "vi-command", "vi-insert"]}
+    ]
+  },
+  {"schema": 1, "command": "type", "files": "never", "options": ["-a", "-t", "-p", "-P", "-f"]},
+  {"schema": 1, "command": "command", "files": "never", "options": ["-v", "-V"]},
+  {
+    "schema": 1,
+    "command": "builtin",
+    "files": "never",
+    "positions": [
+      ":",
+      "true",
+      "false",
+      "echo",
+      "printf",
+      "cd",
+      "pwd",
+      "export",
+      "unset",
+      "local",
+      "declare",
+      "typeset",
+      "readonly",
+      "set",
+      "shift",
+      "exit",
+      "return",
+      "break",
+      "continue",
+      "eval",
+      "source",
+      ".",
+      "test",
+      "[",
+      "read",
+      "type",
+      "command",
+      "which",
+      "hash",
+      "wait",
+      "trap",
+      "getopts",
+      "let",
+      "shopt",
+      "exec",
+      "pushd",
+      "popd",
+      "dirs",
+      "umask",
+      "alias",
+      "unalias",
+      "mapfile",
+      "readarray",
+      "builtin",
+      "kill",
+      "jobs",
+      "fg",
+      "bg",
+      "ulimit",
+      "disown",
+      "help",
+      "times",
+      "caller",
+      "enable",
+      "history",
+      "fc",
+      "complete",
+      "compgen",
+      "compopt",
+      "bind",
+      "clear",
+      "cls"
+    ]
+  },
+  {"schema": 1, "command": "source", "files": "paths"},
+  {"schema": 1, "command": "pushd", "files": "directories", "options": ["-n"]},
+  {"schema": 1, "command": "popd", "files": "never", "options": ["-n"]},
+  {"schema": 1, "command": "dirs", "files": "never", "options": ["-c", "-l", "-p", "-v"]},
+  {
+    "schema": 1,
+    "command": "jobs",
+    "files": "never",
+    "options": ["-p", "-l", "-r", "-s", "-n"],
+    "exclusive": [["-r", "-s"]]
+  },
+  {"schema": 1, "command": "wait", "files": "never", "options": ["-n", "-f", {"name": "-p", "takes": "text"}]},
+  {
+    "schema": 1,
+    "command": "kill",
+    "files": "never",
+    "options": [
+      "-l",
+      "-L",
+      {"name": "-s", "values": ["INT", "TERM", "KILL", "HUP", "STOP", "CONT"]},
+      {"name": "-n", "takes": "text"}
+    ]
+  },
+  {"schema": 1, "command": "trap", "files": "never", "options": ["-p", "-l"]},
+  {
+    "schema": 1,
+    "command": "enable",
+    "files": "never",
+    "options": ["-a", "-n", "-p", "-s"],
+    "positions": [
+      ":",
+      "true",
+      "false",
+      "echo",
+      "printf",
+      "cd",
+      "pwd",
+      "export",
+      "unset",
+      "local",
+      "declare",
+      "typeset",
+      "readonly",
+      "set",
+      "shift",
+      "exit",
+      "return",
+      "break",
+      "continue",
+      "eval",
+      "source",
+      ".",
+      "test",
+      "[",
+      "read",
+      "type",
+      "command",
+      "which",
+      "hash",
+      "wait",
+      "trap",
+      "getopts",
+      "let",
+      "shopt",
+      "exec",
+      "pushd",
+      "popd",
+      "dirs",
+      "umask",
+      "alias",
+      "unalias",
+      "mapfile",
+      "readarray",
+      "builtin",
+      "kill",
+      "jobs",
+      "fg",
+      "bg",
+      "ulimit",
+      "disown",
+      "help",
+      "times",
+      "caller",
+      "enable",
+      "history",
+      "fc",
+      "complete",
+      "compgen",
+      "compopt",
+      "bind",
+      "clear",
+      "cls"
+    ]
+  },
+  {"schema": 1, "command": "exec", "files": "paths", "options": ["-c", "-l", {"name": "-a", "takes": "text"}]},
+  {
+    "schema": 1,
+    "command": "compgen",
+    "files": "never",
+    "options": [
+      {"name": "-V", "takes": "text"},
+      {
+        "name": "-A",
+        "values": ["alias", "builtin", "command", "directory", "file", "function", "job", "keyword", "variable"]
+      },
+      {"name": "-F", "takes": "text"},
+      {"name": "-W", "takes": "text"},
+      {"name": "-G", "takes": "text"},
+      {"name": "-P", "takes": "text"},
+      {"name": "-S", "takes": "text"},
+      {"name": "-X", "takes": "text"},
+      {
+        "name": "-o",
+        "repeatable": true,
+        "values": ["bashdefault", "default", "dirnames", "filenames", "fullquote", "noquote", "nosort", "nospace", "plusdirs"]
+      },
+      "-a",
+      "-b",
+      "-c",
+      "-d",
+      "-f",
+      "-j",
+      "-k",
+      "-v"
+    ]
   }
 ]

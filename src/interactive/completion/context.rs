@@ -12,7 +12,7 @@ pub(super) struct Context {
     // Only populated in the rule view. Ranges include original quotes.
     pub ranges: Vec<std::ops::Range<usize>>,
     pub redirect: bool,
-    suffix: String,
+    pub(super) suffix: String,
     has_tail: bool,
     at_end: bool,
 }

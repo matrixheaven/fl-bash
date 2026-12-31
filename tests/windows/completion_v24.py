@@ -104,7 +104,7 @@ def routing(exe, root, menu):
         run("unset FLASH_SH_JQ")
         if menu:
             for keys, selection, expected in [
-                (b"cargo \t\t\t", b"check", "check"),
+                (b"cargo \t\t\t", b"build", "build"),
                 (b"git ch\x1b[Z", b"cherry-pick", "cherry-pick"),
             ]:
                 c.keys(keys)
@@ -124,11 +124,11 @@ def routing(exe, root, menu):
             assert bytes.fromhex((root / "chosen").read_text().splitlines()[1]).decode() == "cher"
 
             c.keys(b"cargo \t")
-            c.expect(b"1-5 / 14", plain=True)
+            c.expect(b"1-5 / 19", plain=True)
             c.keys(b"b")
-            c.expect(b"> build", plain=True)
+            c.expect(b"> bench", plain=True)
             c.keys(b"\x7f")
-            c.expect(b"1-5 / 14", plain=True)
+            c.expect(b"1-5 / 19", plain=True)
             c.keys(b"cl")
             c.expect(b"> clean", plain=True)
             c.keys(b"\x1b")

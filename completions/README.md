@@ -26,7 +26,7 @@ fsh --completions explain ship
 
 省略 `--save` 时模板写到标准输出。修改文件后再按 Tab 即可。Windows 普通 Tab、菜单和独立查询按命令名定点读取启动环境 HOME 下的文件，缺少 HOME 时使用 USERPROFILE。只从绝对本地目录加载，跳过链接、重解析点和项目目录中的副本。Windows 查找前去掉路径、常见可执行后缀并将 ASCII 转成小写，例如 `Ship.EXE` 对应 `ship.json`。
 
-显式 `complete` 注册优先，其次是手写规则、内置规则和生成草稿。同名规则整份替换。文件错误会显示路径和 JSON 字节位置或字段位置。交互会话保留最近 16 份有效原文，改坏时继续使用，首次失败或缓存淘汰后回退到下一层。删除文件后下一次查询撤销覆盖。用 `FSH_COMPLETIONS_DISABLE=ship@user` 临时跳过手写层，或用 `--norc` 启动交互会话跳过用户层及用户启用的 Git 提供者。独立查询在新进程中运行，没有上一次的缓存。
+显式 `complete` 注册优先，其次是手写规则、已启用包、内置规则和生成草稿。禁用包会抑制下层，移除包才恢复下层。同名规则整份替换。文件错误会显示路径和 JSON 字节位置或字段位置。交互会话保留最近 16 份有效原文，改坏时继续使用，首次失败或缓存淘汰后回退到下一层。删除文件后下一次查询撤销覆盖。用 `FSH_COMPLETIONS_DISABLE=ship@user` 临时跳过手写层，或用 `--norc` 启动交互会话跳过用户层及用户启用的 Git 提供者。独立查询在新进程中运行，没有上一次的缓存。
 
 ### 从帮助文本生成草稿
 
@@ -66,7 +66,7 @@ fsh --completions validate ~/.fsh/completions-generated/ship.json
 | `files` | `paths`、`directories` 或 `never`。根缺省为 `never`，子命令缺省沿用父层 |
 | `aliases` | 内置索引和显式预览可共用入口。用户目录只读取与命令同名的文件，其他入口需另存对应的命令文件 |
 | `subcommands` | 最多八层，使用 `name` 与可选的 `description`。进入后使用该层的选项、互斥组和位置值 |
-| `options` | 开关可直接写字符串。对象用 `name` 或 `names`，如 `{"names":["--region","-r"],"values":["eu","us"]}`。最多八种拼写，共享重复与互斥判断。可加 `description`、`repeatable`，默认不重复 |
+| `options` | 开关可直接写字符串。支持以 `-` 开头的拼写，也支持 `cmd /d` 这类单斜杠选项。对象用 `name` 或 `names`，如 `{"names":["--region","-r"],"values":["eu","us"]}`。最多八种拼写，共享重复与互斥判断。可加 `description`、`repeatable`，默认不重复 |
 | `takes`、`values` | 二选一。前者为 `text`、`file` 或 `directory`。后者为非空建议值数组。枚举搭配 `attached: true` 时只在等号后建议值 |
 | `exclusive`、`requires` | 前者是同层互斥组数组。后者写在选项对象内，如 `"requires":["--region"]`，列出的同层选项必须都已出现才建议该选项 |
 | `positions` | 静态位置候选，如 `gh pr` 的动作或 `shopt` 的选项名 |
@@ -86,28 +86,28 @@ fsh --completions validate ~/.fsh/completions-generated/ship.json
 
 自动发现、`validate` 和 `test` 要求文件名匹配其中一条主命令。`query --file` 可临时预览其他文件名。文件最多 128 条规则，每层最多 512 个选项拼写，单个字符串限 1–256 字节，禁止控制字符、未知字段和重复键。用例、说明和候选都不会作为脚本执行。
 
-`--` 后停止建议选项。参数值和位置候选按字面前缀匹配，沿用编辑器引用与后缀保护。没有静态命中时按路径策略回退。规则不运行脚本，不能指定外部查询源。构建校验字段、候选长度、控制字符、选项取值、重复名、互斥引用与段大小。重复 JSON 键另由 CI 检查。
+`--` 后停止建议选项。普通 Tab 和独立查询对参数值和位置候选按字面前缀匹配。菜单另支持[模糊筛选](../docs/MODERN_TERMINAL.md#匹配与偏好)，沿用编辑器引用与后缀保护。没有静态命中时按路径策略回退。规则不运行脚本，不能指定外部查询源。构建校验字段、候选长度、控制字符、选项取值、重复名、互斥引用与段大小。重复 JSON 键另由 CI 检查。
 
 ## 覆盖范围
 
 维护者为本仓库 fsh 补全维护者。各项只覆盖 JSON 中列出的拼写和参数位置。新增或调整命令时同时维护数据和 [catalog.py](../tests/completions/catalog.py) 的正反例。
 
 - **72 个 applet 共 65 条规则**。五组共享规则分别为 awk/gawk、cygpath/unixpath/winpath、dos2unix/unix2dos、grep/egrep/fgrep、md5sum/sha256sum。每个入口都对照 `--applets`，检查选项集合、无效前缀 `--invalid-24` 和 `--` 后的回退。expr、yes 无建议开关。gzip 和 gunzip 分开维护。外部 jq 或其他外部工具实际被选中时，交互跳过同名 applet 规则。
-- **7 个 Shell 入口共 6 条规则**。fsh 与 flash-sh 共享。cd 保留目录过滤，help、set、shopt、complete 提供部分选项或名称。仅针对常用位置，未模拟完整的 Shell 语法或所有组合。
-- **10 个外部命令**。版本为参考环境，不要求用户安装相同版本。除 uv 核对上游固定标签源码外，其余来自本机版本和帮助。测试使用空 PATH，不启动这些工具。
+- **35 个 Shell 入口共 32 条规则**。fsh/flash-sh、declare/typeset 和 mapfile/readarray 各自共享。cd 保留目录过滤，help、set、shopt、complete 提供部分选项或名称。仅针对常用位置，未模拟完整的 Shell 语法或所有组合。
+- **20 个外部命令**。原有十项参考环境如下，新增十项、版本证据和语法边界见[2.5 记录](../docs/COMPLETION-v2.5.md)。测试使用空 PATH，不启动这些工具。
 
 | 工具 | 参考版本 | 已覆盖的代表位置 | 未覆盖示例 |
 |---|---|---|---|
 | git | 2.56.1.windows.2 | -C、-c、checkout、commit、switch、本地引用和远程名 | Git 自定义别名 |
-| gh | 2.108.0 | pr、repo、issue 等动作 | 远端对象、动作下的选项 |
+| gh | 2.108.0 | pr、repo、issue 等动作 | 远端对象、仓库发现 |
 | node | 22.23.5 | 输入类型、预加载、脚本前参数 | V8 参数、模块清单 |
 | npm | 10.9.9 | install、ci、run、publish、scripts | 包名 |
 | pnpm | 12.31.0 | add、install、run、过滤参数、脚本名 | 工作区包 |
 | python | 3.12.10 | -m 常见模块、解释器参数 | 环境模块发现、脚本参数 |
 | pip | 25.0.1 | install、list、freeze、需求文件 | 索引、安装包清单 |
 | uv | [0.8.15](https://github.com/astral-sh/uv/blob/0.8.15/crates/uv-cli/src/lib.rs) | sync、run、pip、python | 环境与依赖发现 |
-| cargo | 1.100.1 | build、run、test、消息格式、显式目标 | 工作区、目标自动发现 |
-| winget | 1.30.320 | install、search、upgrade、安装范围 | 软件源、包 ID |
+| cargo | 1.100.1 | build、run、test、消息格式、显式目标 | 跨工作区目标自动发现 |
+| winget | 1.30.320 | install、search、upgrade、安装范围 | 软件源名称发现、包 ID |
 
 [项目补全](../docs/MODERN_TERMINAL.md#在项目中补全)由 Rust 固定绑定。JSON 只能提供静态规则。`query --project` 只对选中的内置规则启用项目查询。Git 需要用户显式启用。
 
@@ -119,6 +119,9 @@ fsh --completions validate ~/.fsh/completions-generated/ship.json
 cargo test --locked -j 2 -- --test-threads=1
 python tests/completions/packed.py target/release/flash-sh.exe
 python tests/completions/catalog.py target/release/flash-sh.exe
+python tests/completions/depth.py target/release/flash-sh.exe
+python tests/windows/completion_v25.py target/release/flash-sh.exe
+python tests/windows/completion_tasks.py target/release/flash-sh.exe
 python tests/windows/completion_v24.py target/release/flash-sh.exe
 python tests/completions/author.py target/release/flash-sh.exe
 python tests/windows/author_v24.py target/release/flash-sh.exe

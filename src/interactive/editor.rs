@@ -1,4 +1,4 @@
-use super::completion::Matches;
+use super::completion::{matching, Matches};
 use super::keymap::{BACK_TAB, META};
 use super::modern::{GitKey, Session, Settings, Theme};
 use super::output::{Capture, Output};
@@ -18,6 +18,7 @@ use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
 #[derive(Clone, Default)]
 struct Buffer {
+    accepted: Vec<(String, usize, String)>,
     text: String,
     cursor: usize,
 }
@@ -89,7 +90,17 @@ impl Buffer {
         }
     }
 
+    fn submit(&self, session: &mut Option<&mut Session>, mode: &str) {
+        if let Some(session) = session {
+            let ids: Vec<_> = self.accepted.iter().filter(|(_, start, text)| {
+                self.text.get(*start..).is_some_and(|tail| tail.starts_with(text))
+            }).map(|(id, ..)| id.clone()).collect();
+            session.preferences.commit(mode, &ids);
+        }
+    }
+
     fn replace(&mut self, s: &str) {
+        self.accepted.clear();
         self.text.clear();
         self.text.push_str(s);
         self.cursor = self.text.len();
@@ -166,6 +177,7 @@ struct Menu {
     matches: Matches,
     visible: Vec<usize>,
     opened_at: usize,
+    query: String,
     selected: usize,
 }
 
@@ -174,15 +186,41 @@ impl Menu {
         &self.matches.candidates[self.visible[self.selected]]
     }
 
-    // Narrow the already-rendered insertions, never rerun a provider while typing.
-    // Backspace may widen the list only as far as the original query.
+    fn open(mut matches: Matches, old: Option<&Self>, cursor: usize) -> Option<Self> {
+        // A refresh keeps surviving IDs in place. Newly discovered entries
+        // follow the old snapshot, even when the provider sorted them first.
+        if let Some(menu) = old {
+            let order: std::collections::HashMap<_,_> = menu.matches.candidates.iter()
+                .enumerate().map(|(i,c)| (&c.id, i)).collect();
+            matches.candidates.sort_by_key(|c| order.get(&c.id).copied().unwrap_or(usize::MAX));
+        }
+        let (visible, query) = if let Some((mode, query)) = &matches.filter {
+            (matching::select(matches.candidates.iter().map(|c| c.label.as_str()), query, *mode), query.clone())
+        } else {
+            ((0..matches.candidates.len()).collect(), String::new())
+        };
+        if visible.is_empty() { return None; }
+        let selected = old.and_then(|m| visible.iter().position(|&i| matches.candidates[i].id == m.choice().id))
+            .unwrap_or_default();
+        Some(Self { matches, visible, query, selected, opened_at: cursor })
+    }
+
+    fn weak(&self) -> bool {
+        self.matches.filter.is_some() && matching::grade(&self.choice().label, &self.query)
+            .is_some_and(|g| g >= matching::WEAK)
+    }
+
     fn filter(&mut self, line: &Buffer) -> bool {
-        if line.cursor < self.opened_at { return false; }
-        let prefix = &line.text[self.matches.start..line.cursor];
+        let Some(tail) = line.text.get(self.opened_at..line.cursor) else {return false};
         let previous = self.visible[self.selected];
-        self.visible.clear();
-        for (i, candidate) in self.matches.candidates.iter().enumerate() {
-            if candidate.insert.starts_with(prefix) { self.visible.push(i); }
+        if let Some((mode, initial)) = &self.matches.filter {
+            self.query.clone_from(initial);
+            self.query.push_str(tail);
+            self.visible = matching::select(self.matches.candidates.iter().map(|c| c.label.as_str()), &self.query, *mode);
+        } else {
+            let prefix = &line.text[self.matches.start..line.cursor];
+            self.visible = self.matches.candidates.iter().enumerate()
+                .filter_map(|(i,c)| c.insert.starts_with(prefix).then_some(i)).collect();
         }
         self.selected = self.visible.iter().position(|&i| i == previous).unwrap_or(0);
         !self.visible.is_empty()
@@ -275,10 +313,20 @@ impl Features<'_> {
                 decor.correction = menu.matches.correction;
                 decor.menu = menu.visible[start..end].iter().map(|&i| {
                     let c = &menu.matches.candidates[i];
-                    (c.label.clone(), c.annotation())
+                    let mut note = c.annotation();
+                    if !note.is_empty() && screen.width >= 64 {
+                        let mut detail = format!(" · {}", c.source);
+                        if menu.matches.filter.is_some() && !menu.query.is_empty() {
+                            let _ = write!(detail, " [{}]", matching::locations(&c.label, &menu.query));
+                        }
+                        if 4 + c.label.width() + note.width() + detail.width() < screen.width {
+                            note.push_str(&detail);
+                        }
+                    }
+                    (c.label.clone(), note)
                 }).collect();
                 if end < menu.visible.len() || start > 0 {
-                    let more = if menu.matches.truncated { "+ 继续输入缩小范围" } else { "" };
+                    let more = if menu.matches.truncated { "+ 继续输入缩小范围后按 Tab" } else { "" };
                     decor.menu.push((format!("  {}-{} / {}{}", start + 1, end, menu.visible.len(), more), String::new()));
                 }
             } else if self.settings.suggest && !self.skip_suggestion && line.cursor == line.text.len() {
@@ -550,10 +598,12 @@ impl Screen<'_> {
             if decor.colors.is_some() { out.push_str("\x1b[0m"); }
             else { shown.advance("›", width, &mut out); }
         }
+        let column = decor.menu.iter().filter(|(_,n)| !n.is_empty()).map(|(l,_)| l.width()).max().unwrap_or(0);
         for (i, (label, note)) in decor.menu.iter().enumerate() {
             // Recompute at paint time, including after resize. Never truncate
             // the insertion text or show a partial description.
-            let show_note = !note.is_empty() && 4 + label.width() + note.width() < width;
+            let show_note = !note.is_empty() && 4 + column + note.width() < width;
+            let gap = if show_note { " ".repeat(2 + column - label.width()) } else { String::new() };
             let extra = if show_note { note.as_str() } else { "" };
             shown.advance("\n", width, &mut out);
             if i == decor.selected && decor.colors.is_some() { out.push_str("\x1b[7m"); }
@@ -562,7 +612,7 @@ impl Screen<'_> {
             } else { "  " };
             let mut cells = 0;
             for g in prefix.graphemes(true).chain(label.graphemes(true))
-                .chain((if show_note { "  " } else { "" }).graphemes(true)).chain(extra.graphemes(true)) {
+                .chain(gap.graphemes(true)).chain(extra.graphemes(true)) {
                 let n = g.width();
                 if cells + n >= width { break; }
                 shown.advance(g, width, &mut out);
@@ -708,6 +758,7 @@ fn remember(undo: &mut VecDeque<Buffer>, line: &Buffer) {
     };
     snapshot.text.clone_from(&line.text);
     snapshot.cursor = line.cursor;
+    snapshot.accepted.clone_from(&line.accepted);
     undo.push_back(snapshot);
 }
 
@@ -724,6 +775,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         console.output_fds().zip(wake.clone()).map(|((err, out), wake)| Capture::new(err, out, wake))
     } else { None };
     let git = (settings.git && !continued && wake.is_some()).then(|| GitKey::new(sh));
+    let rank_mode = sh.get_str("FSH_COMPLETION_RANK").unwrap_or_default();
     let mut features = Features {
         settings, session, git, git_requested: false, skip_suggestion: false, menu: None, ghost: None,
     };
@@ -810,7 +862,12 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                         console.write(&message);
                         console.write("\r\n");
                     }
-                    if let Some(matches) = session.take_completion(&line.text, line.cursor) {
+                    let result = session.take_completion(&line.text, line.cursor);
+                    if matches!(result, Some(None)) {
+                        features.menu = None;
+                        pending_steps = 0;
+                    }
+                    if let Some(Some(mut matches)) = result {
                         last_edit = None;
                         if !settings.menu {
                             let (start, insert, labels) = super::completion::display(matches);
@@ -827,21 +884,24 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                                 features.draw(&mut screen, prompt, &line, sh, false, !vi_command);
                                 continue;
                             }
-                        } else if matches.candidates.len() == 1 && !matches.correction
-                            && matches.candidates[0].source != "project" {
-                            remember(&mut undo, &line);
-                            line.text.replace_range(matches.start..line.cursor, &matches.insert);
-                            line.cursor = matches.start + matches.insert.len();
-                            line.align_cursor();
-                        } else if !matches.candidates.is_empty() {
-                            let selected = features.menu.as_ref().and_then(|m| {
-                                let id = &m.choice().id;
-                                matches.candidates.iter().position(|c| &c.id == id)
-                            }).unwrap_or(0);
-                            let visible = (0..matches.candidates.len()).collect();
-                            let mut menu = Menu { matches, selected, visible, opened_at: line.cursor };
-                            menu.step(std::mem::take(&mut pending_steps));
-                            features.menu = Some(menu);
+                        } else {
+                            if matches.filter.is_some() && matches.candidates.first().is_some_and(|c| c.source == "builtin") {
+                                session.preferences.order(&rank_mode, &mut matches.candidates);
+                            }
+                            if let Some(mut menu) = Menu::open(matches, features.menu.as_ref(), line.cursor) {
+                                let steps = std::mem::take(&mut pending_steps);
+                                if features.menu.is_none() && menu.visible.len() == 1 && !menu.matches.correction
+                                    && menu.choice().source != "project" && !menu.weak() {
+                                    remember(&mut undo, &line);
+                                    let choice = menu.choice();
+                                    line.text.replace_range(choice.range.start..line.cursor, &choice.insert);
+                                    line.cursor = choice.range.start + choice.insert.len();
+                                    line.align_cursor();
+                                } else {
+                                    menu.step(steps);
+                                    features.menu = Some(menu);
+                                }
+                            }
                         }
                     }
                 }
@@ -928,7 +988,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                 (0x09, _) | (_, '\t') | (0x28 | 0x27, _) => {
                     menu.step(if key == BACK_TAB { -(count as isize) } else { count as isize });
                     // Refresh an open project menu on explicit Tab only. The
-                    // new snapshot can reorder entries while the user moves.
+                    // new snapshot is reconciled with the current selection.
                     if (key == 0x09 || c == '\t') && menu.matches.candidates[0].source == "project" {
                         if let Some(s) = &mut features.session { s.complete(sh, io, &line.text, line.cursor); }
                     }
@@ -939,7 +999,10 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
                 (0x0d, _) | (_, '\r' | '\n') => {
                     remember(&mut undo, &line);
                     let choice = menu.choice();
-                    debug_assert!(!choice.id.is_empty());
+                    if matches!(rank_mode.as_str(), "session" | "history") && choice.source == "builtin"
+                        && matches!(choice.kind, "subcommand" | "option") {
+                        line.accepted.push((choice.id.clone(), choice.range.start, choice.insert.clone()));
+                    }
                     line.text.replace_range(choice.range.start..line.cursor, &choice.insert);
                     line.cursor = choice.range.start + choice.insert.len();
                     line.align_cursor();
@@ -1066,6 +1129,7 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
         match (key, c) {
             (_, '\r' | '\n') | (0x0d, _) => {
                 screen.end_line(prompt, &line, "");
+                line.submit(&mut features.session, &rank_mode);
                 line.text.push('\n');
                 return Some(Input::Line(line.text));
             }
@@ -1291,7 +1355,7 @@ mod tests {
     fn undo_retains_last_48_edits_across_wraparound() {
         let mut undo = VecDeque::new();
         for i in 0..101 {
-            let line = Buffer { text: format!("中{i}"), cursor: 3 };
+            let line = Buffer { text: format!("中{i}"), cursor: 3, ..Default::default() };
             remember(&mut undo, &line);
         }
         for i in (53..101).rev() {

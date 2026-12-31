@@ -32,6 +32,10 @@ def check(tmp):
                 line = name + " -"
                 result = query(line)
                 expected = sorted(x if isinstance(x, str) else x["name"] for x in row.get("options", []))
+                if name in ("where", "cmd"):
+                    assert not result["candidates"]
+                    line = name + " /"
+                    result = query(line)
                 assert result["source"] == "builtin" and result["candidates"] == expected, (name, result)
                 assert result == query(line, path) == query(line, package), name
                 assert not query(name + " --invalid-24")["candidates"], name

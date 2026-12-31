@@ -1,8 +1,8 @@
 # Roadmap 2.5 · 补全生态与智能交互
 
-**状态为规划中，S100–S127 均未实施。** 从 [2.4](ROADMAP-v2.4.md) 接续编号。第一步先让用户在常用命令里按一次 Tab 就有用，第二步让候选多起来后仍然好选。用户可以只带一个 fsh.exe 离线工作，也可以给自己的工具写规则或从 GitHub 按需选装。
+**前三批 S100–S111 已完成。** [查看规则差异、按键对照和已知限制](COMPLETION-v2.5.md)。下一项 S112，S112–S127 仍在规划中。 从 [2.4](ROADMAP-v2.4.md) 接续编号。第一步先让用户在常用命令里按一次 Tab 就有用，第二步让候选多起来后仍然好选。用户可以只带一个 fsh.exe 离线工作，也可以给自己的工具写规则或从 GitHub 按需选装。
 
-本页的新增命令、开关、数量与时延均为设计或目标。现有用法见[交互指南](MODERN_TERMINAL.md)、[规则作者指南](../completions/README.md)与[补全包管理](../completions/PACKAGES.md)。2.4 的 [S94–S99](ROADMAP-v2.4.md#verify) 仍待验收。可并行做 2.5 的规则和原型，发布前须复核两版共同的验收项，分别保留报告。
+未勾选项和第七批预算仍为设计目标。现有用法见[交互指南](MODERN_TERMINAL.md)、[规则作者指南](../completions/README.md)与[补全包管理](../completions/PACKAGES.md)。2.4 的 [S94–S99](ROADMAP-v2.4.md#verify) 仍待验收。可并行做 2.5 的规则和原型，发布前须复核两版共同的验收项，分别保留报告。
 
 | 批次 | 任务 | 用户可以试什么 |
 |---|---|---|
@@ -31,10 +31,10 @@
 <a id="depth"></a>
 ## 第一批 · 先把已有命令补深
 
-- [ ] **S100　冻结缺口和复测方法。** 从[内置源](../completions/external.json)生成十个工具的子命令、参数、取值、描述和适配版本清单。用下表扩展[固定查询集](../tests/completions/query.py)，分别记录冷启动、首次 Tab、选中和实际 argv。冻结输入、光标字节位置、前后参数、规则来源及预期缺失项。
-- [ ] **S101　Git 与 GitHub CLI。** 优先完善 stash、remote、worktree、reset、revert、show、config、submodule，以及 gh 的 pr、issue、repo、run、release。覆盖嵌套动词、全局选项、路径分隔符、重复参数和互斥项。优先沿用 v1，缺少表达能力时先给最小反例与兼容方案。为常见候选写清中文动作说明。
-- [ ] **S102　Rust、JavaScript 与 Python。** 补 Cargo 的 clippy、remove、tree、metadata、bench 子命令及工作区与目标选择参数，核对 node、npm、pnpm 的工作区、脚本与参数透传，补 python、pip、uv 的模块、环境和包操作。针对每个工具验证选项值、位置参数及无效位置。明确区分工具参数和转交给子程序的参数。
-- [ ] **S103　Windows 工具与十项交付。** 补 winget 的源、版本、范围、架构与匹配模式。为十个工具各保留至少 5 个正例和 3 个负例，含路径空格、中文、引号中间、已有后缀和无关选项。对照固定版本的原始帮助或上游文档，缺少版本证据的项标记待核实。用[真实按键测试](../tests/windows/completion_v24.py)验证接受、取消与撤销。
+- [x] **S100　冻结缺口和复测方法。** 从[内置源](../completions/external.json)生成十个工具的子命令、参数、取值、描述和适配版本清单。用下表扩展[固定查询集](../tests/completions/query.py)，分别记录冷启动、首次 Tab、选中和实际 argv。冻结输入、光标字节位置、前后参数、规则来源及预期缺失项。
+- [x] **S101　Git 与 GitHub CLI。** 优先完善 stash、remote、worktree、reset、revert、show、config、submodule，以及 gh 的 pr、issue、repo、run、release。覆盖嵌套动词、全局选项、路径分隔符、重复参数和互斥项。优先沿用 v1，缺少表达能力时先给最小反例与兼容方案。为常见候选写清中文动作说明。
+- [x] **S102　Rust、JavaScript 与 Python。** 补 Cargo 的 clippy、remove、tree、metadata、bench 子命令及工作区与目标选择参数，核对 node、npm、pnpm 的工作区、脚本与参数透传，补 python、pip、uv 的模块、环境和包操作。针对每个工具验证选项值、位置参数及无效位置。明确区分工具参数和转交给子程序的参数。
+- [x] **S103　Windows 工具与十项交付。** 补 winget 的源、版本、范围、架构与匹配模式。为十个工具各保留至少 5 个正例和 3 个负例，含路径空格、中文、引号中间、已有后缀和无关选项。对照固定版本的原始帮助或上游文档，缺少版本证据的项标记待核实。用[真实按键测试](../tests/windows/completion_v24.py)验证接受、取消与撤销。
 
 | 可复跑输入 | 基线观测或已有能力 | 验收结果 |
 |---|---|---|
@@ -50,18 +50,18 @@
 <a id="builtin"></a>
 ## 第二批 · 扩充离线内置规则
 
-- [ ] **S104　选出首批十个新工具。** 首选 curl、tar、where、cmd、powershell、scp、sftp、wget、7z、git-lfs。候补为 zip、unzip、ssh-keygen、rustfmt、java。按本机与典型项目使用场景、平台差异、现有包重叠和实测增量决定入选顺序。记录无法覆盖的语法，如 cmd 的嵌套命令与 tar 的组合短选项。规则不附带工具本身。
-- [ ] **S105　补 Shell 自身。** 从[内建实现](../src/builtins.rs)核对候选池。优先 history、alias、unalias、export、unset、declare、typeset、local、readonly、printf、read、mapfile、readarray、bind、compgen、type、command、builtin、source、pushd、popd、dirs、jobs、wait、kill、trap、enable、exec。参数名取自实际实现，拒绝项不能显示成可用功能。让 `fsh --completions` 能补管理动作与合法参数。
-- [ ] **S106　补 applet 的常见参数组合。** 从[入口清单](../completions/applets.json)逐个检查，先处理 grep、find、sed、awk、sort、xargs、jq、chmod、gzip。固定选项后应当出现的文件、目录、枚举或空结果。对于无参数的命令，验证不冒出无关候选。按[构建校验器](../completions/build.rs)和[打包对照](../tests/completions/packed.py)核对源码与嵌入结果。
-- [ ] **S107　验证重叠与升级。** ssh、pwsh、wsl、rg、rustup 等已有独立包，默认继续按需安装。若提升为内置，测试显式 complete、手写、已启用包、内置、生成草稿及已有禁用状态。保留 pin、来源、旧锁和回滚。禁用包继续抑制内置及生成层，删除包后才恢复下层。用 explain 显示当前生效规则及遮蔽原因。未通过前不迁移同名包。
+- [x] **S104　选出首批十个新工具。** 首选 curl、tar、where、cmd、powershell、scp、sftp、wget、7z、git-lfs。候补为 zip、unzip、ssh-keygen、rustfmt、java。按本机与典型项目使用场景、平台差异、现有包重叠和实测增量决定入选顺序。记录无法覆盖的语法，如 cmd 的嵌套命令与 tar 的组合短选项。规则不附带工具本身。
+- [x] **S105　补 Shell 自身。** 从[内建实现](../src/builtins.rs)核对候选池。优先 history、alias、unalias、export、unset、declare、typeset、local、readonly、printf、read、mapfile、readarray、bind、compgen、type、command、builtin、source、pushd、popd、dirs、jobs、wait、kill、trap、enable、exec。参数名取自实际实现，拒绝项不能显示成可用功能。让 `fsh --completions` 能补管理动作与合法参数。
+- [x] **S106　补 applet 的常见参数组合。** 从[入口清单](../completions/applets.json)逐个检查，先处理 grep、find、sed、awk、sort、xargs、jq、chmod、gzip。固定选项后应当出现的文件、目录、枚举或空结果。对于无参数的命令，验证不冒出无关候选。按[构建校验器](../completions/build.rs)和[打包对照](../tests/completions/packed.py)核对源码与嵌入结果。
+- [x] **S107　验证重叠与升级。** ssh、pwsh、wsl、rg、rustup 等已有独立包，默认继续按需安装。若提升为内置，测试显式 complete、手写、已启用包、内置、生成草稿及已有禁用状态。保留 pin、来源、旧锁和回滚。禁用包继续抑制内置及生成层，删除包后才恢复下层。用 explain 显示当前生效规则及遮蔽原因。未通过前不迁移同名包。
 
 <a id="interaction"></a>
 ## 第三批 · 找得快，选得准
 
-- [ ] **S108　可预测的模糊匹配。** 提议 `FSH_COMPLETION_MATCH=prefix|fallback|fuzzy`。先以 prefix 为对照，验收后菜单默认 fallback。精确和前缀优先，没有前缀匹配结果时再按词首、连续片段、按序子序列匹配。fuzzy 可在前缀结果后补充弱匹配。`cargo bld` 可见 build，`git chp` 可见 cherry-pick，`git co` 有合法前缀时不得挤掉 commit。模糊唯一项也须确认。只在已解析的命令槽位内匹配，保留 `--`、引用、重定向和用户回调边界。
-- [ ] **S109　让筛选和翻页连贯。** 在[编辑器](../src/interactive/editor.rs)沿用原始插入范围，匹配展示名与插入文本分开处理。支持已打开规则菜单的模糊筛选、退格恢复、选中项消失后选首项。截断集合用完整本地索引重新筛选或提示再按 Tab，不能把当前页当全集。路径和回调先维持旧行为。说明列对齐，窄屏先隐藏说明，有空间再标注来源与匹配位置。无色模式也能识别当前项。
-- [ ] **S110　可关闭的个性化排序。** 提议 `FSH_COMPLETION_RANK=stable|session|history`，默认 stable。仅同一匹配等级内比较当前参数上下文、明确接受次数和最近使用，最终以稳定 ID 打破平局。session 只存会话内计数，history 显式开启后只记录允许的静态候选 ID 与汇总计数，提供查看和清空入口。禁止保存原始命令行、路径、主机、动态值及敏感参数。取消、预览和撤销不能增加偏好。
-- [ ] **S111　锁定当前选择。** 菜单打开时固定候选顺序，异步刷新按 ID 保持选中项，过期结果丢弃。保留慢查询时的 Tab 计数与 Enter 保护。测快速 Tab × 3、Shift+Tab、跨页、连续删字、Esc、Ctrl+C、Ctrl+_、后台输出与窗口底部滚动。比较实际屏幕、光标中间帧、最终 argv 和是否误执行。普通 Tab、脚本和固定查询默认继续使用可复现排序。
+- [x] **S108　可预测的模糊匹配。** 支持 `FSH_COMPLETION_MATCH=prefix|fallback|fuzzy`。先以 prefix 为对照，验收后菜单默认 fallback。精确和前缀优先，没有前缀匹配结果时再按词首、连续片段、按序子序列匹配。fuzzy 可在前缀结果后补充弱匹配。`cargo bld` 可见 build，`git chp` 可见 cherry-pick，`git co` 有合法前缀时不得挤掉 commit。模糊唯一项也须确认。只在已解析的命令槽位内匹配，保留 `--`、引用、重定向和用户回调边界。
+- [x] **S109　让筛选和翻页连贯。** 在[编辑器](../src/interactive/editor.rs)沿用原始插入范围，匹配展示名与插入文本分开处理。支持已打开规则菜单的模糊筛选、退格恢复、选中项消失后选首项。截断集合用完整本地索引重新筛选或提示再按 Tab，不能把当前页当全集。路径和回调先维持旧行为。说明列对齐，窄屏先隐藏说明，有空间再标注来源与匹配位置。无色模式也能识别当前项。
+- [x] **S110　可关闭的个性化排序。** 支持 `FSH_COMPLETION_RANK=stable|session|history`，默认 stable。仅同一匹配等级内比较当前参数上下文、明确接受次数和最近使用，最终以稳定 ID 打破平局。session 只存会话内计数，history 显式开启后只记录允许的静态候选 ID 与汇总计数，提供查看和清空入口。禁止保存原始命令行、路径、主机、动态值及敏感参数。取消、预览和撤销不能增加偏好。
+- [x] **S111　锁定当前选择。** 菜单打开时固定候选顺序，异步刷新按 ID 保持选中项，过期结果丢弃。保留慢查询时的 Tab 计数与 Enter 保护。测快速 Tab × 3、Shift+Tab、跨页、连续删字、Esc、Ctrl+C、Ctrl+_、后台输出与窗口底部滚动。比较实际屏幕、光标中间帧、最终 argv 和是否误执行。普通 Tab、脚本和固定查询默认继续使用可复现排序。
 
 **体验验收**　在同一套至少 30 个任务上分别跑稳定模式与新模式，覆盖精确、歧义、缩写、输错、撤销和无匹配。每项从相同前缀开始，计入输入、翻页、切换和确认。报告首选命中率、前三命中率、按键中位数、P95 和误接受数。缩写任务按键中位数目标减少 20%，精确场景不增加确认步骤，自动误执行为零。真实用户试用另记，不能用脚本命中率替代。
 
@@ -142,6 +142,6 @@ fsh --completions install rg
 ### 交付顺序与回退
 
 1. **第一版可试用**　S100–S107 完成后提供规则差异、唯一匹配变化和二进制大小。体积紧张时把低频候选留在独立库。
-2. **交互试用**　S108–S111 先让用户主动选择新策略。若误选或手感指标退化，恢复 prefix 与 stable，保留 2.4 的快速 Tab、反选和行尾筛选。现有 `FSH_MODERN=off` 可回到普通 Tab，`FSH_COMPLETIONS=off` 用于关闭规则层。
+2. **交互试用**　S108–S111 自动化对照通过后菜单默认 fallback，排序默认 stable。若误选或手感指标退化，恢复 prefix 与 stable，保留 2.4 的快速 Tab、反选和行尾筛选。现有 `FSH_MODERN=off` 可回到普通 Tab，`FSH_COMPLETIONS=off` 用于关闭规则层。
 3. **生态试用**　S112–S119 与 S120–S123 分线验证。用户可以只用静态规则，逐个停用动态来源。包故障沿用 disable、rollback、remove 和离线恢复。
 4. **交付复核**　S124–S127 汇总两仓提交、候选哈希、体验对照、未验证环境与未完成任务。没有真实数据的指标保留待验收状态。

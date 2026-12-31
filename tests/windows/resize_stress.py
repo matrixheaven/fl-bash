@@ -80,14 +80,32 @@ def menu_scroll(work, keys, assert_screen):
               and [s.split()[1] for s in r if s.startswith("> ")] == [name]
               and r[11].strip() == page)
 
-    for name in ("add", "build", "check", "clean", "doc"):
+    names = ("add bench build check clean clippy doc fetch fmt init install metadata "
+             "new publish remove run test tree update").split()
+    for i, name in enumerate(names):
         keys("\t", 9)
-        selected(name, "1-5 / 14")
-    keys("\t" * 10, 9)
-    selected("add", "1-5 / 14")
+        start = i // 5 * 5
+        shown = names[start:start+5]
+        end = start + len(shown)
+        check(name, lambda w, p, r: p == (9, 5) and r[4].rstrip() == "sentinel"
+              and [s[2:].split()[0] for s in r[6:6+len(shown)] if s[2:].strip()] == shown
+              and [s.split()[1] for s in r if s.startswith("> ")] == [name]
+              and r[6+len(shown)].strip() == f"{start+1}-{end} / 19"
+              and not any(s.strip() for s in r[7+len(shown):]))
+    keys("\t", 9)
+    selected("add", "1-5 / 19")
     keys("\x1b", 27)
     check("dismiss", lambda w, p, r: p == (9, 5) and r[5].rstrip() == "U> cargo"
           and not any(s.strip() for s in r[6:]))
+    keys("bld")
+    keys("\t", 9)
+    check("weak choice", lambda w, p, r: p == (12, 5) and r[5].rstrip() == "U> cargo bld"
+          and r[6].startswith("> build") and not any(s.strip() for s in r[7:]))
+    keys("\r", 13)
+    check("accepted", lambda w, p, r: p == (15, 5) and r[5].rstrip() == "U> cargo build"
+          and not any(s.strip() for s in r[6:]))
+    keys("\x1f")
+    check("undo", lambda w, p, r: p == (12, 5) and r[5].rstrip() == "U> cargo bld")
     keys("\x15")
 
 

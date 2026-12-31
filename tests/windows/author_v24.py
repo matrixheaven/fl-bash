@@ -43,6 +43,18 @@ def check(root):
                 assert expected == actual, (line, expected, actual, c.raw_output()[-600:])
 
             test("ship ge", ["generated"], "ship.json")
+            if mode == "menu":
+                user.write_text(json.dumps(dict(schema=1, command="ship",
+                    positions=[f"alpha{i:03}" for i in range(300)] + ["alpha 最后"])))
+                c.keys(b"ship a\t")
+                c.expect(b"1-5 / 301", plain=True)
+                c.keys("最".encode())
+                c.expect("> alpha 最后".encode(), plain=True)
+                c.keys(b"\r")
+                send(c, " >chosen; echo BIG25")
+                c.expect(rb"\r?\nBIG25 *\r?\n", plain=True)
+                prompt(c)
+                assert bytes.fromhex((root / "chosen").read_text().splitlines()[1]).decode() == "alpha 最后"
             for value in ["eu", "es", "east $(touch marker) $HOME"]:
                 row = dict(schema=1, command="ship", subcommands=[
                     dict(name="deploy", options=[dict(names=["--region", "-r"], values=[value])]),

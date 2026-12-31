@@ -238,6 +238,7 @@ struct CompletionRequest {
 
 #[derive(Default)]
 pub(super) struct Session {
+    pub(super) preferences: completion::rank::Preferences,
     wake: Option<Arc<Wake>>,
     pub(super) cache: completion::project::Cache,
     completion: Option<Task<CompletionResult>>,
@@ -385,11 +386,13 @@ impl Session {
         Some(false)
     }
 
-    pub fn take_completion(&mut self, text: &str, cursor: usize) -> Option<completion::Matches> {
+    // None is a stale or unrelated wake. Some(None) invalidates an open
+    // project menu whose last candidate disappeared on refresh.
+    pub fn take_completion(&mut self, text: &str, cursor: usize) -> Option<Option<completion::Matches>> {
         self.ready_completion
             .take()
             .filter(|(epoch, _, original, point)| *epoch == self.generation && original == text && *point == cursor)
-            .and_then(|(_, matches, _, _)| matches)
+            .map(|(_, matches, _, _)| matches)
     }
 
     pub fn unknown_command(&mut self, sh: &Shell, name: &str) -> bool {
@@ -631,7 +634,9 @@ mod tests {
             assert!(session.take_completion(text, point).is_none());
         }
         session.ready_completion = Some(result(session.generation));
-        assert!(session.take_completion(line, line.len()).is_some());
+        assert!(matches!(session.take_completion(line, line.len()), Some(Some(_))));
+        session.ready_completion = Some((session.generation, None, line.into(), line.len()));
+        assert!(matches!(session.take_completion(line, line.len()), Some(None)));
     }
 
     #[test]

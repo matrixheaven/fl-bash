@@ -91,6 +91,11 @@ def test(root):
                 package.write_text('{"scripts":{"baa":"","bar":"","baz":""}}')
                 c.keys(b"\t")
                 c.expect(b"baa", plain=True)
+                # The new alphabetical first entry must follow both survivors.
+                c.keys(b"\x1b[B")
+                c.expect(b"> baa", plain=True)
+                c.keys(b"\x1b[A")
+                c.expect(b"> baz", plain=True)
                 c.keys(b"\r")
                 execute(["run", "baz"])
             (root / "folder").mkdir(exist_ok=True)

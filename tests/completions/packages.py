@@ -117,12 +117,24 @@ def check(root):
     assert query()["version"] == "1.0.0"
     put(data("git", "1.0.0", "x custom"))
     assert query("git")["source"] == "installed"
+    draft = home / ".fsh/completions-generated/git.json"
+    draft.parent.mkdir(exist_ok=True)
+    draft.write_text('{"schema":1,"command":"git","positions":["xdraft"]}')
+    custom = home / ".fsh/completions/git.json"
+    custom.parent.mkdir(exist_ok=True)
+    custom.write_text('{"schema":1,"command":"git","positions":["xlocal"]}')
+    assert query("git")["candidates"] == ["xlocal"]
+    assert "installed=shadowed" in run("explain", "git")
+    custom.unlink()
+    assert "builtin=shadowed" in run("explain", "git")
     run("disable", "git")
+    assert "generated=disabled" in run("explain", "git")
+    assert "builtin=disabled" in run("explain", "git")
     assert query("git")["source"] is None
     run("remove", "git")
     assert query("git")["source"] == "builtin"
     hand = home / ".fsh/completions/ship.json"
-    hand.parent.mkdir()
+    hand.parent.mkdir(exist_ok=True)
     hand.write_text('{"schema":1,"command":"ship","positions":["xyz"]}')
     put(b, fail=True)
     assert query()["source"] == "user"

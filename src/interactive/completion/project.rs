@@ -227,7 +227,13 @@ pub(super) fn request(d: &Decision, p: &Policy, prefix: &str, users: bool) -> Op
         d.pending.as_deref(),
     ) {
         ("npm" | "pnpm", "run", None)
-            if d.positional.is_empty() && !d.used.iter().any(|s| s == "--filter") =>
+            if d.positional.is_empty()
+                && !d.used.iter().any(|s| {
+                    matches!(
+                        s.as_str(),
+                        "--filter" | "--workspace" | "--workspaces" | "-w" | "--recursive"
+                    )
+                }) =>
         {
             Some(Request::Manifest("script"))
         }

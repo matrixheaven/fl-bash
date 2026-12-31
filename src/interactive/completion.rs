@@ -5,6 +5,8 @@ use crate::shell::{Io, Shell};
 use std::collections::BTreeMap;
 
 mod catalog;
+pub(super) mod matching;
+pub(super) mod rank;
 mod author;
 mod packages;
 mod generate;
@@ -62,6 +64,7 @@ pub(super) struct Matches {
     pub candidates: Vec<Candidate>,
     pub correction: bool,
     pub truncated: bool,
+    pub filter: Option<(matching::Mode, String)>,
 }
 
 #[cfg(windows)]
@@ -181,7 +184,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
             let kind = if candidates.options.contains("filenames") { "path" } else { "value" };
             Some(Candidate::new(name, insert, kind, "complete", start..cursor))
         }).collect();
-        return Some(Matches { start, insert, candidates, correction: false, truncated });
+        return Some(Matches { start, insert, candidates, filter: None, correction: false, truncated });
     }
     // A substitution may contain a word break in the callback view.
     // Only the literal argument view knows the rule's command position.
@@ -192,7 +195,11 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
         let mode = sh.get_str("FSH_COMPLETIONS").unwrap_or_default();
         if mode != "off" {
             let disabled = sh.get_str("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
-            let policy = rules::Policy::new(&mode, &disabled);
+            let mut policy = rules::Policy::new(&mode, &disabled);
+            if cancel.is_some() {
+                policy.matching = Some(sh.get_str("FSH_COMPLETION_MATCH").as_deref()
+                    .and_then(matching::Mode::parse).unwrap_or(matching::Mode::Fallback));
+            }
             let args = Context::arguments(text, cursor);
             let cache_ref = cache.or_else(|| session.as_deref().map(|s| &s.cache));
             let lookup = |ctx| editor_rule(sh, ctx, &policy, cache_ref);
@@ -312,7 +319,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     if hits.is_empty() {
         if corrections.is_empty() { return None; }
         return Some(Matches {
-            start, insert: text[start..cursor].into(), correction: true,
+            start, insert: text[start..cursor].into(), filter: None, correction: true,
             truncated: corrections.len() > cap,
             candidates: corrections.into_values().take(cap).map(|(name, _)| {
                 let insert = replacement(&name, false);
@@ -357,7 +364,7 @@ pub(super) fn find(sh: &Shell, io: &Io, text: &str, cursor: usize, command_line:
     } else {
         hits.values().take(cap).map(make).collect()
     };
-    Some(Matches { start, insert, candidates, correction: false, truncated: hits.len() > cap })
+    Some(Matches { start, insert, candidates, filter: None, correction: false, truncated: hits.len() > cap })
 }
 
 #[cfg(windows)]
@@ -383,13 +390,16 @@ fn static_matches(ctx: &Context, decision: &rules::Decision, cap: usize, cursor:
         prefix = &prefix[..len];
     }
     let insert = ctx.literal(prefix, items.len() == 1);
+    let filter = decision.matching.map(|mode| (mode, ctx.prefix.clone()));
+    // Static files already have a byte limit. Keep the local index intact.
+    let cap = if filter.is_some() { items.len() } else { cap };
     let candidates = items.iter().take(cap).map(|item| Candidate {
         kind: decision.category(item), description: decision.description(item).into(),
         source: match decision.source.as_str() { "project" => "project", "user" => "user", "generated" => "generated", "installed" => "installed", _ => "builtin" },
         id: decision.id(item), range: ctx.start..cursor,
         label: item.clone(), insert: ctx.literal(item, true),
     }).collect();
-    Some(Matches { start: ctx.start, insert, candidates, correction: false, truncated: items.len() > cap })
+    Some(Matches { start: ctx.start, filter, insert, candidates, correction: false, truncated: items.len() > cap })
 }
 
 #[cfg(windows)]

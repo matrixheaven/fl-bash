@@ -1,7 +1,7 @@
 //! Literal rule lookup shared by the editor and offline diagnostics.
 //! Only the CLI accepts fixture data. There is no implicit directory scan.
 use super::catalog::builtin;
-use super::Context;
+use super::{matching, Context};
 use std::{borrow::Cow, collections::BTreeMap};
 
 pub(super) const SOURCES: [&str; 4] = ["user", "installed", "builtin", "generated"];
@@ -45,6 +45,7 @@ pub(super) fn name(raw: &str) -> Cow<'_, str> {
 }
 
 pub(super) struct Policy<'a> {
+    pub matching: Option<matching::Mode>,
     pub mode: &'a str,
     pub disabled: &'a str,
 }
@@ -52,6 +53,7 @@ pub(super) struct Policy<'a> {
 impl<'a> Policy<'a> {
     pub fn new(mode: &str, disabled: &'a str) -> Self {
         Self {
+            matching: None,
             mode: match mode {
                 "off" => "off",
                 "static" => "static",
@@ -72,6 +74,7 @@ impl<'a> Policy<'a> {
 
 #[derive(Default, Debug)]
 pub(super) struct Decision {
+    pub matching: Option<matching::Mode>,
     pub command: String,
     pub subcommand: Option<String>,
     path: Vec<String>,
@@ -132,7 +135,10 @@ impl Decision {
     ) -> Cow<'a, Context> {
         let edit = self.range(line, cursor, ctx, args);
         if self.reason == "matched" {
-            self.candidates.retain(|v| edit.fits(v));
+            if self.matching.is_none() || !edit.suffix.is_empty() || self.source == "project" {
+                self.matching = None;
+                self.candidates.retain(|v| edit.fits(v));
+            }
             if self.candidates.is_empty() {
                 self.reason = "empty";
             }
@@ -179,8 +185,29 @@ impl Decision {
         let takes = |scope: Option<&Rule>, key: &str| {
             scope.is_some_and(|r| r.value_options.iter().any(|k| k == key))
         };
-        for arg in args {
+        let builtin = rule.is_some_and(|r| r.source == "builtin");
+        let manager = builtin
+            && matches!(self.command.as_str(), "fsh" | "flash-sh")
+            && args.first().is_some_and(|v| v == "--completions");
+        let forwards = |command: &str, key: &str| {
+            builtin
+                && matches!(
+                    (command, key),
+                    ("cmd", "/c" | "/k")
+                        | ("powershell", "-File" | "-Command")
+                        | ("node", "-e" | "--eval" | "-p" | "--print" | "--run")
+                        | ("python", "-c" | "-m")
+                        | ("fsh" | "flash-sh", "-c")
+                )
+        };
+        for (index, arg) in args.iter().enumerate() {
+            // Completion actions are children of the --completions value.
+            if manager && index == 0 && args.len() > 1 {
+                self.used.push(arg.clone());
+                continue;
+            }
             if let Some(key) = self.pending.take() {
+                self.end_options |= forwards(&self.command, &key);
                 self.values.push((key, arg.clone()));
                 continue;
             }
@@ -194,6 +221,7 @@ impl Decision {
                 let key = arg.split('=').next().unwrap();
                 self.used.push(key.into());
                 if let Some((_, value)) = arg.split_once('=') {
+                    self.end_options |= forwards(&self.command, key);
                     self.values.push((key.into(), value.into()));
                 } else if takes(active, key) {
                     self.pending = Some(key.into());
@@ -207,6 +235,7 @@ impl Decision {
                         if flags.peek().is_none() {
                             self.pending = Some(key);
                         } else {
+                            self.end_options |= forwards(&self.command, &key);
                             self.values.push((key, flags.collect()));
                         }
                         break;
@@ -214,6 +243,7 @@ impl Decision {
                 }
             } else if !self.end_options
                 && self.positional.is_empty()
+                && (!builtin || !matches!(self.command.as_str(), "fsh" | "flash-sh") || manager)
                 && active.is_some_and(|r| r.subcommands.contains(arg))
             {
                 self.scope_start = self.used.len();
@@ -221,10 +251,36 @@ impl Decision {
                 self.subcommand = Some(self.path.join(" "));
                 active = active.and_then(|r| r.children.get(arg));
             } else {
+                if builtin
+                    && matches!(
+                        (self.command.as_str(), self.subcommand.as_deref()),
+                        ("pnpm", Some("run" | "exec"))
+                            | ("uv", Some("run" | "tool run"))
+                            | ("npm", Some("exec"))
+                            | (
+                                "exec"
+                                    | "command"
+                                    | "builtin"
+                                    | "source"
+                                    | "node"
+                                    | "python"
+                                    | "xargs"
+                                    | "cmd"
+                                    | "powershell",
+                                _
+                            )
+                            | ("fsh" | "flash-sh", None)
+                    )
+                {
+                    self.end_options = true;
+                }
                 self.positional.push(arg.clone());
             }
         }
         if !self.end_options && self.pending.is_none() && current.starts_with('-') {
+            if active.is_some_and(|r| r.options.iter().any(|k| k.starts_with(current))) {
+                return;
+            }
             if let Some((key, _)) = current.split_once('=') {
                 self.consumed = key.len() + 1;
                 self.pending = Some(key.into());
@@ -361,10 +417,15 @@ pub(super) fn decide(
         }
     } else if d.end_options {
         items = &scope.values;
-    } else if prefix.starts_with('-') {
+    } else if prefix.starts_with('-')
+        || prefix.starts_with('/') && scope.options.iter().any(|s| s.starts_with('/'))
+    {
         d.kind = "option";
         items = &scope.options;
     } else if d.positional.is_empty()
+        && !(d.source == "builtin"
+            && matches!(d.command.as_str(), "fsh" | "flash-sh")
+            && d.path.is_empty())
         && !scope.subcommands.is_empty()
         && (d.path.is_empty() || !rule.children.is_empty())
     {
@@ -375,24 +436,21 @@ pub(super) fn decide(
     {
         items = &scope.values;
     }
+    // Collect the complete legal slot before filtering. A later edit can
+    // widen a prefix result into a non-contiguous match.
+    if !d.end_options
+        && ctx.suffix.is_empty()
+        && (!filter.contains(['/', '\\', '$', '`'])
+            || filter.starts_with('/') && d.kind == "option")
+    {
+        d.matching = policy.matching;
+    }
     let allowed = |v: &String| {
-        if !v.starts_with(filter) {
+        if d.matching.is_none() && !v.starts_with(filter) {
             return false;
         }
         if d.kind != "option" {
             return true;
-        }
-        if d.source == "builtin"
-            && matches!(d.command.as_str(), "python" | "node")
-            && (!d.positional.is_empty()
-                || d.used.iter().any(|key| {
-                    matches!(
-                        key.as_str(),
-                        "-c" | "-m" | "-e" | "--eval" | "-p" | "--print"
-                    )
-                }))
-        {
-            return false;
         }
         let used = |key: &String| {
             d.used[d.scope_start..]
@@ -419,6 +477,11 @@ pub(super) fn decide(
         })
     };
     d.candidates = items.iter().filter(|v| allowed(v)).cloned().collect();
+    if let Some(mode) = d.matching {
+        if matching::select(d.candidates.iter().map(String::as_str), filter, mode).is_empty() {
+            d.candidates.clear();
+        }
+    }
     for v in &d.candidates {
         if let Some(desc) = scope.descriptions.get(v) {
             d.descriptions.insert(v.clone(), desc.clone());

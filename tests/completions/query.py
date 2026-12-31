@@ -38,6 +38,24 @@ def check(exe, root):
         result = query(raw[:point].decode() + "│" + raw[point:].decode())
         assert result["start"] == c["start"], (result, c)
 
+    for line, expected in [
+        ("git sta", ["stash", "status"]), ("git rem", ["remote"]), ("git stash p", ["pop", "push"]),
+        ("cargo cl", ["clean", "clippy"]), ("gh pr ch", ["checkout", "checks"]),
+        ("curl --he", ["--head", "--header", "--help"]),
+    ]:
+        assert query(line)["candidates"] == expected
+    def fuzzy(line, mode="fallback"):
+        return query(line, "--match", mode)["candidates"]
+    assert fuzzy("git co") == ["commit", "config"]
+    assert fuzzy("git co", "fuzzy")[:2] == ["commit", "config"]
+    assert "checkout" in fuzzy("git co", "fuzzy")
+    assert fuzzy("git chp") == ["cherry-pick"] and not fuzzy("git chp", "prefix")
+    assert fuzzy("cargo bld") == ["build"]
+    assert fuzzy("cargo 'bld") == ["build"]
+    assert fuzzy("git chp│out") == []
+    assert not fuzzy("git -- chp") and not fuzzy("git > chp")
+    assert not fuzzy("python -mvenv --ver") and not fuzzy("node --eval=x --ver")
+    assert fuzzy("git reset --hard --sft") == []
     assert query("git ch")["candidates"] == ["checkout", "cherry", "cherry-pick"]
     line = 'echo x | X=v git -C "项目 A" chec'
     q = query(line)

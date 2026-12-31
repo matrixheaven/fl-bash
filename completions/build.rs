@@ -32,15 +32,19 @@ fn fields(v: &Value, allowed: &str) {
         );
     }
 }
-fn validate(v: &Value, root: bool) {
+fn validate(v: &Value, depth: usize) {
+    assert!(depth <= 8, "subcommands exceed depth 8");
     fields(
         v,
-        if root {
+        if depth == 0 {
             "schema command aliases files options positions subcommands exclusive"
         } else {
-            "name description options positions exclusive"
+            "name description options positions exclusive subcommands files"
         },
     );
+    if let Some(files) = v.get("files") {
+        assert!(matches!(text(files), "never" | "paths" | "directories"));
+    }
     unique(v, "positions");
     let mut names = BTreeSet::new();
     for o in list(v, "options") {
@@ -52,7 +56,7 @@ fn validate(v: &Value, root: bool) {
                 text(d);
             }
             if let Some(t) = o.get("takes") {
-                assert!(matches!(text(t), "file" | "text") && o.get("values").is_none());
+                assert!(matches!(text(t), "file" | "directory" | "text") && o.get("values").is_none());
             }
             if let Some(r) = o.get("repeatable") {
                 assert!(r.is_boolean());
@@ -67,7 +71,7 @@ fn validate(v: &Value, root: bool) {
             text(&o["name"])
         };
         assert!(
-            key.starts_with('-') && key.len() > 1 && !key.contains([' ', '=']) && names.insert(key),
+            key.starts_with(['-', '/']) && key.len() > 1 && !key.contains([' ', '=']) && names.insert(key),
             "bad option {key}"
         );
     }
@@ -88,7 +92,7 @@ fn validate(v: &Value, root: bool) {
         if let Some(d) = child.get("description") {
             text(d);
         }
-        validate(child, false);
+        validate(child, depth + 1);
     }
 }
 
@@ -149,7 +153,7 @@ pub fn compile(out: &Path) {
                 text(&row["files"]),
                 "never" | "paths" | "directories"
             ));
-            validate(&row, true);
+            validate(&row, 0);
             for key in std::iter::once(&row["command"]).chain(list(&row, "aliases")) {
                 let name = text(key);
                 assert!(name

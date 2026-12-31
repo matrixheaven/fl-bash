@@ -156,7 +156,9 @@ fn option(r: &mut Rule, o: &J) -> Result<(), String> {
         return Err("expected nonempty values or takes; attached needs values".into());
     }
     for key in &keys {
-        if !key.starts_with('-')
+        if !key.starts_with(['-', '/'])
+            || key == "/"
+            || key.starts_with('/') && key[1..].contains('/')
             || key == "-"
             || key == "--"
             || key.contains('=')
@@ -325,7 +327,7 @@ mod tests {
                 assert_eq!(entries.join(" "), crate::applets::names());
             }
             if group == "external" {
-                assert_eq!(entries.len(), 10);
+                assert_eq!(entries.len(), 20);
             }
         }
         assert_eq!(all.len() * 4, INDEX.len());

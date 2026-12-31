@@ -2,7 +2,7 @@
 
 [终端兼容性矩阵与独立终端评估](TERMINAL-MATRIX.md)记录了恢复逐键宽度检查后的性能、缩放压力测试和光标异常恢复结果。
 
-2.4 开发版的 Windows 原生行编辑器在未设置 `FSH_MODERN` 时默认使用 `highlight,suggest,menu,integration`。语法高亮、历史建议和 Tab 菜单开箱可用，只有识别到 Windows Terminal 或 VS Code 才发送终端集成标记。Git 状态、粘贴保护和异步输出重绘仍需手动开启。补全规则默认为 `FSH_COMPLETIONS=auto`，只读取本地数据，不自动下载扩展。`-c`、脚本、重定向输入、`--standby`、`--nolineediting` 和其它平台保留原有行为。命令行上的增强功能也不应用到 `read -e` 的输入框。
+当前开发版的 Windows 原生行编辑器在未设置 `FSH_MODERN` 时默认使用 `highlight,suggest,menu,integration`。语法高亮、历史建议和 Tab 菜单开箱可用，只有识别到 Windows Terminal 或 VS Code 才发送终端集成标记。Git 状态、粘贴保护和异步输出重绘仍需手动开启。补全规则默认为 `FSH_COMPLETIONS=auto`，只读取本地数据，不自动下载扩展。`-c`、脚本、重定向输入、`--standby`、`--nolineediting` 和其它平台保留原有行为。命令行上的增强功能也不应用到 `read -e` 的输入框。
 
 显式列表会替换默认组合。空字符串与 `off` 都会关闭增强。执行 `unset FSH_MODERN` 恢复默认值。若想开启全部功能，在 `~/.fshrc` 中加入以下设置，重新打开交互会话即可。
 
@@ -53,7 +53,7 @@ $endif
 
 ### Tab 和可编程补全
 
-开发版在 Windows 普通 Tab 和菜单中内置 [89 个命令入口的静态规则](../completions/README.md)，包含 72 个 applet、7 个 Shell 相关入口和 10 个外部命令。输入 `git chec` 按 Tab 可得到 `git checkout`。显式 `complete` 注册优先，空结果停止补全。带 `-o default` 或 `-o bashdefault` 的空结果直接走原通用补全。用 `complete -p` 查看会话注册。
+开发版在 Windows 普通 Tab 和菜单中内置 [127 个命令入口的静态规则](../completions/README.md)，包含 72 个 applet、35 个 Shell 相关入口和 20 个外部命令。输入 `git chec` 按 Tab 可得到 `git checkout`。显式 `complete` 注册优先，空结果停止补全。带 `-o default` 或 `-o bashdefault` 的空结果直接走原通用补全。用 `complete -p` 查看会话注册。
 
 ```bash
 # 在当前交互会话中选择一种设置
@@ -76,9 +76,9 @@ fsh --completions explain git --fixture tests/completions/layers.json --json
 
 最后一行从仓库根目录读取[离线夹具](../tests/completions/layers.json)，最多 64 KiB。按 user、installed、builtin、generated 顺序选第一份启用的规则，`trace` 列出各层状态。用 `extends` 显式继承同文件同来源的另一命令时合并列表，最多八层，版本与文件回退由子规则决定。夹具仅供诊断。输入有误返回 2，输出管道提前关闭返回 141。
 
-在默认界面输入 `git ch` 后按 Tab，菜单会显示子命令及可用的中文说明。快按多次 Tab 也会计入选择次数。Shift+Tab 从第一项回到最后一项，也可以直接用它打开菜单并选中末项。PgUp/PgDn 翻页，Esc 关闭菜单。多项菜单中首次 Enter 只接受选择，下一次 Enter 才执行。Ctrl+_ 可一次撤销。窄窗口先隐藏说明，再裁切显示名，接受时始终插入完整候选。普通列表最多 40 项，菜单最多 256 项，超过时提示继续输入。
+在默认界面输入 `git ch` 后按 Tab，菜单会显示子命令及可用的中文说明。快按多次 Tab 也会计入选择次数。Shift+Tab 从第一项回到最后一项，也可以直接用它打开菜单并选中末项。PgUp/PgDn 翻页，Esc 关闭菜单。多项菜单中首次 Enter 只接受选择，下一次 Enter 才执行。Ctrl+_ 可一次撤销。窄窗口先隐藏说明，再裁切显示名，接受时始终插入完整候选。普通列表最多 40 项。静态规则在原槽位保留完整索引。动态和回调菜单最多 256 项，截断后可缩小范围再按 Tab。
 
-菜单出现后可直接在行尾继续输入。例如输入 `git ch` 后按 Tab，再打 `er`，列表会缩小到 `cherry` 和 `cherry-pick`。退格可恢复到打开菜单时的范围，Esc 保留手打的文字。只剩一项时仍用 Enter 确认。筛选只比较已加载候选的插入前缀，不重新执行项目查询。适用于内置和扩展规则、项目候选，支持字母、数字、中文和 `-_.:`。路径、Shell 回调、拼写纠正和已截断列表沿用原行为，继续输入后再按 Tab 查询。
+菜单出现后可直接在行尾继续输入。例如输入 `git ch` 后按 Tab，再打 `er`，列表会缩小到 `cherry` 和 `cherry-pick`。退格可恢复到打开菜单时的范围，Esc 保留手打的文字。只剩一项时仍用 Enter 确认。静态规则按候选名筛选，保留原引用和插入范围。项目候选按插入前缀筛选，显式 Tab 才刷新，原有项保持顺序，新项排在末尾。适用于内置和扩展规则、项目候选，支持字母、数字、中文和 `-_.:`。路径、Shell 回调、拼写纠正和已截断列表沿用原行为，继续输入后再按 Tab 查询。
 
 ```bash
 fsh --completions query --line 'cargo build --message-format=js' --json
@@ -87,6 +87,29 @@ fsh --completions query --line 'git ch' --file completions/external.json --json
 ```
 
 `details` 中每个候选都有稳定标识、类别、来源、说明、替换区间和插入文本。最后一例从源码目录显式读取规则，方便与单文件内置结果对照。
+
+#### 匹配与偏好
+
+输入 `cargo bld` 或 `git chp` 再按 Tab，分别能选到 `build` 和 `cherry-pick`。缩写即使只匹配到一项也要按 Enter 确认。`git sta` 和 `cargo cl` 现在各有两个前缀候选。宽屏说明列会在空间够用时标出来源及匹配字符的位置，从 1 开始计数。无色模式仍用 `>` 标记选中项。
+
+| 设置 | 用途 |
+|---|---|
+| `FSH_COMPLETION_MATCH=prefix` | 只匹配字面前缀 |
+| `FSH_COMPLETION_MATCH=fallback` | 菜单默认。精确、前缀均未命中时再查词首、连续片段、按序子序列 |
+| `FSH_COMPLETION_MATCH=fuzzy` | 前缀命中后仍在末尾追加弱匹配 |
+| `FSH_COMPLETION_RANK=stable` | 默认。保持可复现的同级次序 |
+| `FSH_COMPLETION_RANK=session` | 当前会话按明确接受次数排序，同次数优先最近选择 |
+| `FSH_COMPLETION_RANK=history` | 跨会话使用本地汇总次数，最近选择仅在当前会话生效 |
+
+排序限定在相同命令、子命令路径、类别及匹配等级。只有明确从菜单接受、提交时仍在原位置的内置子命令和开关参与学习。撤销、预览、取消、自动插入、路径、值、项目结果和外部规则都不计入。`history` 在启动环境的 `~/.fsh/completion-rank` 存静态 ID 和次数，不读取 Shell 命令历史。切回 `stable` 停止使用记录。查看或删除已有记录用以下命令。
+
+```bash
+fsh --completions rank show
+fsh --completions rank clear
+fsh --completions query --line 'git chp' --match fallback --json
+```
+
+普通 Tab 和独立查询默认仅匹配前缀，不使用偏好。路径、重定向、显式回调和已有词内后缀沿用原匹配。`--match` 可让单次查询复现菜单的静态匹配等级。设置写入 `~/.fshrc` 可跨会话生效。
 
 #### 在项目中补全
 

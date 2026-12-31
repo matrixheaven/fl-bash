@@ -8,7 +8,7 @@ use crate::{
 };
 use std::io::Write;
 
-const USAGE: &str = "Usage: fsh --completions list | search TERM | info NAME | catalog refresh [--file JSON SIG]\n       fsh --completions install NAME[@VERSION]|@GROUP [--exclude a,b] [--offline DIR]\n       fsh --completions install (--file FILE | github:OWNER/REPO/NAME@VERSION) --sha256 HEX\n       install/update/restore options: [--dry-run] [--yes] [--switch-source]\n       fsh --completions update [NAME] | enable|disable|pin|unpin|rollback|remove NAME | prune [--dry-run]\n       fsh --completions export --lock|--bundle PATH | restore --offline DIR\n       fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions query [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
+const USAGE: &str = "Usage: fsh --completions list | search TERM | info NAME | catalog refresh [--file JSON SIG]\n       fsh --completions install NAME[@VERSION]|@GROUP [--exclude a,b] [--offline DIR]\n       fsh --completions install (--file FILE | github:OWNER/REPO/NAME@VERSION) --sha256 HEX\n       install/update/restore options: [--dry-run] [--yes] [--switch-source]\n       fsh --completions update [NAME] | enable|disable|pin|unpin|rollback|remove NAME | prune [--dry-run]\n       fsh --completions export --lock|--bundle PATH | restore --offline DIR\n       fsh --completions init COMMAND [--save]\n       fsh --completions validate|test COMMAND.json\n       fsh --completions generate COMMAND --from-help|--from-man FILE [--save]\n       fsh --completions provider enable git --exe ABSOLUTE_PATH\n       fsh --completions provider disable git\n       fsh --completions rank show|clear\n       fsh --completions query [--match prefix|fallback|fuzzy] [--project] --line TEXT [--cursor UTF8_BYTES] [--fixture FILE|--file FILE] [--json]\n       fsh --completions explain COMMAND [--fixture FILE|--file FILE] [--json]";
 
 pub(super) fn string(v: &J) -> Result<String, String> {
     match v {
@@ -136,6 +136,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
         return result;
     }
     match args.as_slice() {
+        [op, action] if op == "rank" => return super::rank::manage(action),
         [op, k] if op == "init" => return super::author::init(k, false),
         [op, k, s] if op == "init" && s == "--save" => return super::author::init(k, true),
         [op, file] if op == "validate" || op == "test" => {
@@ -150,6 +151,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
     }
     let mut it = args.into_iter();
     let mut line = None;
+    let mut matching = None;
     let mut project = false;
     let mut standalone = false;
     let explain = match it.next().as_deref() {
@@ -171,6 +173,10 @@ fn run(args: Vec<String>) -> Result<String, String> {
     let (mut cursor, mut file, mut as_json) = (None, None, false);
     while let Some(flag) = it.next() {
         match flag.as_str() {
+            "--match" if !explain && matching.is_none() => {
+                matching =
+                    Some(super::matching::Mode::parse(&it.next().ok_or(USAGE)?).ok_or(USAGE)?);
+            }
             "--project" if !explain && !project => project = true,
             "--line" if line.is_none() => line = Some(it.next().ok_or(USAGE)?),
             "--cursor" if !explain && cursor.is_none() => {
@@ -202,7 +208,8 @@ fn run(args: Vec<String>) -> Result<String, String> {
         .unwrap_or_default();
     let mode = std::env::var("FSH_COMPLETIONS").unwrap_or_default();
     let disabled = std::env::var("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
-    let policy = Policy::new(&mode, &disabled);
+    let mut policy = Policy::new(&mode, &disabled);
+    policy.matching = matching;
     let rules = match file.as_deref() {
         Some(path) if standalone => vec![super::author::preview(path, &command)?],
         Some(path) => fixture(path, &command)?,
@@ -233,6 +240,17 @@ fn run(args: Vec<String>) -> Result<String, String> {
         }
     }
     let edit = d.edit(&line, cursor, &ctx, &args);
+    if let Some(mode) = d.matching {
+        let indices =
+            super::matching::select(d.candidates.iter().map(String::as_str), &edit.prefix, mode);
+        d.candidates = indices
+            .into_iter()
+            .map(|i| d.candidates[i].clone())
+            .collect();
+        if d.reason == "matched" && d.candidates.is_empty() {
+            d.reason = "empty";
+        }
+    }
     let ranges = args
         .ranges
         .iter()

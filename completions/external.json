@@ -4,12 +4,16 @@
     "command": "git",
     "files": "paths",
     "options": [
-      {"name": "-C", "repeatable": true, "takes": "file", "description": "指定工作目录"},
+      {"name": "-C", "repeatable": true, "takes": "directory", "description": "指定工作目录"},
       {"name": "-c", "repeatable": true, "takes": "text", "description": "临时设置配置项"},
       {"name": "--git-dir", "takes": "file"},
-      {"name": "--work-tree", "takes": "file"},
+      {"name": "--work-tree", "takes": "directory"},
       {"name": "--help", "description": "显示帮助"},
-      {"name": "--version", "description": "显示版本"}
+      {"name": "--version", "description": "显示版本"},
+      "--no-pager",
+      "--paginate",
+      "--bare",
+      {"name": "--namespace", "takes": "text"}
     ],
     "subcommands": [
       {
@@ -24,20 +28,15 @@
       {
         "name": "checkout",
         "description": "切换分支或恢复路径",
-        "options": [
-          {"name": "-b", "takes": "text"},
-          {"name": "-B", "takes": "text"},
-          "--detach",
-          "--ours",
-          "--theirs"
-        ],
+        "options": [{"name": "-b", "takes": "text"}, {"name": "-B", "takes": "text"}, "--detach", "--ours", "--theirs"],
         "exclusive": [["--ours", "--theirs"], ["-b", "-B", "--detach"]]
       },
       {"name": "cherry", "description": "比较两条分支的提交"},
       {
         "name": "cherry-pick",
         "description": "应用选定的提交",
-        "options": ["--continue", "--abort", "--skip", "-n"]
+        "options": ["--continue", "--abort", "--skip", "-n"],
+        "exclusive": [["--continue", "--abort", "--skip"]]
       },
       {
         "name": "clone",
@@ -66,50 +65,371 @@
       {"name": "init", "options": ["--bare", {"name": "-b", "takes": "text"}]},
       {
         "name": "log",
-        "options": [
-          "--oneline",
-          "--graph",
-          {"name": "--all", "description": "包含所有项目"},
-          {"name": "-n", "takes": "text"}
-        ]
+        "options": ["--oneline", "--graph", {"name": "--all", "description": "包含所有项目"}, {"name": "-n", "takes": "text"}]
       },
       {"name": "merge", "options": ["--abort", "--continue", "--squash"]},
       {"name": "pull", "options": ["--rebase", "--no-rebase"], "exclusive": [["--rebase", "--no-rebase"]]},
       {"name": "push", "options": ["--force-with-lease", "--tags", "-u", "--set-upstream"]},
       {"name": "rebase", "options": ["--continue", "--abort", "-i"]},
-      {"name": "restore", "options": ["--staged", "--worktree", {"name": "-s", "takes": "text"}, {"name": "--source", "takes": "text"}]},
       {
-        "name": "status",
-        "description": "查看状态",
-        "options": ["--short", "--branch", "--porcelain", "-s", "-b"]
+        "name": "restore",
+        "options": ["--staged", "--worktree", {"name": "-s", "takes": "text"}, {"name": "--source", "takes": "text"}]
       },
+      {"name": "status", "description": "查看状态", "options": ["--short", "--branch", "--porcelain", "-s", "-b"]},
       {
         "name": "switch",
         "description": "切换分支",
         "options": [{"name": "-c", "takes": "text"}, {"name": "-C", "takes": "text"}, "--detach"],
         "exclusive": [["-c", "-C", "--detach"]]
       },
-      {"name": "tag", "options": ["-a", "-d", "-l"]}
-    ]
+      {"name": "tag", "options": ["-a", "-d", "-l"]},
+      {
+        "name": "stash",
+        "description": "暂存工作区改动",
+        "options": ["--patch", "--include-untracked", "--all", "--keep-index", {"name": "--message", "takes": "text"}],
+        "subcommands": [
+          {
+            "name": "push",
+            "description": "保存改动",
+            "options": [
+              {"name": "-m", "takes": "text"},
+              {"name": "--message", "takes": "text"},
+              "-u",
+              "--include-untracked",
+              "--keep-index",
+              "--patch",
+              "--all",
+              "--staged"
+            ],
+            "exclusive": [["--all", "--include-untracked"]]
+          },
+          {"name": "pop", "description": "恢复并移除暂存", "options": ["--index", "--quiet"]},
+          {"name": "apply", "description": "恢复暂存", "options": ["--index", "--quiet"]},
+          {"name": "list", "description": "列出暂存", "options": ["--stat", "--oneline"]},
+          {"name": "show", "description": "查看暂存", "options": ["--stat", "--patch"]},
+          {"name": "drop", "description": "移除暂存", "options": ["--quiet"]},
+          {"name": "clear", "description": "清空暂存"}
+        ]
+      },
+      {
+        "name": "remote",
+        "description": "管理远程仓库",
+        "options": ["-v", "--verbose"],
+        "subcommands": [
+          {
+            "name": "add",
+            "description": "添加远程仓库",
+            "options": ["-f", {"name": "-t", "takes": "text", "repeatable": true}, "--tags", "--no-tags"],
+            "exclusive": [["--tags", "--no-tags"]]
+          },
+          {"name": "get-url", "description": "查看远程地址", "options": ["--push", "--all"]},
+          {
+            "name": "set-url",
+            "description": "修改远程地址",
+            "options": ["--push", "--add", "--delete"],
+            "exclusive": [["--add", "--delete"]]
+          },
+          {"name": "remove", "description": "移除远程仓库"},
+          {"name": "rename", "description": "重命名远程仓库"},
+          {"name": "show", "description": "查看远程仓库", "options": ["-n"]},
+          {"name": "prune", "description": "清理远程跟踪引用", "options": ["--dry-run"]}
+        ]
+      },
+      {
+        "name": "worktree",
+        "description": "管理工作树",
+        "subcommands": [
+          {
+            "name": "add",
+            "description": "创建工作树",
+            "options": [
+              {"name": "-b", "takes": "text"},
+              {"name": "-B", "takes": "text"},
+              "--detach",
+              "--force",
+              "--no-checkout",
+              "--lock"
+            ],
+            "exclusive": [["-b", "-B", "--detach"]]
+          },
+          {"name": "list", "description": "列出工作树", "options": ["--porcelain", "--verbose", "-z"]},
+          {"name": "remove", "description": "移除工作树", "options": ["--force"]},
+          {
+            "name": "prune",
+            "description": "清理工作树记录",
+            "options": ["--dry-run", "--verbose", {"name": "--expire", "takes": "text"}]
+          },
+          {"name": "move", "description": "移动工作树", "options": ["--force"]}
+        ]
+      },
+      {
+        "name": "reset",
+        "description": "重置提交或暂存区",
+        "options": ["--soft", "--mixed", "--hard", "--merge", "--keep", "--patch", "--quiet"],
+        "exclusive": [["--soft", "--mixed", "--hard", "--merge", "--keep", "--patch"]]
+      },
+      {
+        "name": "revert",
+        "description": "反向应用提交",
+        "options": ["--no-edit", "--no-commit", "--continue", "--abort", "--skip", "--quit", {"name": "-m", "takes": "text"}],
+        "exclusive": [["--continue", "--abort", "--skip", "--quit"]]
+      },
+      {
+        "name": "show",
+        "description": "查看对象",
+        "options": ["--stat", "--name-only", "--name-status", "--oneline", {"name": "--format", "takes": "text"}, "--patch"]
+      },
+      {
+        "name": "config",
+        "description": "读写配置",
+        "options": [
+          "--local",
+          "--global",
+          "--system",
+          "--worktree",
+          {"name": "--file", "takes": "file"},
+          "--get",
+          "--get-all",
+          "--list",
+          "--unset",
+          "--add",
+          "--show-origin"
+        ],
+        "exclusive": [
+          ["--local", "--global", "--system", "--worktree", "--file"],
+          ["--get", "--get-all", "--list", "--unset", "--add"]
+        ]
+      },
+      {
+        "name": "submodule",
+        "description": "管理子模块",
+        "options": ["--quiet"],
+        "subcommands": [
+          {
+            "name": "update",
+            "description": "更新子模块",
+            "options": [
+              "--init",
+              "--recursive",
+              "--remote",
+              {"name": "--depth", "takes": "text"},
+              {"name": "--jobs", "takes": "text"},
+              "--checkout",
+              "--merge",
+              "--rebase"
+            ],
+            "exclusive": [["--checkout", "--merge", "--rebase"]]
+          },
+          {
+            "name": "add",
+            "description": "添加子模块",
+            "options": [{"name": "--branch", "takes": "text"}, "--force", {"name": "--depth", "takes": "text"}]
+          },
+          {"name": "init", "description": "初始化子模块"},
+          {"name": "status", "description": "显示子模块状态", "options": ["--recursive"]},
+          {"name": "sync", "description": "同步子模块地址", "options": ["--recursive"]}
+        ]
+      }
+    ],
+    "exclusive": [["--no-pager", "--paginate"]]
   },
   {
     "schema": 1,
     "command": "gh",
     "files": "paths",
-    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}],
+    "options": [
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--version", "description": "显示版本"},
+      {"name": "-R", "takes": "text"},
+      {"name": "--repo", "takes": "text", "description": "指定仓库"}
+    ],
     "subcommands": [
       {"name": "auth"},
       {"name": "browse"},
       {"name": "config"},
       {"name": "gist"},
-      {"name": "issue", "positions": ["close", "create", "list", "view", "status"]},
+      {
+        "name": "issue",
+        "description": "管理议题",
+        "options": [{"name": "-R", "takes": "text"}, {"name": "--repo", "takes": "text"}],
+        "subcommands": [
+          {
+            "name": "close",
+            "description": "关闭议题",
+            "options": [
+              {"name": "--reason", "values": ["completed", "not", "duplicate"]},
+              {"name": "--comment", "takes": "text"}
+            ]
+          },
+          {
+            "name": "create",
+            "description": "创建议题",
+            "options": [
+              {"name": "--title", "takes": "text"},
+              {"name": "--body", "takes": "text"},
+              {"name": "--label", "takes": "text", "repeatable": true},
+              "--web"
+            ]
+          },
+          {
+            "name": "list",
+            "description": "筛选议题",
+            "options": [
+              {"name": "--state", "values": ["open", "closed", "all"]},
+              {"name": "--label", "takes": "text", "repeatable": true},
+              {"name": "--author", "takes": "text"},
+              {"name": "--assignee", "takes": "text"},
+              {"name": "--limit", "takes": "text"}
+            ]
+          },
+          {"name": "view"},
+          {"name": "status"}
+        ]
+      },
       {
         "name": "pr",
-        "positions": ["checkout", "checks", "close", "create", "diff", "list", "merge", "review", "status", "view"]
+        "description": "管理拉取请求",
+        "options": [{"name": "-R", "takes": "text"}, {"name": "--repo", "takes": "text"}],
+        "subcommands": [
+          {
+            "name": "checkout",
+            "description": "检出拉取请求",
+            "options": [{"name": "--branch", "takes": "text"}, "--detach", "--force", "--recurse-submodules"]
+          },
+          {
+            "name": "checks",
+            "description": "查看检查结果",
+            "options": ["--watch", "--fail-fast", "--required", {"name": "--interval", "takes": "text"}]
+          },
+          {"name": "close"},
+          {
+            "name": "create",
+            "description": "创建拉取请求",
+            "options": [
+              {"name": "--base", "takes": "text"},
+              {"name": "--head", "takes": "text"},
+              "--draft",
+              "--fill",
+              {"name": "--title", "takes": "text"},
+              {"name": "--body", "takes": "text"},
+              "--web"
+            ]
+          },
+          {"name": "diff"},
+          {
+            "name": "list",
+            "description": "筛选拉取请求",
+            "options": [
+              {"name": "--state", "values": ["open", "closed", "merged", "all"]},
+              {"name": "--author", "takes": "text"},
+              {"name": "--base", "takes": "text"},
+              {"name": "--head", "takes": "text"},
+              {"name": "--label", "takes": "text", "repeatable": true},
+              "--draft",
+              {"name": "--limit", "takes": "text"}
+            ]
+          },
+          {
+            "name": "merge",
+            "description": "合并拉取请求",
+            "options": ["--auto", "--merge", "--squash", "--rebase", "--delete-branch"],
+            "exclusive": [["--merge", "--squash", "--rebase"]]
+          },
+          {"name": "review"},
+          {"name": "status"},
+          {"name": "view"}
+        ]
       },
-      {"name": "release", "positions": ["create", "download", "list", "view"]},
-      {"name": "repo", "positions": ["clone", "create", "fork", "list", "view"]},
-      {"name": "run", "description": "运行命令", "positions": ["list", "view", "watch"]},
+      {
+        "name": "release",
+        "description": "管理发布",
+        "options": [{"name": "-R", "takes": "text"}, {"name": "--repo", "takes": "text"}],
+        "subcommands": [
+          {
+            "name": "create",
+            "description": "创建发布",
+            "options": [
+              "--draft",
+              "--prerelease",
+              "--generate-notes",
+              {"name": "--title", "takes": "text"},
+              {"name": "--notes-file", "takes": "file"}
+            ]
+          },
+          {
+            "name": "download",
+            "description": "下载发布文件",
+            "options": [
+              {"name": "--dir", "takes": "directory"},
+              {"name": "--pattern", "takes": "text", "repeatable": true},
+              "--clobber",
+              "--skip-existing"
+            ],
+            "exclusive": [["--clobber", "--skip-existing"]]
+          },
+          {
+            "name": "list",
+            "description": "列出发布",
+            "options": [{"name": "--limit", "takes": "text"}, "--exclude-drafts", "--exclude-pre-releases"]
+          },
+          {"name": "view"}
+        ]
+      },
+      {
+        "name": "repo",
+        "description": "管理仓库",
+        "subcommands": [
+          {"name": "clone", "description": "克隆仓库", "options": [{"name": "--upstream-remote-name", "takes": "text"}]},
+          {
+            "name": "create",
+            "description": "创建仓库",
+            "options": ["--private", "--public", "--internal", "--clone", {"name": "--source", "takes": "directory"}, "--push"],
+            "exclusive": [["--private", "--public", "--internal"]]
+          },
+          {"name": "fork"},
+          {
+            "name": "list",
+            "description": "列出仓库",
+            "options": [
+              {"name": "--visibility", "values": ["public", "private", "internal"]},
+              {"name": "--limit", "takes": "text"},
+              "--fork",
+              "--source"
+            ]
+          },
+          {"name": "view"}
+        ]
+      },
+      {
+        "name": "run",
+        "description": "查看工作流运行",
+        "options": [{"name": "-R", "takes": "text"}, {"name": "--repo", "takes": "text"}],
+        "subcommands": [
+          {
+            "name": "list",
+            "description": "列出运行",
+            "options": [
+              {"name": "--branch", "takes": "text"},
+              {"name": "--workflow", "takes": "text"},
+              {"name": "--limit", "takes": "text"},
+              {
+                "name": "--status",
+                "values": ["queued", "in_progress", "completed", "success", "failure", "cancelled"]
+              }
+            ]
+          },
+          {
+            "name": "view",
+            "description": "查看运行日志",
+            "options": ["--log", "--log-failed", "--web", {"name": "--job", "takes": "text"}]
+          },
+          {
+            "name": "watch",
+            "description": "等待运行结束",
+            "options": ["--exit-status", {"name": "--interval", "takes": "text"}]
+          }
+        ]
+      },
       {"name": "workflow", "positions": ["list", "run", "view"]}
     ]
   },
@@ -133,7 +453,16 @@
       {"name": "--watch", "description": "监视文件变化"},
       "--test",
       {"name": "--input-type", "values": ["commonjs", "module"], "description": "指定输入模块类型"},
-      {"name": "--env-file", "repeatable": true, "takes": "file"}
+      {"name": "--env-file", "repeatable": true, "takes": "file"},
+      {"name": "--import", "takes": "text", "repeatable": true},
+      {"name": "--watch-path", "takes": "directory", "repeatable": true},
+      {"name": "--test-reporter", "values": ["spec", "dot", "tap", "junit", "lcov"], "repeatable": true},
+      {"name": "--test-name-pattern", "takes": "text", "repeatable": true},
+      "--test-only",
+      "--trace-warnings",
+      "--no-warnings",
+      {"name": "--run", "takes": "text"},
+      {"name": "--conditions", "takes": "text", "repeatable": true}
     ],
     "exclusive": [["-e", "--eval", "--check", "-p", "--print"]]
   },
@@ -142,14 +471,26 @@
     "command": "npm",
     "files": "paths",
     "options": [
-      {"name": "--prefix", "takes": "file", "description": "指定前缀目录"},
+      {"name": "--prefix", "takes": "directory", "description": "指定前缀目录"},
       {"name": "--version", "description": "显示版本"},
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+      {"name": "-w", "takes": "text", "repeatable": true},
+      {"name": "--workspaces", "description": "全部工作区"},
+      "--include-workspace-root"
     ],
     "subcommands": [
       {
         "name": "ci",
-        "options": ["--ignore-scripts", {"name": "--omit", "values": ["dev", "optional", "peer"]}]
+        "options": [
+          "--ignore-scripts",
+          {"name": "--omit", "values": ["dev", "optional", "peer"]},
+          {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+          {"name": "-w", "takes": "text", "repeatable": true},
+          {"name": "--workspaces", "description": "全部工作区"},
+          "--include-workspace-root",
+          {"name": "--prefix", "takes": "directory"}
+        ]
       },
       {"name": "init", "options": ["-y", "--yes"]},
       {
@@ -163,7 +504,13 @@
           "--save-exact",
           "--no-save",
           {"name": "--dry-run", "description": "预览操作"},
-          "--ignore-scripts"
+          "--ignore-scripts",
+          {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+          {"name": "-w", "takes": "text", "repeatable": true},
+          {"name": "--workspaces", "description": "全部工作区"},
+          "--include-workspace-root",
+          {"name": "--prefix", "takes": "directory"},
+          {"name": "--omit", "values": ["dev", "optional", "peer"], "repeatable": true}
         ],
         "exclusive": [["--save-dev", "--no-save"]]
       },
@@ -173,17 +520,64 @@
       },
       {
         "name": "publish",
+        "options": [{"name": "--dry-run", "description": "预览操作"}, {"name": "--access", "values": ["public", "restricted"]}]
+      },
+      {
+        "name": "run",
+        "description": "运行项目脚本",
         "options": [
-          {"name": "--dry-run", "description": "预览操作"},
-          {"name": "--access", "values": ["public", "restricted"]}
+          {"name": "--prefix", "takes": "directory"},
+          "--if-present",
+          "--silent",
+          {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+          {"name": "-w", "takes": "text", "repeatable": true},
+          {"name": "--workspaces", "description": "全部工作区"},
+          "--include-workspace-root",
+          "--ignore-scripts",
+          {"name": "--script-shell", "takes": "file"}
         ]
       },
-      {"name": "run", "description": "运行命令", "options": [{"name": "--prefix", "takes": "file"}, "--if-present", "--silent"]},
       {"name": "start"},
-      {"name": "test", "description": "运行测试", "options": ["--if-present"]},
-      {"name": "uninstall", "options": ["-g", "--global"]},
-      {"name": "update"},
-      {"name": "view"}
+      {
+        "name": "test",
+        "description": "运行测试",
+        "options": [
+          "--if-present",
+          {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+          {"name": "-w", "takes": "text", "repeatable": true},
+          {"name": "--workspaces", "description": "全部工作区"},
+          "--include-workspace-root",
+          {"name": "--prefix", "takes": "directory"}
+        ]
+      },
+      {
+        "name": "uninstall",
+        "options": [
+          "-g",
+          "--global",
+          {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+          {"name": "-w", "takes": "text", "repeatable": true},
+          {"name": "--workspaces", "description": "全部工作区"},
+          "--include-workspace-root",
+          {"name": "--prefix", "takes": "directory"}
+        ]
+      },
+      {
+        "name": "update",
+        "options": [
+          {"name": "--workspace", "description": "选择工作区", "takes": "text", "repeatable": true},
+          {"name": "-w", "takes": "text", "repeatable": true},
+          {"name": "--workspaces", "description": "全部工作区"},
+          "--include-workspace-root",
+          {"name": "--prefix", "takes": "directory"}
+        ]
+      },
+      {"name": "view"},
+      {
+        "name": "exec",
+        "description": "运行包命令",
+        "options": [{"name": "--package", "takes": "text", "repeatable": true}, "--yes", {"name": "--call", "takes": "text"}]
+      }
     ]
   },
   {
@@ -191,28 +585,70 @@
     "command": "pnpm",
     "files": "paths",
     "options": [
-      {"name": "--dir", "takes": "file"},
+      {"name": "--dir", "takes": "directory"},
       {"name": "-C", "takes": "file"},
       {"name": "--filter", "repeatable": true, "takes": "text", "description": "筛选工作区项目"},
       {"name": "--version", "description": "显示版本"},
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      "--recursive"
     ],
     "subcommands": [
       {
         "name": "add",
-        "options": ["-D", {"name": "--save-dev", "description": "添加开发依赖"}, "-g", "--global", "--save-exact"]
+        "options": [
+          "-D",
+          {"name": "--save-dev", "description": "添加开发依赖"},
+          "-g",
+          "--global",
+          "--save-exact",
+          {"name": "--filter", "takes": "text", "repeatable": true},
+          {"name": "--dir", "takes": "directory"},
+          "--recursive",
+          "--workspace",
+          "--save-peer",
+          "--save-optional"
+        ]
       },
-      {"name": "exec"},
+      {
+        "name": "exec",
+        "options": [
+          {"name": "--filter", "takes": "text", "repeatable": true},
+          {"name": "--dir", "takes": "directory"},
+          "--recursive"
+        ]
+      },
       {"name": "init"},
       {
         "name": "install",
         "description": "安装软件包",
-        "options": ["--frozen-lockfile", "--no-frozen-lockfile", "--ignore-scripts", "--prod", "--offline"],
+        "options": [
+          "--frozen-lockfile",
+          "--no-frozen-lockfile",
+          "--ignore-scripts",
+          "--prod",
+          "--offline",
+          {"name": "--filter", "takes": "text", "repeatable": true},
+          {"name": "--dir", "takes": "directory"},
+          "--recursive"
+        ],
         "exclusive": [["--frozen-lockfile", "--no-frozen-lockfile"]]
       },
       {"name": "list", "options": [{"name": "--depth", "takes": "text"}]},
       {"name": "remove"},
-      {"name": "run", "description": "运行命令", "options": [{"name": "--dir", "takes": "file"}, "--if-present", "--parallel"]},
+      {
+        "name": "run",
+        "description": "运行项目脚本",
+        "options": [
+          {"name": "--dir", "takes": "directory"},
+          "--if-present",
+          "--parallel",
+          {"name": "--filter", "takes": "text", "repeatable": true},
+          "--recursive",
+          "--stream",
+          "--aggregate-output",
+          "--sequential"
+        ]
+      },
       {"name": "start"},
       {"name": "test", "description": "运行测试"},
       {"name": "update", "options": ["--latest"]}
@@ -229,15 +665,37 @@
       {"name": "--version", "description": "显示版本"},
       "-B",
       {"name": "-c", "takes": "text"},
-      {"name": "-m", "values": ["asyncio", "http.server", "json.tool", "pip", "unittest", "venv"]},
+      {
+        "name": "-m",
+        "values": [
+          "asyncio",
+          "http.server",
+          "json.tool",
+          "pip",
+          "unittest",
+          "venv",
+          "compileall",
+          "timeit",
+          "zipfile",
+          "tarfile",
+          "platform",
+          "pydoc",
+          "pdb",
+          "cProfile"
+        ],
+        "description": "运行模块"
+      },
       "-i",
       "-I",
       {"name": "-O", "repeatable": true},
       "-q",
       "-u",
       {"name": "-v", "repeatable": true},
-      {"name": "-W", "repeatable": true, "takes": "text"},
-      {"name": "-X", "repeatable": true, "takes": "text"}
+      {"name": "-W", "repeatable": true, "values": ["default", "error", "ignore", "always", "once", "module"]},
+      {"name": "-X", "repeatable": true, "values": ["dev", "utf8", "faulthandler", "tracemalloc"]},
+      "-E",
+      "-s",
+      "-S"
     ],
     "exclusive": [["-c", "-m"]]
   },
@@ -255,9 +713,21 @@
     ],
     "exclusive": [["--quiet", "-v"]],
     "subcommands": [
-      {"name": "cache"},
+      {"name": "cache", "description": "管理缓存", "positions": ["dir", "info", "list", "remove", "purge"]},
       {"name": "check"},
-      {"name": "download", "options": ["--no-deps", {"name": "--dest", "takes": "file"}]},
+      {
+        "name": "download",
+        "options": [
+          "--no-deps",
+          {"name": "--dest", "takes": "file"},
+          "--no-index",
+          {"name": "--find-links", "takes": "text", "repeatable": true},
+          {"name": "--constraint", "takes": "file", "repeatable": true},
+          "--no-build-isolation",
+          "--pre",
+          {"name": "--requirement", "takes": "file", "repeatable": true}
+        ]
+      },
       {"name": "freeze", "options": [{"name": "--all", "description": "包含所有项目"}, "--local"]},
       {
         "name": "install",
@@ -271,7 +741,16 @@
           {"name": "-r", "repeatable": true, "takes": "file"},
           {"name": "--requirement", "repeatable": true, "takes": "file"},
           {"name": "-e", "repeatable": true, "takes": "file"},
-          {"name": "--index-url", "takes": "text"}
+          {"name": "--index-url", "takes": "text"},
+          "--no-index",
+          {"name": "--find-links", "takes": "text", "repeatable": true},
+          {"name": "--constraint", "takes": "file", "repeatable": true},
+          "--no-build-isolation",
+          "--pre",
+          {"name": "--target", "takes": "directory"},
+          {"name": "--prefix", "takes": "directory"},
+          {"name": "--upgrade-strategy", "values": ["only-if-needed", "eager"]},
+          "--force-reinstall"
         ]
       },
       {
@@ -285,7 +764,22 @@
       },
       {"name": "show", "options": ["--files"]},
       {"name": "uninstall", "options": ["-y", "--yes"]},
-      {"name": "wheel", "options": ["--no-deps"]}
+      {
+        "name": "wheel",
+        "options": [
+          "--no-deps",
+          "--no-index",
+          {"name": "--find-links", "takes": "text", "repeatable": true},
+          {"name": "--constraint", "takes": "file", "repeatable": true},
+          "--no-build-isolation",
+          "--pre",
+          {"name": "--requirement", "takes": "file", "repeatable": true}
+        ]
+      },
+      {
+        "name": "index",
+        "subcommands": [{"name": "versions", "description": "查看可用版本", "options": ["--pre", "--no-index"]}]
+      }
     ]
   },
   {
@@ -306,14 +800,38 @@
       },
       {"name": "build", "description": "构建项目"},
       {"name": "export"},
-      {
-        "name": "init",
-        "options": ["--app", "--lib", "--bare"],
-        "exclusive": [["--app", "--lib", "--bare"]]
-      },
+      {"name": "init", "options": ["--app", "--lib", "--bare"], "exclusive": [["--app", "--lib", "--bare"]]},
       {"name": "lock", "options": [{"name": "--upgrade", "description": "升级软件包"}]},
-      {"name": "pip", "positions": ["compile", "freeze", "install", "list", "sync", "uninstall"]},
-      {"name": "python", "positions": ["find", "install", "list", "uninstall"]},
+      {
+        "name": "pip",
+        "subcommands": [
+          {"name": "compile"},
+          {"name": "freeze"},
+          {
+            "name": "install",
+            "description": "安装到环境",
+            "options": [
+              {"name": "--python", "takes": "text"},
+              "--upgrade",
+              "--no-deps",
+              {"name": "--requirement", "takes": "file", "repeatable": true},
+              {"name": "--editable", "takes": "directory", "repeatable": true}
+            ]
+          },
+          {"name": "list"},
+          {"name": "sync"},
+          {"name": "uninstall"}
+        ]
+      },
+      {
+        "name": "python",
+        "subcommands": [
+          {"name": "find"},
+          {"name": "install", "description": "安装解释器", "options": ["--reinstall", "--force"]},
+          {"name": "list"},
+          {"name": "uninstall"}
+        ]
+      },
       {"name": "remove", "options": ["--dev"]},
       {
         "name": "run",
@@ -322,7 +840,11 @@
           {"name": "--frozen", "description": "保持锁文件不变"},
           {"name": "--locked", "description": "保持锁文件不变"},
           "--no-sync",
-          {"name": "--with", "repeatable": true, "takes": "text"}
+          {"name": "--with", "repeatable": true, "takes": "text"},
+          {"name": "--python", "takes": "text"},
+          {"name": "--package", "takes": "text"},
+          "--isolated",
+          {"name": "--with-requirements", "takes": "file", "repeatable": true}
         ],
         "exclusive": [["--frozen", "--locked"]]
       },
@@ -333,12 +855,40 @@
           {"name": "--locked", "description": "保持锁文件不变"},
           "--no-dev",
           "--all-extras",
-          {"name": "--extra", "repeatable": true, "takes": "text"}
+          {"name": "--extra", "repeatable": true, "takes": "text"},
+          {"name": "--group", "takes": "text", "repeatable": true},
+          {"name": "--python", "takes": "text"},
+          "--all-packages"
         ],
         "exclusive": [["--frozen", "--locked"]]
       },
-      {"name": "tool", "positions": ["install", "list", "run", "uninstall"]},
-      {"name": "venv", "options": [{"name": "--python", "takes": "text"}]}
+      {
+        "name": "tool",
+        "subcommands": [
+          {"name": "install"},
+          {"name": "list"},
+          {
+            "name": "run",
+            "description": "运行工具",
+            "options": [
+              {"name": "--from", "takes": "text"},
+              {"name": "--with", "takes": "text", "repeatable": true},
+              {"name": "--python", "takes": "text"}
+            ]
+          },
+          {"name": "uninstall"}
+        ]
+      },
+      {
+        "name": "venv",
+        "options": [
+          {"name": "--python", "takes": "text"},
+          "--seed",
+          "--system-site-packages",
+          {"name": "--prompt", "takes": "text"}
+        ],
+        "description": "创建虚拟环境"
+      }
     ]
   },
   {
@@ -376,12 +926,25 @@
           {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
           {"name": "--bin", "repeatable": true, "takes": "text"},
           {"name": "--features", "repeatable": true, "takes": "text"},
-          "--all-features",
-          "--no-default-features",
+          {"name": "--all-features"},
+          {"name": "--no-default-features"},
           {"name": "--locked", "description": "保持锁文件不变"},
           "--offline",
           {"name": "--target", "takes": "text"},
-          {"name": "-p", "repeatable": true, "takes": "text"}
+          {"name": "-p", "repeatable": true, "takes": "text"},
+          {"name": "--workspace", "description": "构建整个工作区"},
+          {"name": "--exclude", "takes": "text", "repeatable": true},
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "--target-dir", "takes": "directory"},
+          "--lib",
+          "--bins",
+          "--examples",
+          {"name": "--example", "takes": "text", "repeatable": true},
+          "--tests",
+          {"name": "--test", "takes": "text", "repeatable": true},
+          "--benches",
+          {"name": "--bench", "takes": "text", "repeatable": true},
+          "--all-targets"
         ],
         "exclusive": [["--release", "--profile"]]
       },
@@ -405,23 +968,60 @@
           {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
           {"name": "--bin", "repeatable": true, "takes": "text"},
           {"name": "--features", "repeatable": true, "takes": "text"},
-          "--all-features",
-          "--no-default-features",
+          {"name": "--all-features"},
+          {"name": "--no-default-features"},
           {"name": "--locked", "description": "保持锁文件不变"},
           "--offline",
           {"name": "--target", "takes": "text"},
-          {"name": "-p", "repeatable": true, "takes": "text"}
+          {"name": "-p", "repeatable": true, "takes": "text"},
+          {"name": "--workspace", "description": "构建整个工作区"},
+          {"name": "--exclude", "takes": "text", "repeatable": true},
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "--target-dir", "takes": "directory"},
+          "--lib",
+          "--bins",
+          "--examples",
+          {"name": "--example", "takes": "text", "repeatable": true},
+          "--tests",
+          {"name": "--test", "takes": "text", "repeatable": true},
+          "--benches",
+          {"name": "--bench", "takes": "text", "repeatable": true},
+          "--all-targets"
         ],
-        "exclusive": [["--release", "--profile"]]
+        "exclusive": [["--release", "--profile"]],
+        "description": "检查项目"
       },
       {
         "name": "clean",
         "options": [
           {"name": "--release", "description": "使用发布配置"},
           {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"}
+        ],
+        "description": "清理构建产物"
+      },
+      {
+        "name": "doc",
+        "options": [
+          "--open",
+          "--no-deps",
+          {"name": "--workspace", "description": "构建整个工作区"},
+          {"name": "--exclude", "takes": "text", "repeatable": true},
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "-p", "takes": "text", "repeatable": true},
+          {"name": "--target", "takes": "text"},
+          {"name": "--target-dir", "takes": "directory"},
+          "--lib",
+          "--bins",
+          {"name": "--bin", "takes": "text", "repeatable": true},
+          "--examples",
+          {"name": "--example", "takes": "text", "repeatable": true},
+          {"name": "--features", "takes": "text", "repeatable": true},
+          "--all-features",
+          "--no-default-features",
+          "--locked",
+          {"name": "--manifest-path", "takes": "file"}
         ]
       },
-      {"name": "doc", "options": ["--open", "--no-deps"]},
       {"name": "fetch", "options": [{"name": "--locked", "description": "保持锁文件不变"}]},
       {"name": "fmt", "options": ["--check"]},
       {"name": "init", "options": ["--bin", "--lib"], "exclusive": [["--bin", "--lib"]]},
@@ -458,9 +1058,12 @@
           {"name": "--locked", "description": "保持锁文件不变"},
           "--offline",
           {"name": "--target", "takes": "text"},
-          {"name": "-p", "repeatable": true, "takes": "text"}
+          {"name": "-p", "repeatable": true, "takes": "text"},
+          {"name": "--package", "takes": "text"},
+          {"name": "--example", "takes": "text"},
+          {"name": "--target-dir", "takes": "directory"}
         ],
-        "exclusive": [["--release", "--profile"]]
+        "exclusive": [["--release", "--profile"], ["--bin", "--example"]]
       },
       {
         "name": "test",
@@ -483,17 +1086,127 @@
           {"name": "--manifest-path", "takes": "file", "description": "指定清单文件"},
           {"name": "--bin", "repeatable": true, "takes": "text"},
           {"name": "--features", "repeatable": true, "takes": "text"},
-          "--all-features",
-          "--no-default-features",
+          {"name": "--all-features"},
+          {"name": "--no-default-features"},
           {"name": "--locked", "description": "保持锁文件不变"},
           "--offline",
           {"name": "--target", "takes": "text"},
           {"name": "-p", "repeatable": true, "takes": "text"},
-          {"name": "--test", "repeatable": true, "takes": "text"}
+          {"name": "--test", "repeatable": true, "takes": "text"},
+          {"name": "--workspace", "description": "构建整个工作区"},
+          {"name": "--exclude", "takes": "text", "repeatable": true},
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "--target-dir", "takes": "directory"},
+          "--lib",
+          "--bins",
+          "--examples",
+          {"name": "--example", "takes": "text", "repeatable": true},
+          "--tests",
+          "--benches",
+          {"name": "--bench", "takes": "text", "repeatable": true},
+          "--all-targets"
         ],
         "exclusive": [["--release", "--profile"]]
       },
-      {"name": "update", "options": [{"name": "--dry-run", "description": "预览操作"}]}
+      {"name": "update", "options": [{"name": "--dry-run", "description": "预览操作"}]},
+      {
+        "name": "clippy",
+        "description": "检查常见代码问题",
+        "options": [
+          {"name": "--manifest-path", "takes": "file"},
+          {"name": "--workspace", "description": "构建整个工作区"},
+          {"name": "--exclude", "takes": "text", "repeatable": true},
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "-p", "takes": "text", "repeatable": true},
+          {"name": "--target", "takes": "text"},
+          {"name": "--target-dir", "takes": "directory"},
+          "--lib",
+          "--bins",
+          {"name": "--bin", "takes": "text", "repeatable": true},
+          "--examples",
+          {"name": "--example", "takes": "text", "repeatable": true},
+          {"name": "--features", "takes": "text", "repeatable": true},
+          "--all-features",
+          "--no-default-features",
+          "--locked",
+          "--tests",
+          {"name": "--test", "takes": "text", "repeatable": true},
+          "--benches",
+          {"name": "--bench", "takes": "text", "repeatable": true},
+          "--all-targets",
+          "--fix",
+          "--allow-dirty",
+          "--allow-staged",
+          "--release"
+        ]
+      },
+      {
+        "name": "bench",
+        "description": "运行基准测试",
+        "options": [
+          {"name": "--manifest-path", "takes": "file"},
+          {"name": "--workspace", "description": "构建整个工作区"},
+          {"name": "--exclude", "takes": "text", "repeatable": true},
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "-p", "takes": "text", "repeatable": true},
+          {"name": "--target", "takes": "text"},
+          {"name": "--target-dir", "takes": "directory"},
+          "--lib",
+          "--bins",
+          {"name": "--bin", "takes": "text", "repeatable": true},
+          "--examples",
+          {"name": "--example", "takes": "text", "repeatable": true},
+          {"name": "--features", "takes": "text", "repeatable": true},
+          "--all-features",
+          "--no-default-features",
+          "--locked",
+          "--tests",
+          {"name": "--test", "takes": "text", "repeatable": true},
+          "--benches",
+          {"name": "--bench", "takes": "text", "repeatable": true},
+          "--all-targets",
+          "--no-run",
+          "--no-fail-fast"
+        ]
+      },
+      {
+        "name": "metadata",
+        "description": "查看工作区元数据",
+        "options": [
+          {"name": "--manifest-path", "takes": "file"},
+          {"name": "--format-version", "values": ["1"]},
+          "--no-deps",
+          {"name": "--filter-platform", "takes": "text", "repeatable": true},
+          {"name": "--features", "takes": "text", "repeatable": true},
+          "--locked"
+        ]
+      },
+      {
+        "name": "remove",
+        "description": "移除依赖",
+        "options": [
+          {"name": "--manifest-path", "takes": "file"},
+          {"name": "--package", "takes": "text"},
+          {"name": "--target", "takes": "text"},
+          "--dev",
+          "--build"
+        ],
+        "exclusive": [["--dev", "--build"]]
+      },
+      {
+        "name": "tree",
+        "description": "查看依赖树",
+        "options": [
+          {"name": "--manifest-path", "takes": "file"},
+          "--workspace",
+          {"name": "--package", "takes": "text", "repeatable": true},
+          {"name": "--invert", "takes": "text", "repeatable": true},
+          {"name": "--depth", "takes": "text"},
+          "--duplicates",
+          {"name": "--edges", "values": ["normal", "build", "dev", "features", "all"]},
+          {"name": "--target", "takes": "text"}
+        ]
+      }
     ]
   },
   {
@@ -511,11 +1224,16 @@
           {"name": "--id", "takes": "text"},
           {"name": "--name", "takes": "text"},
           {"name": "--exact", "description": "精确匹配"},
-          {"name": "--source", "takes": "text"},
+          {"name": "--source", "takes": "text", "description": "选择软件源"},
           {"name": "--scope", "values": ["user", "machine"], "description": "选择安装范围"},
           "--silent",
           "--interactive",
-          {"name": "--version", "takes": "text", "description": "显示版本"}
+          {"name": "--version", "takes": "text", "description": "指定软件版本"},
+          {"name": "--moniker", "takes": "text"},
+          {"name": "--architecture", "description": "选择架构", "values": ["x86", "x64", "arm", "arm64"]},
+          "--accept-package-agreements",
+          "--accept-source-agreements",
+          {"name": "--location", "takes": "directory"}
         ],
         "exclusive": [["--silent", "--interactive"]]
       },
@@ -525,7 +1243,8 @@
           {"name": "--id", "takes": "text"},
           {"name": "--name", "takes": "text"},
           {"name": "--exact", "description": "精确匹配"},
-          {"name": "--source", "takes": "text"}
+          {"name": "--source", "takes": "text", "description": "选择软件源"},
+          {"name": "--moniker", "takes": "text"}
         ]
       },
       {
@@ -534,7 +1253,11 @@
           {"name": "--id", "takes": "text"},
           {"name": "--name", "takes": "text"},
           {"name": "--exact", "description": "精确匹配"},
-          {"name": "--source", "takes": "text"}
+          {"name": "--source", "takes": "text", "description": "选择软件源"},
+          {"name": "--moniker", "takes": "text"},
+          {"name": "--tag", "takes": "text"},
+          {"name": "--command", "takes": "text"},
+          {"name": "--count", "takes": "text"}
         ]
       },
       {
@@ -543,10 +1266,30 @@
           {"name": "--id", "takes": "text"},
           {"name": "--name", "takes": "text"},
           {"name": "--exact", "description": "精确匹配"},
-          "--versions"
+          "--versions",
+          {"name": "--source", "description": "选择软件源", "takes": "text"},
+          {"name": "--moniker", "takes": "text"},
+          {"name": "--version", "description": "指定软件版本", "takes": "text"},
+          {"name": "--architecture", "description": "选择架构", "values": ["x86", "x64", "arm", "arm64"]}
         ]
       },
-      {"name": "source", "positions": ["add", "list", "remove", "update"]},
+      {
+        "name": "source",
+        "subcommands": [
+          {
+            "name": "add",
+            "description": "添加软件源",
+            "options": [
+              {"name": "--name", "takes": "text"},
+              {"name": "--arg", "takes": "text"},
+              {"name": "--type", "takes": "text"}
+            ]
+          },
+          {"name": "list", "description": "列出软件源", "options": [{"name": "--name", "takes": "text"}]},
+          {"name": "remove"},
+          {"name": "update", "description": "更新软件源", "options": [{"name": "--name", "takes": "text"}]}
+        ]
+      },
       {
         "name": "uninstall",
         "options": [
@@ -554,7 +1297,9 @@
           {"name": "--name", "takes": "text"},
           {"name": "--exact", "description": "精确匹配"},
           "--silent",
-          "--interactive"
+          "--interactive",
+          {"name": "--source", "description": "选择软件源", "takes": "text"},
+          {"name": "--moniker", "takes": "text"}
         ],
         "exclusive": [["--silent", "--interactive"]]
       },
@@ -564,10 +1309,235 @@
           {"name": "--id", "takes": "text"},
           {"name": "--all", "description": "包含所有项目"},
           "--silent",
-          "--interactive"
+          "--interactive",
+          {"name": "--source", "description": "选择软件源", "takes": "text"},
+          "--exact",
+          {"name": "--name", "takes": "text"},
+          {"name": "--moniker", "takes": "text"},
+          {"name": "--version", "description": "指定软件版本", "takes": "text"},
+          {"name": "--architecture", "description": "选择架构", "values": ["x86", "x64", "arm", "arm64"]},
+          {"name": "--scope", "values": ["user", "machine"]},
+          "--accept-package-agreements",
+          "--accept-source-agreements",
+          {"name": "--location", "takes": "directory"}
         ],
         "exclusive": [["--silent", "--interactive"], ["--all", "--id"]]
       }
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "curl",
+    "files": "paths",
+    "options": [
+      "-I",
+      {"name": "--head", "description": "只请求响应头"},
+      {"name": "-H", "takes": "text", "repeatable": true},
+      {"name": "--header", "description": "添加请求头", "takes": "text", "repeatable": true},
+      {"name": "--help", "description": "显示帮助"},
+      "-L",
+      "--location",
+      {"name": "-o", "takes": "file"},
+      {"name": "--output", "takes": "file"},
+      "-O",
+      "--remote-name",
+      "--fail",
+      "--fail-with-body",
+      "--silent",
+      "--show-error",
+      "--verbose",
+      "--compressed",
+      {"name": "--retry", "takes": "text"},
+      {"name": "--connect-timeout", "takes": "text"},
+      {"name": "--max-time", "takes": "text"},
+      {"name": "--data", "takes": "text", "repeatable": true},
+      {"name": "--request", "values": ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]},
+      {"name": "--upload-file", "takes": "file"}
+    ],
+    "exclusive": [["--fail", "--fail-with-body"]]
+  },
+  {
+    "schema": 1,
+    "command": "tar",
+    "files": "paths",
+    "options": [
+      "-c",
+      "-t",
+      "-x",
+      "-v",
+      "-z",
+      "-j",
+      "-J",
+      {"name": "-f", "takes": "file"},
+      {"name": "-C", "takes": "directory", "repeatable": true},
+      "--create",
+      "--list",
+      "--extract",
+      {"name": "--file", "takes": "file"},
+      {"name": "--directory", "takes": "directory", "repeatable": true},
+      {"name": "--exclude", "takes": "text", "repeatable": true},
+      "--gzip",
+      "--help"
+    ],
+    "exclusive": [["-c", "-t", "-x", "--create", "--list", "--extract"]]
+  },
+  {
+    "schema": 1,
+    "command": "where",
+    "files": "never",
+    "options": [
+      {"name": "/r", "description": "递归搜索目录", "takes": "directory"},
+      {"name": "/q", "description": "只返回状态"},
+      {"name": "/f", "description": "用引号包围路径"},
+      {"name": "/t", "description": "显示大小和时间"},
+      "/?"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "cmd",
+    "files": "never",
+    "options": [
+      {"name": "/d", "description": "禁用自动运行"},
+      "/s",
+      "/q",
+      "/a",
+      "/u",
+      {"name": "/c", "description": "执行并退出", "takes": "text"},
+      {"name": "/k", "description": "执行并保留窗口", "takes": "text"},
+      "/v:on",
+      "/v:off",
+      "/e:on",
+      "/e:off",
+      "/?"
+    ],
+    "exclusive": [["/c", "/k"], ["/a", "/u"], ["/v:on", "/v:off"], ["/e:on", "/e:off"]]
+  },
+  {
+    "schema": 1,
+    "command": "powershell",
+    "files": "paths",
+    "options": [
+      {"name": "-NoProfile", "description": "跳过配置文件"},
+      "-NoLogo",
+      "-NonInteractive",
+      "-NoExit",
+      {"name": "-File", "description": "执行脚本", "takes": "file"},
+      {"name": "-Command", "takes": "text"},
+      {
+        "name": "-ExecutionPolicy",
+        "values": ["Default", "RemoteSigned", "AllSigned", "Restricted", "Unrestricted", "Bypass"]
+      },
+      {"name": "-InputFormat", "values": ["Text", "XML"]},
+      {"name": "-OutputFormat", "values": ["Text", "XML"]},
+      "-Help"
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "scp",
+    "files": "paths",
+    "options": [
+      "-4",
+      "-6",
+      "-C",
+      {"name": "-F", "takes": "file"},
+      {"name": "-i", "description": "指定身份文件", "takes": "file"},
+      {"name": "-P", "description": "指定端口", "takes": "text"},
+      {"name": "-o", "takes": "text", "repeatable": true},
+      "-p",
+      "-q",
+      "-v",
+      {"name": "-r", "description": "递归复制"},
+      {"name": "-l", "takes": "text"},
+      "-O"
+    ],
+    "exclusive": [["-4", "-6"]]
+  },
+  {
+    "schema": 1,
+    "command": "sftp",
+    "files": "paths",
+    "options": [
+      "-4",
+      "-6",
+      "-C",
+      {"name": "-F", "takes": "file"},
+      {"name": "-i", "description": "指定身份文件", "takes": "file"},
+      {"name": "-P", "description": "指定端口", "takes": "text"},
+      {"name": "-o", "takes": "text", "repeatable": true},
+      "-p",
+      "-q",
+      "-v",
+      {"name": "-b", "takes": "file"},
+      {"name": "-R", "takes": "text"},
+      {"name": "-B", "takes": "text"}
+    ],
+    "exclusive": [["-4", "-6"]]
+  },
+  {
+    "schema": 1,
+    "command": "wget",
+    "files": "paths",
+    "options": [
+      "--help",
+      "--version",
+      "--quiet",
+      "--verbose",
+      "--continue",
+      "--recursive",
+      "--no-parent",
+      "--spider",
+      {"name": "--tries", "takes": "text"},
+      {"name": "--timeout", "takes": "text"},
+      {"name": "-O", "takes": "file"},
+      {"name": "--output-document", "takes": "file"},
+      {"name": "-P", "takes": "directory"},
+      {"name": "--directory-prefix", "takes": "directory"},
+      {"name": "--header", "takes": "text", "repeatable": true},
+      {"name": "--user-agent", "takes": "text"}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "7z",
+    "files": "paths",
+    "options": ["-h", "-?"],
+    "subcommands": [
+      {"name": "a", "description": "添加文件", "options": ["-r", "-y"]},
+      {
+        "name": "x",
+        "description": "保留路径解压",
+        "options": ["-y", "-r", "-p", {"name": "-o", "takes": "directory"}, "-aoa", "-aos"]
+      },
+      {
+        "name": "e",
+        "description": "解压到同一目录",
+        "options": ["-y", "-r", "-p", {"name": "-o", "takes": "directory"}, "-aoa", "-aos"]
+      },
+      {"name": "t", "description": "测试压缩包", "options": ["-r", "-y"]},
+      {"name": "l", "description": "列出文件", "options": ["-r", "-y"]},
+      {"name": "d", "description": "删除文件", "options": ["-r", "-y"]},
+      {"name": "u", "description": "更新文件", "options": ["-r", "-y"]}
+    ]
+  },
+  {
+    "schema": 1,
+    "command": "git-lfs",
+    "files": "paths",
+    "options": ["--version", "--help"],
+    "subcommands": [
+      {"name": "install", "description": "安装过滤器", "options": ["--local", "--system", "--skip-smudge", "--force"]},
+      {"name": "track", "description": "跟踪文件", "options": ["--dry-run", "--lockable"]},
+      {"name": "untrack", "description": "取消跟踪"},
+      {"name": "fetch", "description": "获取对象", "options": ["--all", "--recent", "--prune"]},
+      {
+        "name": "pull",
+        "description": "下载并检出",
+        "options": [{"name": "--include", "takes": "text"}, {"name": "--exclude", "takes": "text"}]
+      },
+      {"name": "ls-files", "description": "列出大文件", "options": ["--long", "--size", "--all"]},
+      {"name": "status", "description": "查看状态", "options": ["--porcelain"]}
     ]
   }
 ]
