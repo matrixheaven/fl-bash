@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
     idx=root/".fsh/completions-store/index.json"
     snap=idx.read_bytes()
     assert not json.loads(run("recommend","--json"))["recommendations"]
+    assert run("recommend").strip()=="暂无可新增的补全包"
     for k in ["rg","bat","ansible"]:
         f=tools/(k+(".cmd" if os.name=="nt" else ""))
         f.write_text("echo called > marker\n")
@@ -32,17 +33,41 @@ with tempfile.TemporaryDirectory() as tmp:
     data=json.loads(result)
     assert [r["command"] for r in data["recommendations"]]==["ansible","bat","rg"]
     assert len(data["skipped"])==4 and str(root) not in result and "工具" not in result
-    assert "rg@" in run("recommend","--select")
+    report=run("recommend")
+    assert report==run("recommend","--select")
+    assert all(name in report for name in ("ansible","bat","rg","3 个命令","recommend --select"))
+    assert all(s not in report for s in ("PATH","available","official","@","\x1b","仅核对"))
     if os.name=="nt":
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"windows"))
         from conpty import Console
         with Console.open([str(exe),"--completions","recommend","--select"],root,env,columns=120) as c:
-            c.expect(b"Esc cancel",plain=True)
+            c.expect("推荐补全".encode(),plain=True)
+            for name in (b"ansible",b"bat",b"rg"):
+                c.expect(name,plain=True)
+            c.expect("Esc 取消".encode(),plain=True)
+            assert b"PATH skipped" not in c.raw_output() and b"official" not in c.raw_output()
             c.keys(b"\x1b[B \x1b[B \r")
-            c.expect(b"Total download",plain=True)
+            c.expect("安装 2 项".encode(),plain=True)
+            c.expect(b"bat",plain=True)
+            c.expect(b"rg",plain=True)
+            c.expect("确认安装".encode(),plain=True)
+            c.keys(b"n")
+            c.expect("已选 2".encode(),plain=True)
             c.keys(b"\x1b")
             assert c.exit_code()==0
-            assert b"install bat@" in c.raw_output() and b"install rg@" in c.raw_output()
+            assert c.raw_output().count(b"\x1b[?1049h")==1
+            assert b"\x1b[?1049l" in c.raw_output()
+        with Console.open([str(exe),"--completions","recommend","--select"],root,env,columns=36,rows=4) as c:
+            c.expect(b"1/3",plain=True)
+            c.keys(b"\x1b[A")
+            c.expect(b"3/3",plain=True)
+            c.keys(b"\r")
+            c.expect("下载及新增".encode(),plain=True)
+            c.resize(18,4)
+            c.keys(b"\x1b[B")
+            c.expect("请放大".encode(),plain=True)
+            c.keys(b"y\x1b")
+            assert c.exit_code()==0
     assert idx.read_bytes()==snap and not (root/"marker").exists()
     run("install","rg","bat","--offline",catalog,"--yes")
     run("pin","bat")
@@ -53,5 +78,6 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not json.loads(run("recommend","--json"))["recommendations"]
     rows=json.loads(run("recommend","--all","--json"))["recommendations"]
     assert [r["reason"] for r in rows]==["user","pinned","disabled"]
+    assert all(s in run("recommend","--all") for s in ("自定义规则","已固定","已停用"))
     assert json.loads(run("query","--line","bat --sty","--json"))["source"]=="installed"
     print("S112–115 signed offline recommendation OK")

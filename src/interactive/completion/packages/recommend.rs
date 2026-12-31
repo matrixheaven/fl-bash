@@ -98,6 +98,7 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
     let exts = vec![String::new()];
     let mut rows = Vec::new();
     let mut choices = Vec::new();
+    let mut groups = BTreeMap::<&str, Vec<&str>>::new();
     let mut unique = BTreeMap::new();
     for i in &catalog.items {
         unique.insert(&i.m.name, i);
@@ -114,25 +115,24 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
         } else if !flag("--all") {
             continue;
         }
-        let row = if flag("--json") {
-            format!(
+        if flag("--json") {
+            rows.push(format!(
                 r#"{{"command":{},"group":{},"source":"official","version":{},"bytes":{},"platform":{},"tool":{},"limits":{},"reason":{}}}"#,
-                json(k),
-                json(&m.group),
-                json(&m.ver),
-                i.size,
-                json(&m.platform),
-                json(&m.tool),
-                json(&m.limits),
-                json(why)
-            )
+                json(k),json(&m.group),json(&m.ver),i.size,json(&m.platform),json(&m.tool),json(&m.limits),json(why)
+            ));
         } else {
-            format!(
-                "{k}@{} @{} official {} B {} | {} | {} | {why}",
-                m.ver, m.group, i.size, m.platform, m.tool, m.limits
-            )
-        };
-        rows.push(row);
+            let section = match why {
+                "user" => "自定义规则",
+                "builtin" => "已有内置",
+                "installed" => "已安装",
+                "disabled" => "已停用",
+                "pinned" => "已固定",
+                "revoked" => "已撤销",
+                "incompatible" => "不兼容",
+                _ => group(&m.group),
+            };
+            groups.entry(section).or_default().push(k);
+        }
     }
     if flag("--json") {
         return Ok(format!(
@@ -144,36 +144,246 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
                 .join(",")
         ));
     }
-    if rows.is_empty() {
-        rows.push("No matching completions".into())
-    }
-    for (k, n) in skip {
-        rows.push(format!("PATH skipped {k}: {n}"));
-    }
-    let report = rows.join("\n");
-    if choices.is_empty()
-        || !flag("--select")
-        || !stdin().is_terminal()
-        || !stdout().is_terminal()
-        || !stderr().is_terminal()
+    let handles = crate::shell::Io::from_std();
+    let fd = handles.get_fd(2);
+    if flag("--select")
+        && !choices.is_empty()
+        && stdin().is_terminal()
+        && stdout().is_terminal()
+        && stderr().is_terminal()
+        && (cfg!(windows) || std::env::var("TERM").as_deref() != Ok("dumb"))
     {
-        return Ok(report);
+        if let Some(screen) = fd.and_then(Screen::open) {
+            return select(root, dir, idx, &dirs, &exts, &choices, screen);
+        }
     }
-    eprintln!("{report}\nUp/Down move, Space toggle, Enter preview, Esc cancel");
+    let width = handles
+        .get_fd(1)
+        .and_then(crate::interactive::window_size)
+        .map_or(80, |(_, w)| w as usize)
+        .clamp(20, 90)
+        - 1;
+    Ok(summary(&groups, choices.len(), width))
+}
+
+fn group(g: &str) -> &str {
+    match g {
+        "ai" => "AI 工具",
+        "backend" => "后端",
+        "build" => "构建",
+        "cloud" => "云服务",
+        "containers" => "容器",
+        "cpp" => "C/C++",
+        "database" => "数据库",
+        "frontend" => "前端",
+        "media" => "多媒体",
+        "mobile" => "移动开发",
+        "python" => "Python",
+        "rust" => "Rust",
+        "terminal" => "终端",
+        "tools" => "常用工具",
+        "web" => "Web",
+        "windows" => "Windows",
+        "windows-dev" => "系统管理",
+        _ => g,
+    }
+}
+
+fn summary(groups: &BTreeMap<&str, Vec<&str>>, count: usize, width: usize) -> String {
+    use unicode_width::UnicodeWidthStr;
+    let mut lines = vec![if count == 0 {
+        "暂无可新增的补全包".into()
+    } else {
+        format!("可为本机的 {count} 个命令添加补全\n")
+    }];
+    for (label, names) in groups {
+        let mut line = format!(
+            "  {label}{}",
+            " ".repeat(12usize.saturating_sub(label.width()))
+        );
+        let mut first = true;
+        for name in names {
+            if !first && line.width() + 2 + name.width() > width {
+                lines.push(line);
+                line = " ".repeat(14);
+                first = true;
+            }
+            if !first {
+                line.push_str("  ");
+            }
+            line.push_str(name);
+            first = false;
+        }
+        lines.push(line);
+    }
+    if count > 0 {
+        lines.push("\n选择安装  fsh --completions recommend --select".into());
+    }
+    lines.join("\n")
+}
+
+// Keep the caller's scrollback intact, including on cancellation and errors.
+struct Screen<'a>(&'a crate::shell::Fd);
+impl<'a> Screen<'a> {
+    fn open(fd: &'a crate::shell::Fd) -> Option<Self> {
+        crate::interactive::window_size(fd)?;
+        let screen = Self(fd);
+        screen.send("\x1b[?1049h\x1b[?25l").ok()?;
+        Some(screen)
+    }
+    fn send(&self, s: &str) -> Result<()> {
+        #[cfg(windows)]
+        if crate::interactive::write_vt(self.0, s) == Some(true) {
+            Ok(())
+        } else {
+            Err("无法绘制选择菜单".into())
+        }
+        #[cfg(unix)]
+        {
+            let mut out = stderr().lock();
+            out.write_all(s.as_bytes())
+                .and_then(|_| out.flush())
+                .map_err(io)
+        }
+    }
+    fn draw(
+        &self,
+        items: &[&Item],
+        pos: usize,
+        picked: &BTreeSet<String>,
+        total: Option<usize>,
+    ) -> Result<bool> {
+        let (h, w) = crate::interactive::window_size(self.0).ok_or("无法读取终端大小")?;
+        let visible = h >= 3
+            && w >= 19
+            && (total.is_none()
+                || (w >= 30 && items.iter().all(|i| i.m.name.len() + 3 <= w as usize)));
+        if visible {
+            self.send(&frame(items, pos, picked, total, h as usize, w as usize))?;
+        } else {
+            self.send(&format!(
+                "\x1b[H{}\x1b[J",
+                clip("请放大窗口或按 Esc", w as usize - 1)
+            ))?;
+        }
+        Ok(visible)
+    }
+}
+impl Drop for Screen<'_> {
+    fn drop(&mut self) {
+        let _ = self.send("\x1b[0m\x1b[?1049l\x1b[?25h");
+    }
+}
+
+fn clip(s: &str, width: usize) -> String {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let mut text = String::new();
+    let mut used = 0;
+    for g in s.graphemes(true) {
+        if g.chars().any(char::is_control) {
+            continue;
+        }
+        used += g.width();
+        if used > width {
+            break;
+        }
+        text.push_str(g);
+    }
+    text
+}
+
+fn frame(
+    items: &[&Item],
+    pos: usize,
+    picked: &BTreeSet<String>,
+    total: Option<usize>,
+    height: usize,
+    cols: usize,
+) -> String {
+    let width = cols.saturating_sub(1);
+    let mut out = String::from("\x1b[H");
+    let mut row = 0;
+    let mut line = |text: &str, active: bool| {
+        if row >= height {
+            return;
+        }
+        if row > 0 {
+            out.push_str("\r\n");
+        }
+        if active {
+            out.push_str("\x1b[7m");
+        }
+        out.push_str(&clip(text, width));
+        out.push_str("\x1b[0m\x1b[K");
+        row += 1;
+    };
+    {
+        let n = items.len();
+        let cap = (height - 2).min(12).min(n);
+        let start = pos.saturating_sub(cap / 2).min(n - cap);
+        let col = items
+            .iter()
+            .map(|i| i.m.name.len())
+            .max()
+            .unwrap_or(0)
+            .min(20);
+        if let Some(bytes) = total {
+            if width < 48 {
+                line(&format!("下载及新增 {bytes} B"), false);
+            } else {
+                line(
+                    &format!("安装 {} 项   下载 {bytes} B   磁盘 +{bytes} B", n),
+                    false,
+                );
+            }
+        } else {
+            line(
+                &format!("已选 {}   {}/{}   推荐补全", picked.len(), pos + 1, n),
+                false,
+            );
+        }
+        for (j, i) in items.iter().enumerate().skip(start).take(cap) {
+            let m = &i.m;
+            let mark = if j == pos { ">" } else { " " };
+            let text = if total.is_some() {
+                format!("{mark} {:col$}   {}   {} B", m.name, m.ver, i.size)
+            } else {
+                let tick = if picked.contains(&m.name) { "x" } else { " " };
+                format!("{mark} [{tick}] {:col$}   {}", m.name, m.description)
+            };
+            line(&text, j == pos);
+        }
+        let help = match (total, width) {
+            (Some(_), 0..=39) => "Y 安装  Esc 取消",
+            (Some(_), _) => "Y 确认安装   N 返回   Esc 取消   ↑↓ 浏览",
+            (None, 0..=26) => "空格选 回车 Esc",
+            (None, 27..=39) => "空格选  回车预览  Esc 退出",
+            (None, _) => "↑↓ 移动  空格勾选  回车预览  Esc 取消",
+        };
+        line(help, false);
+    }
+    out.push_str("\x1b[J");
+    out
+}
+
+fn select(
+    root: &Path,
+    dir: &Path,
+    idx: Index,
+    dirs: &BTreeSet<PathBuf>,
+    exts: &[String],
+    choices: &[&Item],
+    screen: Screen<'_>,
+) -> Result<String> {
     let mut pos = 0;
     let mut picked = BTreeSet::new();
-    loop {
+    let (preview, names) = 'choose: loop {
+        let visible = screen.draw(choices, pos, &picked, None)?;
         let name = &choices[pos].m.name;
-        eprint!(
-            "\r{:72}\r[{}] {}/{} {name} ({}) ",
-            "",
-            if picked.contains(name) { "x" } else { " " },
-            pos + 1,
-            choices.len(),
-            picked.len()
-        );
-        stderr().flush().map_err(io)?;
         match key()? {
+            27 | 3 => return Ok("已取消，未安装补全包".into()),
+            _ if !visible => continue,
             b'A' => pos = (pos + choices.len() - 1) % choices.len(),
             b'B' => pos = (pos + 1) % choices.len(),
             b' ' => {
@@ -181,44 +391,68 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
                     picked.remove(name);
                 }
             }
-            b'\r' | b'\n' if !picked.is_empty() => break,
-            27 | 3 => return Ok("\ncancelled".into()),
+            b'\r' | b'\n' => {
+                let selected: Vec<_> = choices
+                    .iter()
+                    .copied()
+                    .filter(|i| {
+                        if picked.is_empty() {
+                            i.m.name == *name
+                        } else {
+                            picked.contains(&i.m.name)
+                        }
+                    })
+                    .collect();
+                let names: Vec<_> = selected.iter().map(|i| i.m.name.clone()).collect();
+                let preview = install(root, dir, idx.clone(), "install", options(&names, true))?;
+                let total = selected
+                    .iter()
+                    .filter(|i| {
+                        !read(&dir.join(&i.hash), LIMIT)
+                            .is_ok_and(|s| digest(s.as_bytes()) == i.hash)
+                    })
+                    .map(|i| i.size)
+                    .sum();
+                let mut at = 0;
+                loop {
+                    let visible = screen.draw(&selected, at, &picked, Some(total))?;
+                    match key()? {
+                        b'y' | b'Y' if visible => break 'choose (preview, names),
+                        b'A' => at = (at + selected.len() - 1) % selected.len(),
+                        b'B' => at = (at + 1) % selected.len(),
+                        b'n' | b'N' | 8 | 127 => continue 'choose,
+                        27 | 3 | b'\r' | b'\n' => return Ok("已取消，未安装补全包".into()),
+                        _ => {}
+                    }
+                }
+            }
             _ => {}
         }
+    };
+    drop(screen);
+    if Index::load(dir)? != idx
+        || names.iter().any(|k| user(root, k) || !found(dirs, exts, k))
+        || install(root, dir, idx.clone(), "install", options(&names, true))? != preview
+    {
+        return Err("选项已变化，请重新运行 recommend --select".into());
     }
-    let options = |dry| Options {
-        names: picked.iter().cloned().collect(),
+    install(root, dir, idx, "install", options(&names, false))?;
+    Ok(format!(
+        "已安装 {} 个补全包  {}",
+        names.len(),
+        names.join("  ")
+    ))
+}
+
+fn options(names: &[String], dry: bool) -> Options {
+    Options {
+        names: names.to_vec(),
         yes: true,
         new_only: true,
         dry,
         ..Default::default()
-    };
-    let preview = install(root, dir, idx.clone(), "install", options(true))?;
-    let total: usize = choices
-        .iter()
-        .filter(|i| {
-            picked.contains(&i.m.name)
-                && !read(&dir.join(&i.hash), LIMIT).is_ok_and(|s| digest(s.as_bytes()) == i.hash)
-        })
-        .map(|i| i.size)
-        .sum();
-    eprintln!(
-        "\n{preview}\nTotal download {total} B disk +{total} B (package data). Install? [y/N]"
-    );
-    if !matches!(key()?, b'y' | b'Y') {
-        return Ok("cancelled".into());
     }
-    if Index::load(dir)? != idx
-        || picked
-            .iter()
-            .any(|k| user(root, k) || !found(&dirs, &exts, k))
-        || install(root, dir, idx.clone(), "install", options(true))? != preview
-    {
-        return Err("selection changed, rerun recommend --select to confirm".into());
-    }
-    install(root, dir, idx, "install", options(false))
 }
-
 #[cfg(windows)]
 fn key() -> Result<u8> {
     extern "C" {
@@ -267,5 +501,20 @@ fn key() -> Result<u8> {
         }
         libc::tcsetattr(0, libc::TCSANOW, &old);
         Ok(c)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compact_report_and_menu_width() {
+        let groups = BTreeMap::from([("常用工具", vec!["bat", "rg", "ssh"])]);
+        let text = summary(&groups, 3, 22);
+        assert!(text.contains("bat  rg\n              ssh"));
+        assert!(!text.contains("PATH"));
+        assert_eq!(clip("a中e\u{301}文", 4), "a中e\u{301}");
+        assert_eq!(clip("a\r\n中\x1b", 3), "a中");
     }
 }
