@@ -52,6 +52,7 @@ options:
   --doctor [--json]  report the native environment without launching programs
   --json             emit JSON output for --check=read-only
   --applets          list built-in commands (coreutils/grep/sed/find/xargs)
+                     In fsh, use help NAME or NAME --help. Use help -s NAME for syntax.
   --doctor --tools   list migration tools and their sources
   --completions query|explain  inspect literal static completions without startup files
   --version          print version

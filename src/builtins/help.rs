@@ -5,7 +5,7 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
     Some(match name {
         "help" => ("[-s] [--] [name ...]",
             "List builtins and applets, or show help for exact topic names.\n\
-             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1."),
+             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1.\n内置工具可用 help grep 或 grep --help 查看示例，用 help -s grep 只看用法。\n-h 在部分工具中另有含义，如 ls -h 显示易读的文件大小。"),
         "cd" => ("[-L|-P] [--] [dir]",
             "Change directory. Use HOME with no argument or cd - for OLDPWD.\n\
              -L follows the logical path. -P resolves the physical path."),
@@ -152,6 +152,8 @@ pub(super) fn run(sh: &Shell, mut args: &[String], io: &Io) -> i32 {
                 io.out(detail);
                 io.out("\n");
             }
+        } else if let Some(code) = crate::applets::help::show(name, short, io) {
+            if code != 0 { return code; }
         } else {
             sh.errf(io, format_args!("help: no help topics match '{}'", name));
             status = 1;

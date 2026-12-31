@@ -11713,3 +11713,48 @@ set +o nolog; show"#;
         assert_eq!(trace.matches(&format!("echo {item}")).count(), 1, "{trace}");
     }
 }
+
+#[test]
+fn applet_help_dispatch_and_short_flags() {
+    let w = Work::new();
+    let run = |script: &str, child: bool| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_flash-sh"));
+        cmd.args(["--noprofile", "--norc", "-ec", script])
+            .env_remove("FLASH_SH_APPLET")
+            .env_remove("FLASH_SH_NO_INPROC")
+            .env("FLASH_SH_JQ", "builtin")
+            .env("PATH", "")
+            .current_dir(&w.0);
+        if child {
+            cmd.env("FLASH_SH_NO_INPROC", "1");
+        }
+        let out = cmd.output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty(), "{script}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let list = run("help", false);
+    let names = list.split_once("\napplets: ").unwrap().1.split_whitespace();
+    for name in names {
+        let full = run(&format!("help {name}"), false);
+        assert!(full.starts_with(&format!("Usage: {name}")) && full.contains("\n示例\n"), "{name}");
+        assert_eq!(run(&format!("help -s {name}"), false),
+            format!("{name}: {}\n", full.lines().next().unwrap().strip_prefix("Usage: ").unwrap()));
+        for child in [false, true] {
+            let limit = if name == "yes" { " | head -n 20" } else { "" };
+            assert_eq!(run(&format!("{name} --help{limit}"), child), full, "{name} child={child}");
+            if !matches!(name, "ls" | "du" | "sort" | "grep" | "egrep" | "fgrep" | "od" | "touch" | "nl") {
+                assert_eq!(run(&format!("{name} -h{limit}"), child), full, "{name} child={child}");
+            }
+        }
+    }
+    assert_eq!(fs::read_dir(&w.0).unwrap().count(), 0);
+    w.write("--help", "needle\n");
+    w.write("a", "needle\n");
+    for child in [false, true] {
+        assert_eq!(run("cat -- --help", child), "needle\n");
+        assert_eq!(run("grep -h needle a a", child), "needle\nneedle\n");
+        assert_eq!(run("printf '2M\\n3K\\n' | sort -h", child), "3K\n2M\n");
+        assert_eq!(run("printf x | sed -h | head -n 1 > out; cat out", child), "Usage: sed [选项] '脚本' [文件...]\n");
+        assert_eq!(run("printf '%s\\n' -h --help", child), "-h\n--help\n");
+    }
+}

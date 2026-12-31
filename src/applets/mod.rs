@@ -7,6 +7,7 @@ pub mod diff;
 pub mod find;
 pub mod fs_ops;
 pub mod grep;
+pub(crate) mod help;
 pub mod jq;
 pub mod metadata;
 pub mod sed;

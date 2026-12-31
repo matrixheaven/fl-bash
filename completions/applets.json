@@ -11,7 +11,9 @@
       {"name": "-e", "repeatable": true, "takes": "text"},
       "--posix",
       "--traditional",
-      {"name": "--version", "description": "显示版本"}
+      {"name": "--version", "description": "显示版本"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -24,14 +26,16 @@
       "-i",
       "--ignore-garbage",
       {"name": "-w", "takes": "text"},
-      {"name": "--wrap", "takes": "text"}
+      {"name": "--wrap", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "basename",
     "files": "paths",
-    "options": ["-a", "--multiple", {"name": "-s", "takes": "text"}, {"name": "--suffix", "takes": "text"}, "-z", "--zero"]
+    "options": ["-a", "--multiple", {"name": "-s", "takes": "text"}, {"name": "--suffix", "takes": "text"}, "-z", "--zero", {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -52,14 +56,16 @@
       "--show-all",
       "--show-ends",
       "--show-tabs",
-      "--squeeze-blank"
+      "--squeeze-blank",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "chmod",
     "files": "paths",
-    "options": [{"name": "--help", "description": "显示帮助"}],
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}],
     "positions": ["+x", "u+x", "a+x", "a+w", "a-w", "444", "666"]
   },
   {
@@ -74,7 +80,9 @@
       "-s",
       {"name": "--bytes", "takes": "text"},
       "--silent",
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -89,7 +97,9 @@
       "--total",
       "--check-order",
       "--nocheck-order",
-      {"name": "--output-delimiter", "takes": "text"}
+      {"name": "--output-delimiter", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -117,7 +127,9 @@
       "--parents",
       {"name": "--recursive", "description": "递归处理"},
       {"name": "--target-directory", "takes": "directory"},
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["-f", "-i", "-n"]]
   },
@@ -138,7 +150,9 @@
       {"name": "--fields", "takes": "text"},
       "--complement",
       {"name": "--output-delimiter", "takes": "text"},
-      "--zero-terminated"
+      "--zero-terminated",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -157,7 +171,8 @@
       "--mixed",
       "--absolute",
       "--path",
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["-u", "-m", "-w"], ["--unix", "--windows", "--mixed"]]
   },
@@ -174,7 +189,8 @@
       {"name": "--file", "takes": "file"},
       {"name": "--reference", "takes": "file"},
       "--utc",
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -194,16 +210,18 @@
       "--unified",
       "--ignore-case",
       "--ignore-all-space",
-      {"name": "--label", "repeatable": true, "takes": "text"}
+      {"name": "--label", "repeatable": true, "takes": "text"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
-  {"schema": 1, "command": "dirname", "files": "paths", "options": ["-z", "--zero"]},
+  {"schema": 1, "command": "dirname", "files": "paths", "options": ["-z", "--zero", {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
   {
     "schema": 1,
     "command": "dos2unix",
     "aliases": ["unix2dos"],
     "files": "paths",
-    "options": [{"name": "--stdout", "description": "写入标准输出"}, {"name": "--help", "description": "显示帮助"}]
+    "options": [{"name": "--stdout", "description": "写入标准输出"}, {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -214,7 +232,7 @@
       "-b",
       "-c",
       {"name": "-d", "takes": "text"},
-      "-h",
+      {"name": "-h", "description": "用易读单位显示大小"},
       "-k",
       "-s",
       "-0",
@@ -223,7 +241,8 @@
       "--human-readable",
       {"name": "--max-depth", "takes": "text"},
       "--summarize",
-      {"name": "--exclude", "repeatable": true, "takes": "text"}
+      {"name": "--exclude", "repeatable": true, "takes": "text"},
+      {"name": "--help", "description": "显示帮助"}
     ]
   },
   {
@@ -243,7 +262,7 @@
       "-R",
       "-c",
       "-H",
-      "-h",
+      {"name": "-h", "description": "隐藏文件名"},
       "-l",
       "-L",
       "-o",
@@ -275,7 +294,8 @@
       "--files-without-match",
       "--invert-match",
       "--only-matching",
-      {"name": "--max-count", "takes": "text"}
+      {"name": "--max-count", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"}
     ],
     "exclusive": [["-E", "-F", "-G", "-P"]]
   },
@@ -291,7 +311,9 @@
       "--ignore-environment",
       {"name": "--unset", "repeatable": true, "takes": "text"},
       {"name": "--chdir", "takes": "directory"},
-      "--null"
+      "--null",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -301,16 +323,17 @@
     "options": [
       {"name": "-v", "takes": "text", "description": "列出格式中的变量名"},
       {"name": "--variables", "takes": "text", "description": "列出变量名"},
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "expand",
     "files": "paths",
-    "options": ["-i", {"name": "-t", "takes": "text"}, "--initial", {"name": "--tabs", "takes": "text"}]
+    "options": ["-i", {"name": "-t", "takes": "text"}, "--initial", {"name": "--tabs", "takes": "text"}, {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
-  {"schema": 1, "command": "expr", "files": "never"},
+  {"schema": 1, "command": "expr", "files": "never", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
   {
     "schema": 1,
     "command": "find",
@@ -328,14 +351,16 @@
       {"name": "-ipath", "takes": "text", "repeatable": true},
       "-empty",
       {"name": "-mtime", "takes": "text", "repeatable": true},
-      {"name": "-newer", "takes": "file", "repeatable": true}
+      {"name": "-newer", "takes": "file", "repeatable": true},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "fold",
     "files": "paths",
-    "options": ["-b", "-s", {"name": "-w", "takes": "text"}, "--bytes", "--spaces", {"name": "--width", "takes": "text"}]
+    "options": ["-b", "-s", {"name": "-w", "takes": "text"}, "--bytes", "--spaces", {"name": "--width", "takes": "text"}, {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -348,7 +373,8 @@
       {"name": "--stdout", "description": "写入标准输出"},
       {"name": "--keep", "description": "保留输入文件"},
       "--test",
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -377,7 +403,8 @@
       "-5",
       "-6",
       "-7",
-      "-8"
+      "-8",
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9", "--fast", "--best"]]
   },
@@ -395,11 +422,13 @@
       {"name": "--lines", "takes": "text", "description": "指定行数"},
       {"name": "--quiet", "description": "减少输出"},
       {"name": "--verbose", "description": "显示详细信息"},
-      "--zero-terminated"
+      "--zero-terminated",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["--quiet", "-v"]]
   },
-  {"schema": 1, "command": "hostname", "files": "never", "options": [{"name": "--help", "description": "显示帮助"}]},
+  {"schema": 1, "command": "hostname", "files": "never", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
   {
     "schema": 1,
     "command": "install",
@@ -409,7 +438,8 @@
       {"name": "-m", "takes": "text"},
       "--directory",
       {"name": "--mode", "takes": "text"},
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -428,7 +458,9 @@
       {"name": "-v", "repeatable": true, "takes": "text"},
       "-z",
       "--ignore-case",
-      "--header"
+      "--header",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -452,7 +484,9 @@
       "--join-output",
       "--raw-input",
       "--sort-keys",
-      "--exit-status"
+      "--exit-status",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -472,7 +506,9 @@
       "--relative",
       "--symbolic",
       {"name": "--target-directory", "takes": "directory"},
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["-f", "-i", "-n"]]
   },
@@ -486,7 +522,7 @@
       "-A",
       "-d",
       "-F",
-      "-h",
+      {"name": "-h", "description": "用易读单位显示大小"},
       "-i",
       "-l",
       "-R",
@@ -500,7 +536,8 @@
       "--human-readable",
       {"name": "--recursive", "description": "递归处理"},
       "--reverse",
-      {"name": "--color", "values": ["always", "auto", "never"], "attached": true}
+      {"name": "--color", "values": ["always", "auto", "never"], "attached": true},
+      {"name": "--help", "description": "显示帮助"}
     ]
   },
   {
@@ -520,7 +557,9 @@
       {"name": "--quiet", "description": "减少输出"},
       "--status",
       "--strict",
-      "--zero"
+      "--zero",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -533,7 +572,9 @@
       "-v",
       {"name": "--mode", "takes": "text"},
       "--parents",
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -548,7 +589,9 @@
       "--directory",
       {"name": "--dry-run", "description": "预览操作"},
       {"name": "--quiet", "description": "减少输出"},
-      {"name": "--suffix", "takes": "text"}
+      {"name": "--suffix", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -568,7 +611,9 @@
       "--interactive",
       "--no-clobber",
       {"name": "--target-directory", "takes": "directory"},
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["-f", "-i", "-n"]]
   },
@@ -584,10 +629,12 @@
       {"name": "-w", "takes": "text"},
       {"name": "--body-numbering", "takes": "text"},
       {"name": "--number-format", "values": ["ln", "rn", "rz"]},
-      {"name": "--number-width", "takes": "text"}
+      {"name": "--number-width", "takes": "text"},
+      {"name": "-h", "description": "设置页眉编号方式", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"}
     ]
   },
-  {"schema": 1, "command": "nohup", "files": "paths", "options": [{"name": "--help", "description": "显示帮助"}]},
+  {"schema": 1, "command": "nohup", "files": "paths", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
   {
     "schema": 1,
     "command": "nproc",
@@ -596,7 +643,8 @@
       {"name": "--all", "description": "包含所有项目"},
       {"name": "--ignore", "values": ["0", "1", "2", "4"], "description": "忽略指定数量的处理器"},
       {"name": "--help", "description": "显示帮助"},
-      {"name": "--version", "description": "显示版本"}
+      {"name": "--version", "description": "显示版本"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -612,7 +660,9 @@
       "-x",
       {"name": "--endian", "values": ["big", "little"]},
       {"name": "--format", "repeatable": true, "takes": "text", "description": "选择输出格式"},
-      {"name": "--read-bytes", "takes": "text"}
+      {"name": "--read-bytes", "takes": "text"},
+      {"name": "-h", "description": "按双字节十六进制显示"},
+      {"name": "--help", "description": "显示帮助"}
     ]
   },
   {
@@ -625,10 +675,12 @@
       "-z",
       {"name": "--delimiters", "takes": "text"},
       "--serial",
-      "--zero-terminated"
+      "--zero-terminated",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
-  {"schema": 1, "command": "printenv", "files": "never", "options": ["-0", "--null"]},
+  {"schema": 1, "command": "printenv", "files": "never", "options": ["-0", "--null", {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
   {
     "schema": 1,
     "command": "readlink",
@@ -644,7 +696,9 @@
       "--canonicalize-existing",
       "--canonicalize-missing",
       "--no-newline",
-      "--zero"
+      "--zero",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -662,11 +716,13 @@
       {"name": "--relative-to", "takes": "file"},
       {"name": "--relative-base", "takes": "file"},
       "--logical",
-      "--physical"
+      "--physical",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["-L", "-P"], ["--logical", "--physical"]]
   },
-  {"schema": 1, "command": "rev", "files": "paths", "options": [{"name": "--help", "description": "显示帮助"}]},
+  {"schema": 1, "command": "rev", "files": "paths", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
   {
     "schema": 1,
     "command": "rm",
@@ -683,14 +739,16 @@
       {"name": "--force", "description": "强制操作"},
       "--interactive",
       {"name": "--recursive", "description": "递归处理"},
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "rmdir",
     "files": "paths",
-    "options": ["-p", "-v", "--parents", {"name": "--verbose", "description": "显示详细信息"}, "--ignore-fail-on-non-empty"]
+    "options": ["-p", "-v", "--parents", {"name": "--verbose", "description": "显示详细信息"}, "--ignore-fail-on-non-empty", {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -712,7 +770,8 @@
       {"name": "--help", "description": "显示帮助"},
       "--separate",
       "-u",
-      "--unbuffered"
+      "--unbuffered",
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -725,7 +784,9 @@
       "-w",
       {"name": "--format", "takes": "text", "description": "选择输出格式"},
       {"name": "--separator", "takes": "text"},
-      "--equal-width"
+      "--equal-width",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -743,14 +804,16 @@
       {"name": "--input-range", "takes": "text"},
       {"name": "--head-count", "takes": "text"},
       {"name": "--output", "takes": "file"},
-      "--repeat"
+      "--repeat",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "sleep",
     "files": "never",
-    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}]
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -762,7 +825,7 @@
       "-d",
       "-f",
       "-g",
-      "-h",
+      {"name": "-h", "description": "按带单位的数值排序"},
       {"name": "-k", "repeatable": true, "takes": "text"},
       "-m",
       "-n",
@@ -779,7 +842,8 @@
       {"name": "--output", "takes": "file"},
       {"name": "--field-separator", "takes": "text"},
       "--human-numeric-sort",
-      "--version-sort"
+      "--version-sort",
+      {"name": "--help", "description": "显示帮助"}
     ]
   },
   {
@@ -794,7 +858,9 @@
       "-x",
       {"name": "--bytes", "takes": "text"},
       {"name": "--lines", "takes": "text", "description": "指定行数"},
-      {"name": "--additional-suffix", "takes": "text"}
+      {"name": "--additional-suffix", "takes": "text"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -806,14 +872,15 @@
       {"name": "-c", "takes": "text"},
       "--dereference",
       {"name": "--format", "takes": "text", "description": "选择输出格式"},
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "tac",
     "files": "paths",
-    "options": ["-b", "-r", {"name": "-s", "takes": "text"}, "--before", "--regex", {"name": "--separator", "takes": "text"}]
+    "options": ["-b", "-r", {"name": "-s", "takes": "text"}, "--before", "--regex", {"name": "--separator", "takes": "text"}, {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -833,7 +900,9 @@
       "--retry",
       {"name": "--quiet", "description": "减少输出"},
       {"name": "--verbose", "description": "显示详细信息"},
-      "--zero-terminated"
+      "--zero-terminated",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ],
     "exclusive": [["--quiet", "-v"]]
   },
@@ -841,7 +910,7 @@
     "schema": 1,
     "command": "tee",
     "files": "paths",
-    "options": ["-a", "-i", "-p", "--append", "--ignore-interrupts"]
+    "options": ["-a", "-i", "-p", "--append", "--ignore-interrupts", {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -853,7 +922,9 @@
       {"name": "--signal", "takes": "text"},
       {"name": "--kill-after", "takes": "text"},
       "--preserve-status",
-      {"name": "--verbose", "description": "显示详细信息"}
+      {"name": "--verbose", "description": "显示详细信息"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -869,14 +940,16 @@
       {"name": "-t", "takes": "text"},
       {"name": "--date", "takes": "text"},
       "--no-create",
-      {"name": "--reference", "takes": "file"}
+      {"name": "--reference", "takes": "file"},
+      {"name": "-h", "description": "不跟随符号链接"},
+      {"name": "--help", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "tr",
     "files": "never",
-    "options": ["-c", "-d", "-s", "-t", "--complement", "--delete", "--squeeze-repeats", "--truncate-set1"]
+    "options": ["-c", "-d", "-s", "-t", "--complement", "--delete", "--squeeze-repeats", "--truncate-set1", {"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -894,7 +967,8 @@
       "--nodename",
       "--kernel-release",
       "--kernel-name",
-      {"name": "--help", "description": "显示帮助"}
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -913,7 +987,9 @@
       "--count",
       "--repeated",
       "--ignore-case",
-      "--unique"
+      "--unique",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
@@ -931,14 +1007,16 @@
       "--chars",
       "--words",
       "--max-line-length",
-      {"name": "--files0-from", "takes": "file"}
+      {"name": "--files0-from", "takes": "file"},
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
   {
     "schema": 1,
     "command": "whoami",
     "files": "never",
-    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}]
+    "options": [{"name": "--help", "description": "显示帮助"}, {"name": "--version", "description": "显示版本"}, {"name": "-h", "description": "显示帮助"}]
   },
   {
     "schema": 1,
@@ -961,8 +1039,10 @@
       {"name": "--max-procs", "takes": "text"},
       "--null",
       "--no-run-if-empty",
-      "--verbose"
+      "--verbose",
+      {"name": "--help", "description": "显示帮助"},
+      {"name": "-h", "description": "显示帮助"}
     ]
   },
-  {"schema": 1, "command": "yes", "files": "never"}
+  {"schema": 1, "command": "yes", "files": "never", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]}
 ]

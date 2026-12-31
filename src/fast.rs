@@ -130,6 +130,9 @@ pub fn is_stateless_applet(name: &str, args: &[String]) -> bool {
 /// Run a stateless built-in applet without needing a `&Shell` reference.
 pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io) -> Option<i32> {
     let args = &argv[1..];
+    if crate::applets::help::requested(&argv[0], args) {
+        return crate::applets::help::show(&argv[0], false, io);
+    }
     match argv[0].as_str() {
         "rev" | "dos2unix" | "unix2dos" => Some(crate::applets::workflow::run(&argv[0], args, io, cwd)),
         "hostname" => Some(crate::applets::workflow::hostname(args, io)),
@@ -316,6 +319,9 @@ pub fn try_run(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io)
 }
 fn try_run_inner(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
     let args = &argv[1..];
+    if crate::applets::help::requested(&argv[0], args) {
+        return crate::applets::help::show(&argv[0], false, io);
+    }
     match argv[0].as_str() {
         "sleep" if crate::jobs::current().is_some_and(|job| job.cooperative || job.wait_for_foreground_input) => {
             Some(sys_ops::sleep_cmd(args, io))

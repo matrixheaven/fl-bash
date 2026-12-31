@@ -150,6 +150,19 @@ Copy-Item .\target\release\flash-sh.exe .\target\release\fsh.exe
 
 当前覆盖范围、复跑命令及未验证的终端场景见 [v1.3 验收记录](./docs/ROADMAP-v1.0.md#v13-acceptance)。另见 [v1.4 兼容矩阵](./docs/ROADMAP-v1.0.md#v14)中的 Readline 键位、可编程补全和作业控制限制。
 
+### 查看内置工具的用法
+
+在 fsh 中输入 `help` 查看命令清单。以下命令可直接在 fsh 提示符下运行。
+
+```bash
+grep --help    # 查看用途、参数和示例
+cp -h          # 没有冲突时，-h 也能查看帮助
+help jq        # 即使装了外部 jq，也能查内置版
+help -s sed    # 只显示一行用法
+```
+
+帮助参数单独使用。`ls`、`du`、`sort`、`grep`、`egrep`、`fgrep`、`touch`、`nl`、`od` 保留原有的 `-h` 含义，请用 `--help` 查看说明。在 PowerShell 中可以运行 `fsh -c 'help grep'`。
+
 ### 上游预编译二进制（Windows x64）
 
 [上游 Releases](https://github.com/LarryE135/fl-bash/releases) 提供 `flash-sh.exe`、Windows x64 压缩包和 MCP 包。要使用本仓库的修复，请按上面的步骤从源码构建。下载上游二进制后可用 `SHA256SUMS.txt` 核对文件。

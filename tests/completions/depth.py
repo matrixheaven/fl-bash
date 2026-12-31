@@ -77,6 +77,12 @@ with tempfile.TemporaryDirectory() as tmp:
     for group in ("shell", "applets"):
         for r in json.loads((ROOT / "completions" / (group + ".json")).read_text(encoding="utf8")):
             for cmd in [r["command"], *r.get("aliases", [])]:
+                if group == "applets":
+                    assert "--help" in query(cmd + " --hel")["candidates"], cmd
+                    assert "-h" in query(cmd + " -h")["candidates"], cmd
+                    flags = {o["name"]: o.get("description") for o in r["options"] if isinstance(o, dict)}
+                    reserved = cmd in "du ls sort grep egrep fgrep nl od touch".split()
+                    assert flags["-h"] and (flags["-h"] == flags["--help"]) == (not reserved), cmd
                 base = query(cmd+" ")
                 assert base["candidates"] == sorted(r.get("positions", [])), (cmd, base)
                 for opt in r.get("options", []):

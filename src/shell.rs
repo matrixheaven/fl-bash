@@ -2827,6 +2827,7 @@ impl Shell {
     /// Run a single pure in-memory pipeline stage (`&[u8]` -> `Vec<u8>`) without OS pipes or threads.
     /// Returns `None` if the applet or its arguments require files, external env, or fallback.
     pub fn try_run_in_mem_stage(&self, name: &str, args: &[String], input: &[u8], io: &Io) -> Option<(Vec<u8>, i32)> {
+        if crate::applets::help::requested(name, args) { return None; }
         if self.opts.strip_data_cr() && matches!(name, "awk" | "gawk" | "sed")
             && input.contains(&b'\r') { return None; }
         let ctx = crate::fast::applet_ctx(self, name, &[]);
@@ -7078,7 +7079,9 @@ impl Shell {
             }
         }
         let name = argv[0].as_str();
-        let res = if applet && name == "timeout" {
+        let res = if applet && name == "timeout" && crate::applets::help::requested(name, &argv[1..]) {
+            Ok(crate::applets::help::show(name, false, io).unwrap_or(1))
+        } else if applet && name == "timeout" {
             Ok(crate::timeout::run(self, argv, temps, io))
         } else if applet && crate::fast::enabled()
             && temps.iter().all(|(k, _)| {
