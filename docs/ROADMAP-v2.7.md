@@ -4,11 +4,11 @@
 
 **Shell 单文件，工具独立安装。** [fsh](https://github.com/matrixheaven/fsh) 负责解释和执行脚本，[fsh-tools](https://github.com/matrixheaven/fsh-tools) 维护可选程序，[fsh-completions](https://github.com/matrixheaven/fsh-completions) 继续分发补全规则。
 
-2.7 是路线图编号。已勾选项见[第一批验证与迁移](WINDOWS-INTEROP-v2.7.md)和[第二批复核报告](compat/option-review-v2.7.md)。产品版本以 [Cargo.toml](../Cargo.toml) 和实际运行的 `fsh --version` 为准。第三批交付本地安装包，未发布正式版。
+**当前源码版本为 `2.7.0`。** 2027-01-01，fsh 与 fsh-tools 在前次验收后同步升级版本号，用于本机安装。本次未运行 CI，未发布 GitHub Release。可对照 [Cargo.toml](../Cargo.toml) 和 `fsh --version` 确认实际版本。早期结果见[第一批验证与迁移](WINDOWS-INTEROP-v2.7.md)和[第二批复核报告](compat/option-review-v2.7.md)。
 
 ## 本轮进度
 
-[同一候选的验收与发布决定](VERIFICATION-v2.7.md) · [版本核对和回退](PRODUCT-v2.7.md)。2027-01-01 在 Windows x64 冻结核心 `6b0e4960`、工具 `1fa09e59`、安装器 `17fc4003`。**新增 33 项中 31 项有结论，2 项保留待验。** S206 缺允许创建符号链接的 Windows 成功分支。S217 已完成导出和同机跨目录复装，缺第二台机器的复验。Linux 只做交叉检查。S223 勾选表示测量完成，超预算仍阻止正式发布。
+[前次候选的验收与发布决定](VERIFICATION-v2.7.md) · [版本核对和回退](PRODUCT-v2.7.md)。下表记录 2027-01-01 在 Windows x64 冻结的 `2.3.0` 构建，核心 `6b0e4960`、工具 `1fa09e59`、安装器 `17fc4003`。**新增 33 项中 31 项有结论，2 项保留待验。** S206 缺允许创建符号链接的 Windows 成功分支。S217 已完成导出和同机跨目录复装，缺第二台机器的复验。Linux 只做交叉检查。S223 勾选表示测量完成，超预算仍阻止正式发布。
 
 | 批次 | 进度 | 本轮结果与证据 |
 |---|---:|---|

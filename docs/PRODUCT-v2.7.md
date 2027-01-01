@@ -4,7 +4,9 @@
 
 ## 我运行的是哪一份
 
-在 PowerShell 中执行。`Get-Command` 第一项还可能是别名或函数。下方另外定位第一个应用程序，用绝对路径核对它。正式压缩包 v2.0.0 沿用旧布局。当前源码版本 2.3.0，2.7 表示开发计划。不同日期的开发版可能有相同的版本号。
+fsh 和 fsh-tools 的当前源码版本均为 `2.7.0`，可在本机生成安装包。GitHub 上的正式压缩包 v2.0.0 沿用旧布局。[Roadmap 2.7 验收报告](VERIFICATION-v2.7.md)记录的是升级版本号之前冻结的 `2.3.0` 构建。
+
+在 PowerShell 中运行下列命令。`Get-Command` 第一项可能是别名或函数，因此还要定位第一个应用程序，用绝对路径核对版本和文件摘要。若仍显示旧版本，检查 PATH 中各安装目录的顺序并重新打开终端。
 
 ~~~powershell
 Get-Command fsh -All | Select-Object CommandType, Source, Version
@@ -71,6 +73,6 @@ fsh --completions recommend --details
 | 时间和构建 | 运行环境与方法 | 记录 |
 |---|---|---|
 | 2027-01-01，第四批 `6ab5c2d` | Windows x64 MSVC，release 文件字节，匿名管道，预热后 11 次中位 | [核心 2,860,544 字节](ARCHITECTURE-v2.7.md) |
-| 2027-01-01，核心 `6b0e4960` | Windows x64，系统和独立 ConPTY 计到输出管道，另测 WT 和 VS Code 可见帧 | [五宿主记录](TERMINAL-v2.7.md) · [非交互数据](compat/noninteractive-v2.7.md) |
+| 2027-01-01，2.3.0 核心 `6b0e4960` | Windows x64，系统和独立 ConPTY 计到输出管道，另测 WT 和 VS Code 可见帧 | [五宿主记录](TERMINAL-v2.7.md) · [非交互数据](compat/noninteractive-v2.7.md) |
 
 历史基线有自己的提交、口径和适用范围。缺少完整构建信息的早期数字仅保留在[归档](compat/README.md)，不用于承诺当前性能。

@@ -10,7 +10,7 @@ A Windows-first Bash-compatible shell in Rust for interactive sessions, scripts,
 | What you need | Version and documentation |
 |---|---|
 | Published Windows x64 archive | [v2.0.0](https://github.com/matrixheaven/fsh/releases/tag/v2.0.0) uses the [original layout](docs/RELEASE_CANDIDATE.md) |
-| Development source | Cargo `2.3.0`. [Setup, tool selection and removal](docs/SETUP.md) · [Migration and rollback](docs/PRODUCT-v2.7.md) |
+| Current source | Build and install fsh and fsh-tools `2.7.0` locally. This version has no GitHub release yet. [Setup, tool selection and removal](docs/SETUP.md) · [Migration and rollback](docs/PRODUCT-v2.7.md) |
 | Development milestones | [Roadmap 2.7](docs/ROADMAP-v2.7.md) · [Previous plans](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) |
 | Commands and completion | [fsh-tools](https://github.com/matrixheaven/fsh-tools) provides executables. The shell ships [built-in rules](completions/README.md). The independent [catalog-2](https://github.com/matrixheaven/fsh-completions) offers 200 optional rule packages |
 

@@ -23,7 +23,7 @@ Get-Command fsh -All
 fsh -c 'type -a awk find sort timeout'
 ~~~
 
-旧版 fl-bash 若排在前面，输入 fsh 仍会启动旧版本。确认新程序可用后，调整两项顺序或按原方式卸载旧版本。安装器不会自动接管旧安装。Windows 系统目录通常在用户 PATH 前面。如需优先使用工具仓的 find、sort 和 timeout，可在 ~/.fshrc 中按实际位置设置顺序。
+旧版 fl-bash 若排在前面，输入 fsh 仍会启动旧版本。确认新程序可用后，调整两项顺序或按原方式卸载旧版本。安装器不会自动接管旧安装。Windows 系统目录通常在用户 PATH 前面。如需优先使用工具仓的 expand、find、hostname、sort、timeout 和 whoami，可在 ~/.fshrc 中按实际位置设置顺序。
 
 ~~~bash
 export PATH="/c/my-tools:$HOME/AppData/Local/Programs/fsh/bin:$PATH"
@@ -72,7 +72,7 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout b11aae9b417faabe6581cacc4042e29d03048edc
+git -C ../fsh-tools checkout 8ea17cfd7e25fc56e949d9171f010a9e3710615c
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
 python ../fsh-tools/build.py --stage-shell target/release/flash-sh.exe
@@ -84,4 +84,22 @@ python tests/jq/run.py target/release/flash-sh.exe --expected-only
 python tests/windows/interop_v23.py target/release/flash-sh.exe
 ~~~
 
-若 makensis.exe 不在 PATH，向两个 PowerShell 脚本传入 `-MakeNSIS` 和完整路径。测试版安装器将注册表操作重定向到随机测试子键。本地安装包未签名，NSIS 3.13 对 setup.exe 文件名报告 Windows 兼容性加载警告。发布前需复核签名和加载行为。见 [2.7 验收记录](ROADMAP-v2.7.md#resolver)。
+若 makensis.exe 不在 PATH，向两个 PowerShell 脚本传入 `-MakeNSIS` 和完整路径。测试版安装器将注册表操作重定向到随机测试子键。默认构建不签名。NSIS 3.13 对 setup.exe 文件名报告 Windows 兼容性加载警告。发布前需复核签名和加载行为。见 [2.7 验收记录](ROADMAP-v2.7.md#resolver)。
+
+## 本地 Authenticode 签名
+
+在 PowerShell 7 中显式指定当前用户个人证书库里已有的代码签名证书和 Windows SDK 的 `signtool.exe`。用证书指纹选择签名身份，文件摘要使用 SHA-256。请核对 SDK 及构建输入的来源。私钥由 Windows 证书提供程序管理，脚本不读取密码或导出密钥。
+
+~~~powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
+  Select-Object Subject, Thumbprint, NotAfter, HasPrivateKey
+# $thumb 为核对过的指纹，$sdkSign 和 $makeNSIS 为工具的绝对路径
+./packaging/build-setup.ps1 -MakeNSIS $makeNSIS -SignTool $sdkSign -SigningThumbprint $thumb
+Get-AuthenticodeSignature ./target/release/setup.exe |
+  Format-List Status, StatusMessage, SignerCertificate
+Get-FileHash ./target/release/setup.exe -Algorithm SHA256
+~~~
+
+构建脚本先签暂存目录里的 fsh、共享工具镜像及安装辅助程序。NSIS 生成卸载器时完成其签名，最后签安装包。`target/release/fsh.exe` 与安装目录的 fsh.exe 一致。Cargo 原始输出 `flash-sh.exe` 和工具仓的原始构建文件保持不变。注册表沙箱测试不使用签名密钥。
+
+本地签名未请求时间戳。使用自签名证书时，Windows 可能报告证书根不受信任或未知发布者。核对签名与已知证书的一致性只适用于本机测试，不代表公开发行所需的发布者身份验证。构建和安装均不修改受信任根。不应将个人密钥、证书口令或签名服务凭据提交到仓库。

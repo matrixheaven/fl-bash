@@ -4,6 +4,9 @@ SetCompressor /SOLID lzma
 !include MUI2.nsh
 !include FileFunc.nsh
 !include LogicLib.nsh
+!ifdef FSH_SIGNCERT
+!uninstfinalize '"${FSH_SIGNTOOL}" sign /fd SHA256 /sha1 ${FSH_SIGNCERT} "%1"' = 0
+!endif
 Name "fsh"
 VIProductVersion "${FSH_NUMERIC}"
 VIAddVersionKey "ProductName" "fsh"
