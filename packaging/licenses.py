@@ -36,6 +36,7 @@ def render(root, projects, check):
         "|---|---|---|---|---|",
     ]
     texts = defaultdict(list)
+    sources = []
     for key, p in sorted(packages.items()):
         name, version = key
         folder = Path(p["manifest_path"]).parent
@@ -58,12 +59,18 @@ def render(root, projects, check):
         if "Unicode-3.0" in p["license"]:
             text += "\n\n" + (folder / "LICENSE-UNICODE").read_text("utf8").strip()
         texts[text].append(f"{name} {version}")
-        table.append(
-            f"| {name} | {version} | {', '.join(owners[key])} | {p['license']} | {p['repository'] or p['homepage']} |"
-        )
+        upstream = p["repository"] or p["homepage"]
+        if not upstream:
+            raise SystemExit(f"Missing upstream URL for {name} {version}")
+        owner = ", ".join(owners[key])
+        table.append(f"| {name} | {version} | {owner} | {p['license']} | {upstream} |")
+        sources.append(f"{name} {version} [{owner}] {upstream}")
     body = [
         "Third-party licenses for " + ", ".join(k for k, _ in projects),
         f"{len(packages)} registry packages, including build and target-specific dependencies.",
+        "",
+        "Upstream sources by crate, version and consuming project",
+        *sources,
     ]
     for text, names in texts.items():
         body.extend(["", "=" * 78, "Used by: " + ", ".join(names), "-" * 78, text])

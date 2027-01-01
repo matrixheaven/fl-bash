@@ -34,6 +34,10 @@ awk --help
 
 非交互脚本和 standby 需由调用方传入有效 PATH。找不到命令时返回 127。旧的 FLASH_SH_TOOLS、FLASH_SH_JQ、FLASH_SH_NO_APPLETS 不再影响选择。诊断入口为 `fsh --doctor` 和 `fsh --doctor --json`。
 
+## 工具来源和许可
+
+安装目录中的 `NOTICE` 列出 fsh、fsh-tools 和原项目。新版 `THIRD_PARTY_LICENSE_TEXTS.txt` 可按 crate 名查看版本、使用方、上游地址、版权和许可正文，包含构建和其他平台依赖。旧安装包可对照相应源码版本的 [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)。[候选项目和性能复测](compat/tools-windows-v2.7.md)另列，候选不随安装包分发。
+
 ## 中文显示
 
 fsh 和配套工具向 Windows 控制台输出中文时使用 Unicode，无需运行 `chcp 65001`。工具会拼接跨缓冲区的 UTF-8 字符。遇到无效的 UTF-8 字节时，工具在控制台显示替换字符 `�`。管道和重定向文件保留原始输出字节。
@@ -78,7 +82,8 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout b044d405242a49210afb62f77526408f02aa0ea1
+git -C ../fsh-tools checkout 9f7007bac7488f0bf9917184bb31d5c73534344a
+python -B -X utf8 packaging/licenses.py --check
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
 python ../fsh-tools/build.py --stage-shell target/release/flash-sh.exe

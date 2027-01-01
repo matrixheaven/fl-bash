@@ -65,4 +65,4 @@ DSH 插件封装层（`fl-bash`，包含安全审批分类器、`StandbyPool` �
 
 ## 项目资料
 
-[安装、卸载与测试](docs/SETUP.md) · [补全配置](completions/README.md) · [兼容性历史](docs/compat/) · [性能测试](bench/) · [安全边界](SECURITY.md) · [MIT 许可](LICENSE) · [第三方声明](NOTICE)
+[安装、卸载与测试](docs/SETUP.md) · [补全配置](completions/README.md) · [兼容性历史](docs/compat/) · [性能测试](bench/) · [安全边界](SECURITY.md) · [MIT 许可](LICENSE) · [第三方声明](NOTICE) · [组件来源](THIRD_PARTY_LICENSES.md) · [工具性能与选型](docs/compat/tools-windows-v2.7.md)

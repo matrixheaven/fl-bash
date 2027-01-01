@@ -65,4 +65,4 @@ The DSH plugin wrapper (`fl-bash`, including the command approval classifier, `S
 
 ## Project resources
 
-[Setup and testing](docs/SETUP.md) · [Completion rules](completions/README.md) · [Compatibility history](docs/compat/) · [Benchmarks](bench/) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](NOTICE)
+[Setup and testing](docs/SETUP.md) · [Completion rules](completions/README.md) · [Compatibility history](docs/compat/) · [Benchmarks](bench/) · [Security](SECURITY.md) · [MIT license](LICENSE) · [Third-party notices](NOTICE) · [Component sources](THIRD_PARTY_LICENSES.md) · [Windows tool benchmarks and candidates](docs/compat/tools-windows-v2.7.md)

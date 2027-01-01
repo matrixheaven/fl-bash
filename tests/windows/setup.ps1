@@ -28,6 +28,12 @@ New-ItemProperty "$key\Environment" -Name Path -Value $initial -PropertyType Exp
 $oldPath = $env:PATH
 try {
     Invoke-Setup
+    foreach ($file in 'NOTICE','THIRD_PARTY_LICENSE_TEXTS.txt') {
+        Assert-Result ((Get-FileHash "$dir\$file").Hash -eq (Get-FileHash "$repo\$file").Hash) "incorrect installed $file"
+    }
+    $credits = Get-Content "$dir\THIRD_PARTY_LICENSE_TEXTS.txt" -Raw
+    Assert-Result ($credits.Contains('https://github.com/microsoft/windows-rs') -and
+        $credits.Contains('https://github.com/rust-lang/flate2-rs')) 'missing upstream credits'
     Assert-Result ((Read-TestPath) -ceq "$initial;$dir;$dir\bin") 'unexpected PATH'
     Assert-Result ((Get-ItemPropertyValue "$key\Apps" UninstallString) -eq ('"'+$dir+'\uninstall.exe"')) 'uninstall entry'
     $env:PATH = "$dir\bin"
