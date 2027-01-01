@@ -76,10 +76,24 @@ def generate(tools, stage, version):
         for k in ("source", "owner", "changes", "distribution", "native", "crates")
     ):
         raise ValueError("unversioned source")
+    expected = {"tools/less/less-710.tar.gz": "less"} if any(
+        g["payload"] == "less" for g in groups
+    ) else {}
+    credits = []
     for asset in registry["assets"]:
         validate_asset(asset, tools)
-        # Do not silently add a new redistributable without an install rule.
-        raise ValueError("supply a deployment rule for " + asset["path"])
+        command = expected.pop(asset["path"], None)
+        if not command or asset["kind"] != "port":
+            raise ValueError("supply a deployment rule for " + asset["path"])
+        if asset["revision"] != "710" or asset["notice"] != "tools/less/NOTICE":
+            raise ValueError("unexpected less version or notice")
+        credits.extend([
+            f"{command} | {asset['revision']} | {asset['owner']} | {asset['license']}",
+            asset["url"], asset["sha256"], asset["changes"], asset["source"],
+            asset["distribution"], (tools / asset["notice"]).read_text("utf8"),
+        ])
+    if expected:
+        raise ValueError("missing source and license for " + str(expected))
     for notice in ["NOTICE", "LICENSE", "THIRD_PARTY_LICENSE_TEXTS.txt"]:
         if not (stage / notice).read_text("utf8").strip():
             raise ValueError("empty " + notice)
@@ -138,7 +152,7 @@ def generate(tools, stage, version):
         extract.append(f'File "{file.name}"')
     for file, lines in [
         ("payloads.txt", commands),
-        ("SOURCES.txt", sources),
+        ("SOURCES.txt", sources + credits),
         ("commands.nsh", sections),
         ("sizes.nsh", sizes),
         ("restore.nsh", restore),

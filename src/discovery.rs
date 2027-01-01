@@ -198,7 +198,8 @@ pub(crate) fn tool(file: &Path) -> bool {
     let payload = match stem.as_str() {
         "base32" | "cksum" | "sha1sum" | "sha512sum" => "fsh-checks",
         "numfmt" | "unexpand" | "csplit" => "fsh-text",
-        "truncate" => {
+        "ps" | "df" | "free" => "fsh-system",
+        "truncate" | "less" => {
             #[cfg(windows)]
             return local(file).is_some() && compatible(file);
             #[cfg(not(windows))]

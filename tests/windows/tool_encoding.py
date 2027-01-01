@@ -111,6 +111,12 @@ def cases(exe, tools, root, env, language, all_tools):
             names = set(listing.read_text("ascii").split())
         assert names == installed, names ^ installed
         for name in sorted(names):
+            if name == "less":
+                # Upstream --help opens an interactive pager on a terminal.
+                page = subprocess.check_output([tools / "less.exe", "--version"], env=env).decode()
+                assert page.startswith("less 710 ")
+                checks.append((shell + ["less --version"], 0, page))
+                continue
             _, page = help_page(name, "--help")
             checks.append((shell + [name + " --help"], 0, page))
     return checks

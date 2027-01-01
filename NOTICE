@@ -12,3 +12,8 @@ Cargo.lock files for each component's resolved dependencies.
 THIRD_PARTY_LICENSE_TEXTS.txt lists crate versions, upstream URLs, license
 texts and copyright notices (MIT, plus Unicode-3.0 for unicode-ident).
 The source repository also includes THIRD_PARTY_LICENSES.md.
+
+Optional Windows pager: less 710, Copyright (C) 1984-2026 Mark Nudelman.
+Includes Henry Spencer's regexp.c, Copyright (c) 1986 University of Toronto.
+https://www.greenwoodsoftware.com/less/less-710.tar.gz
+See fsh-tools/tools/less/NOTICE and the installer's SOURCES.txt for terms.

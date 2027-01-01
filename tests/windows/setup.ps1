@@ -102,9 +102,18 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq (($delivered | Sort-Object) -join ',')) 'export all'
     foreach ($tool in $delivered) {
         $help = & "$dir\bin\$tool.exe" --help
-        Assert-Result ($help[0] -like "Usage: $tool*") "missing help $tool"
+        if ($tool -eq 'less') {
+            Assert-Result ((($help -join " ") -replace ".`b","") -match "SUMMARY OF LESS COMMANDS") 'less upstream help'
+            Assert-Result (Select-String -SimpleMatch 'Mark Nudelman' -Path "$dir\SOURCES.txt" -Quiet) 'less license'
+        } else {
+            Assert-Result ($help[0] -like "Usage: $tool*") "missing help $tool"
+        }
         Assert-Result (Select-String -SimpleMatch "$tool | " -Path "$dir\SOURCES.txt" -Quiet) "missing source $tool"
     }
+    Invoke-Setup '/TOOLS=less,free,ps'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
+        !(Test-Path "$dir\bin\df.exe") -and (Test-Path "$dir\bin\less.exe") -and
+        (Get-Item "$dir\bin\ps.exe").LinkType -eq 'HardLink') 'system subset'
     Invoke-Setup '/TOOLS=gawk'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 2 -and !(Test-Path "$dir\bin\awk.exe")) 'alias only'
     Invoke-Setup '/TOOLS=sha1sum,base32,truncate'

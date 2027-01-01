@@ -30,9 +30,9 @@ fn hint(name: &str) -> &'static str {
         "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate" => tr(
             "重新运行 setup.exe 勾选此命令，或将自己的程序目录加入 PATH。",
             "Select this command in setup.exe or add your own program directory to PATH."),
-        "df" if cfg!(windows) => "PowerShell  Get-PSDrive -PSProvider FileSystem",
-        "ps" if cfg!(windows) => "PowerShell  Get-Process",
-        "free" if cfg!(windows) => "PowerShell  Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,TotalVisibleMemorySize",
+        "ps"|"df"|"free"|"less" if cfg!(windows) => tr(
+            "在 setup.exe 勾选系统工具或 less，或将自己的程序目录加入 PATH。",
+            "Select system tools or less in setup.exe, or add your program directory to PATH."),
         "less"|"patch"|"diff3"|"perl"|"openssl"|"bzip2"|"xz"|"rsync"|"column" => tr(
             "检查 Git 或 MSYS2 的完整安装，保留相邻 DLL。可用 --dir 指定其 bin 目录。",
             "Check a complete Git or MSYS2 installation with its DLLs. Pass its bin directory with --dir."),

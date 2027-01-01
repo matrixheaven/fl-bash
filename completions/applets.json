@@ -1147,5 +1147,9 @@
   {"schema": 1, "command": "numfmt", "files": "never", "options": ["--to", "--from", "--round", "--invalid", "--field", "-d", "--delimiter", "-h", "--help"]},
   {"schema": 1, "command": "unexpand", "options": ["-a", "-t", "--all", "--tabs", "--first-only", "-h", "--help"], "files": "paths"},
   {"schema": 1, "command": "csplit", "options": ["-f", "-n", "-k", "-s", "-q", "--prefix", "--digits", "--keep-files", "--quiet", "-h", "--help"], "files": "paths"},
-  {"schema": 1, "command": "truncate", "options": ["-c", "-s", "--no-create", "--size", "-h", "--help"], "files": "paths"}
+  {"schema": 1, "command": "truncate", "options": ["-c", "-s", "--no-create", "--size", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "ps", "options": ["-A", "-e", "-f", "-p", "--pid", "--ppid", "-o", "--format", "--no-headers", "-h", "--help"], "files": "never"},
+  {"schema": 1, "command": "df", "options": ["-b", "-k", "-m", "-g", "-h", "--human-readable", "--help"], "files": "paths"},
+  {"schema": 1, "command": "free", "options": ["-b", "-k", "-m", "-g", "-h", "--human", "-s", "--seconds", "-c", "--count", "--help"], "files": "never"},
+  {"schema": 1, "command": "less", "options": ["-F", "-i", "-N", "-R", "-S", "-X", "--help", "--version"], "files": "paths"}
 ]

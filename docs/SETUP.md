@@ -2,7 +2,7 @@
 
 运行本地构建的 `target\release\setup.exe`。默认目录为 `%LOCALAPPDATA%\Programs\fsh`。请使用支持硬链接的本地 NTFS 卷。安装与卸载需要 Windows .NET Framework 4.x。运行 Shell 无需 Rust、Python 或 Git Bash。
 
-首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 79 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
+首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 83 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
 
 ~~~text
 fsh/
@@ -22,10 +22,18 @@ fsh/
 
 | 选择 | 入口 | 文件 |
 |---|---|---|
-| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/b49e49e25e0e247cce8b64b2c9c38e7a3037ce20/tools.txt) | fsh-tools.exe |
+| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/46e7f62d80abc755066dbe288d7d206163b536e2/tools.txt) | fsh-tools.exe |
 | 编码与校验 | base32、cksum、sha1sum、sha512sum | fsh-checks.exe |
 | 数值、制表与切分 | numfmt、unexpand、csplit | fsh-text.exe |
 | 调整文件长度 | truncate | 独立 truncate.exe |
+| Windows 进程、磁盘和内存 | ps、df、free | fsh-system.exe |
+| 分页阅读器 | less | 独立 less.exe，上游 710 |
+
+`ps -f` 查看 Windows 进程及命令行，当前 Shell 作业用 `jobs`。`df -h .` 查看当前卷，`free -h` 查看内存。两者用 `--help` 查看帮助。
+
+**分页阅读器 / Pager**　选中 less 后用 `less 日志.txt` 打开文件，空格下翻，`b` 上翻，`/文字` 搜索，`q` 退出。上游保留原帮助和终端处理。参见[范围与复跑记录](compat/system-v2.8.md)。
+
+Select **Pager** in setup to install upstream less 710. Run `less file.txt` or pipe text into `less`. Press Space to advance, `b` to go back, `/text` to search and `q` to quit. Run `less --help` for the full manual.
 
 不要原地覆盖某个工具。将自己的程序放在单独目录并调整 PATH。awk system()、sed e、find -exec、xargs 等操作需要上一级的配套 fsh.exe。
 
@@ -90,11 +98,11 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ## 开发与复跑
 
-需要 PowerShell 7、Rust、Windows SDK 的 rc.exe、Git、Python 3.11+、NSIS 3 和 .NET Framework 4.x 编译器。两仓各自携带 runtime/ 和 Cargo.lock。分别运行 cargo fetch --locked 缓存依赖后，可在任意独立目录运行 cargo build --release --locked --offline，无需 Git 历史。
+需要 PowerShell 7、Rust、Windows SDK 的 rc.exe、Git、Python 3.12+、Visual Studio x64 C++ 工具（含 nmake 和 vswhere）、NSIS 3 和 .NET Framework 4.x 编译器。两仓各自携带 runtime/ 和 Cargo.lock。分别运行 cargo fetch --locked 缓存依赖后，可在任意独立目录运行 cargo build --release --locked --offline，无需 Git 历史。
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout b49e49e25e0e247cce8b64b2c9c38e7a3037ce20
+git -C ../fsh-tools checkout 46e7f62d80abc755066dbe288d7d206163b536e2
 python -B -X utf8 packaging/licenses.py --check
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
@@ -109,6 +117,7 @@ python tests/windows/interop_v23.py target/release/flash-sh.exe
 python ../fsh-tools/build.py --all-tools --stage-shell target/release/flash-sh.exe
 python ../fsh-tools/tests/optional28.py "C:/Program Files/Git/usr/bin"
 python -B tests/windows/components28.py
+python -B -X utf8 tests/windows/system28.py
 python -B tests/windows/tool_encoding.py ../fsh-tools/target/test-all/fsh.exe --bin ../fsh-tools/target/test-all/bin --all-tools
 # 独立 ConPTY 中分别使用 CP936 和 CP65001，核对中英文帮助、交互输出、错误及重定向
 python -B -X utf8 tests/windows/tool_encoding.py ../fsh-tools/target/test-install/fsh.exe --all-tools

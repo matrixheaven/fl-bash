@@ -335,7 +335,7 @@ mod tests {
             }
             entries.sort();
             if group == "applets" {
-                assert_eq!(entries.len(), 79);
+                assert_eq!(entries.len(), 83);
             }
             if group == "external" {
                 assert_eq!(entries.len(), 20);

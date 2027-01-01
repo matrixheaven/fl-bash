@@ -1,4 +1,4 @@
-"""Offline selected-tool, source, PATH and shell entry regressions (S225–S232)."""
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S236)."""
 
 import hashlib
 import time
@@ -95,6 +95,9 @@ def exercise(tmp):
             ).returncode
             == 127
         )
+    for name in ("ps","df","free","less"):
+        path = sp.check_output([EXE, "-c", "type -a " + name], cwd=tmp, env=env)
+        assert (name + ".exe").encode() in path.lower(), path
     other = tmp / "外部 bin"
     other.mkdir()
     shutil.copyfile(BIN / "truncate.exe", other / "base32.exe")
@@ -117,6 +120,10 @@ numfmt --to=iec-i 1536
 printf '        ok\\r\\n' | unexpand
 printf 'a\\nb\\n' | csplit - 2
 truncate -s +2 xx01
+ps -p $$ -o pid > /dev/null
+df -b . > /dev/null
+free -b > /dev/null
+printf 'x\\r\\ny\\0' | less > paged
 """
     entry = tmp / "entry.sh"
     entry.write_text(code, encoding="utf8")
@@ -158,6 +165,7 @@ truncate -s +2 xx01
             assert (d / "中文 file").read_bytes() == b"a\0b" and (
                 d / "xx01"
             ).read_bytes() == b"b\n\0\0"
+            assert (d / "paged").read_bytes() == b"x\r\ny\0"
             current = (
                 p.stdout.removeprefix(b"FSHR"),
                 {x.name: x.read_bytes() for x in d.iterdir()},
@@ -173,7 +181,7 @@ truncate -s +2 xx01
             proc = sp.run(
                 [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, timeout=5
             )
-            assert proc.returncode == 141, (n, proc.returncode)
+            assert proc.returncode == (0 if n == "less" else 141), (n, proc.returncode)
     with Console.open([str(BIN / "csplit.exe"), "-", "/missing/"], tmp, env) as tty:
         deadline = time.monotonic() + 5
         while not (tmp / "xx00").exists() and time.monotonic() < deadline:

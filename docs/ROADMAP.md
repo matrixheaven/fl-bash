@@ -2,7 +2,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| **[路线图 v2.8 · 可选工具、压缩归档与开源复用](ROADMAP-v2.8.md)** | S225–S264 共十批，8/40。第一、二批完成，默认 71 项，另有 8 项可选。下一批为 ps、df、free、less |
+| **[路线图 v2.8 · 可选工具、压缩归档与开源复用](ROADMAP-v2.8.md)** | S225–S264 共十批，12/40。前三批完成，Windows 默认 71 项，另有 12 项可选。下一批为 column、xxd、iconv、file |
 | **[路线图 v2.7 · 核心收敛、架构治理与开放工具生态](ROADMAP-v2.7.md)** | S168–S173 已完成[Windows 互操作与迁移验证](WINDOWS-INTEROP-v2.7.md)。S174–S179 已完成[164 条复核](compat/option-review-v2.7.md)，其中 4 条 ln 参数的原始审计只覆盖权限拒绝。S180–S185 已完成[工具拆分和安装卸载](ROADMAP-v2.7.md#resolver)。S186–S191 已完成[独立构建、模块拆分与成本测量](ARCHITECTURE-v2.7.md)。第五至十批及共同验收已完成 32/33 项。[S206](ROADMAP-v2.7.md#tools) 已用 2.7.0 补验真实符号链接，S217 等待第二台机器。见[验收与发布判定](VERIFICATION-v2.7.md)和[迁移说明](PRODUCT-v2.7.md)。交互预算未全过，暂缓发布 |
 | **[路线图 v2.6 · 内置工具兼容性与完整性](ROADMAP-v2.6.md)** | S128–S143 已完成首轮 Windows 验证，见[实测报告](compat/applets-v2.6.md)。S144–S167 的去向见 [2.7 承接表](ROADMAP-v2.7.md#carry) |
 | **[路线图 v2.5 · 补全生态与智能交互](ROADMAP-v2.5.md)** | S100–S122 已完成开发与离线演练，见[体验与回归记录](COMPLETION-v2.5.md#extensions)。catalog-2 已签发 200 包，S123 贡献者验收和 S124–S127 待完成 |
