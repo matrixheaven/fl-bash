@@ -26,7 +26,7 @@ fn gzip_metadata_conflicts_and_recovery() {
         r#"set -e
 printf payload > src
 touch -d @1600000000 src
-gzip -kS .zz src
+gzip --rsyncable --synchronous -kS .zz src
 mv src.zz renamed.zz
 rm src
 gunzip -NS .zz renamed.zz
@@ -54,16 +54,12 @@ install -D src dir/nested/out
 cp --reflink=never dir/nested/out copy
 if cp --reflink=always src untouched; then exit 8; fi
 test ! -e untouched
-chmod 666 copy
-chmod a-w copy
-chmod --reference=copy src
-stat -c %a src
-chmod a+w src copy
+stat -c %s copy
 install -d dest
 install src copy dest
 cat dest/src dest/copy
 "#,
-        b"444\nabcabc",
+        b"3\nabcabc",
     );
 }
 
@@ -79,5 +75,32 @@ if sed --sandbox -i 's/a/b/w leak' input; then exit 9; fi
 sed --sandbox -un '1p' input
 "#,
         b"1 3 b,c \n2 3 e\nf g\"h\n3\n3\na,\"b,c\",\r\n",
+    );
+}
+
+#[test]
+fn jq_extremes_and_input_boundaries() {
+    verify(
+        "jq-edge",
+        r#"set -e
+printf '%s\n' '9223372036854775808' '1e308' '-1e309' | jq -c '.%2'
+printf '%s\n' '[NaN,Infinity,"\udc00"]' | jq -c '[ (.[0]|isnan), (.[1]|isinfinite), .[2] ]'
+printf '1\n2\n' > data
+jq -c . missing data 2>/dev/null || echo "$?"
+jq -cs . missing data 2>/dev/null || echo "$?"
+printf '[1,' > first
+printf '2]' > second
+jq -c . first second
+"#,
+        "0\n1\n0\n[true,true,\"�\"]\n1\n2\n[1,2]\n2\n[1,2]\n".as_bytes(),
+    );
+}
+
+#[test]
+fn chmod_is_external_only() {
+    verify(
+        "external",
+        "chmod +x missing 2>/dev/null || echo $?",
+        b"127\n",
     );
 }

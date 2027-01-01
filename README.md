@@ -11,9 +11,9 @@
 
 本仓库是基于 [LarryE135/fl-bash](https://github.com/LarryE135/fl-bash) v1.2.3 的独立项目。上游解释器用于 [LarryE135/dsh-flash-presets](https://github.com/LarryE135/dsh-flash-presets)（DeepSeek Harness）的 `fl-bash` 插件。
 
-当前源码版本为 **2.3.0**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。Windows 原生工具新增 `stat`、`chmod`、`install`、`rev`、换行转换和路径转换。运行 `fsh --doctor --json` 可检查 PATH 冲突、终端和可选依赖。Windows 的权限映射和 PowerShell 脚本运行条件见 [v1.5 支持范围](docs/ROADMAP-v1.0.md#v15)。交互与 Bash 语义见 [v1.4 兼容矩阵](docs/ROADMAP-v1.0.md#v14)。
+当前源码版本为 **2.3.0**，可在 Windows 控制台运行原生交互会话。版本包含 Unicode 行编辑、可编程 Tab 补全、Emacs 与 Vi 键位、协作式作业控制和流式进程替换。开发构建可直接运行 `target\release\flash-sh.exe`，独立安装入口使用 `fsh.exe`。Windows 原生工具新增 `stat`、`install`、`rev`、换行转换和路径转换。运行 `fsh --doctor --json` 可检查 PATH 冲突、终端和可选依赖。Windows 的权限映射和 PowerShell 脚本运行条件见 [v1.5 支持范围](docs/ROADMAP-v1.0.md#v15)。交互与 Bash 语义见 [v1.4 兼容矩阵](docs/ROADMAP-v1.0.md#v14)。
 
-[2.3 迁移说明](docs/ROADMAP-v2.3.md)涵盖原生子进程 PATH、文本管道、权限兼容和 UTF-16 脚本。运行 `fsh --doctor --tools` 可查看内置与外部工具来源。
+[2.3 迁移说明](docs/ROADMAP-v2.3.md)涵盖原生子进程 PATH、文本管道、权限兼容和 UTF-16 脚本。开发版已移除内置 `chmod`，依赖该命令的脚本需要在 PATH 中提供外部程序。运行 `fsh --doctor --tools` 可查看内置与外部工具来源。
 
 2.4 开发版的 Windows 交互界面默认开启高亮、历史建议、补全菜单和识别宿主后的终端集成。项目补全默认读取本地清单。Git 状态、粘贴保护和后台输出重绘可单独开启。在 `~/.fshrc` 设置 `FSH_MODERN=off` 关闭增强界面，或设置 `FSH_MODERN=all` 全部启用。参见[配置与限制](docs/MODERN_TERMINAL.md)。
 

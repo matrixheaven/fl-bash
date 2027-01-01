@@ -40,18 +40,6 @@ Examples
   cat -n README.md
   cat a.txt b.txt > joined.txt  # use a separate output file
 
-chmod MODE [--] FILE...
-Change file permissions on one or more paths.
-  -R, --recursive  Recurse without following nested links. Windows changes regular files only.
-  --reference=FILE Copy mode. Unix supports u=rw,go=r and a+X. Windows maps read-only only.
-  a-w / a+w        Remove or grant write access. On Windows this toggles read-only.
-  +x / u+x / a+x   Add execute permission. Accepted on Windows without changing ACLs.
-  Octal modes      Unix accepts modes such as 644 and 755. Windows defaults to 444 or 666.
-  FLASH_SH_CHMOD_COMPAT=1 also maps 644 and 755 to writable on Windows.
-Examples
-  chmod +x tool.sh
-  chmod a-w report.txt
-
 cmp [OPTIONS] FILE1 FILE2 [SKIP1 [SKIP2]]
 Compare files byte by byte. Report the first difference by default. Use - for stdin.
   -s, --silent            Return status only. -l lists all differing bytes.
@@ -245,6 +233,8 @@ Compress to .gz with gzip or decompress with gunzip. With no files, read stdin a
   -l, --list         Verify and list sizes and ratio across all members.
   -f, --force        Replace existing output. -r, --recursive walks directories.
   -S, --suffix SUF   Change .gz suffix. -v, --verbose adds details. -q, --quiet hides warnings.
+  --rsyncable        Flush compression at content boundaries for incremental sync.
+  --synchronous      Use synchronous file writes. No effect on stdout.
   -V, --version      Show built-in version. Exit 1 on error, 2 on warning.
   File mode removes the source after success unless you specify -k.
 Examples

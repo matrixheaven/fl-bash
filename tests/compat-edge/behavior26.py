@@ -20,7 +20,7 @@ jq = args.jq.resolve() if args.jq else None
 bash = Path(shutil.which("bash")).resolve()
 ref_path = str(bash.parent.parent / "usr/bin") if os.name == "nt" else "/usr/bin:/bin"
 env = dict(os.environ, PATH="", TZ="UTC", LC_ALL="C", BASH_ENV="", ENV="")
-for key in ("FLASH_SH_NO_APPLETS", "FLASH_SH_APPLET", "FLASH_SH_JQ", "FLASH_SH_CHMOD_COMPAT"):
+for key in ("FLASH_SH_NO_APPLETS", "FLASH_SH_APPLET", "FLASH_SH_JQ"):
     env.pop(key, None)
 
 def run(cmd, data=b"", status=0, shell=exe, **kw):
@@ -75,8 +75,17 @@ def compression():
     assert gnu("gzip -dc noname.gz")==b"abc"
     assert b"fsh" in run("gzip -V")[0]
     assert run("gzip -vct",a)[1]
-    for opt in ("--rsyncable","--synchronous"):
-        assert b"GNU gzip" in run("gzip "+opt,status=1)[1]
+    import random
+    payload=random.Random(761).randbytes(512*1024)
+    packed=run("gzip --rsyncable -c",payload)[0]
+    assert packed!=run("gzip -c",payload)[0]
+    assert gnu("gzip -dc",packed)==payload
+    edited=run("gzip --rsyncable -c",payload[:12345]+b"insert"+payload[12345:])[0]
+    assert packed[-65544:-8]==edited[-65544:-8]
+    (root/"sync").write_bytes(payload)
+    run("gzip --synchronous --rsyncable sync")
+    run("gunzip --synchronous --rsyncable sync.gz")
+    assert (root/"sync").read_bytes()==payload
     for stream in (a[:-1], a[:-8]+bytes(4)+a[-4:], a+a[:-1]):
         (root/"x.gz").write_bytes(stream)
         (root/"x").write_bytes(b"original")
@@ -154,26 +163,13 @@ def metadata():
         return sp.check_output([str(Path(os.environ["SystemRoot"])/"System32/icacls.exe"),a])
     if os.name=="nt":
         original=acl()
-    run("chmod a-w a; chmod --reference=a b")
-    assert not (root/"b").stat().st_mode & stat.S_IWUSR
-    run("chmod a+w a b")
+    run("chmod +x a",status=127)
+    assert run("chmod --version",PATH=ref_path)[0].startswith(b"chmod")
     if os.name=="nt":
         run("stat -c %u a",status=1)
-        _,err=run("chmod 755 a b",status=1)
-        assert err.count(b"chmod:")==1 and b"a-w/a+w" in err
-        assert a.stat().st_mode & stat.S_IWUSR and (root/"b").stat().st_mode & stat.S_IWUSR
-        run("chmod u=rw,go=r a",status=1)
-        run("chmod 755 a",FLASH_SH_CHMOD_COMPAT="1")
         run("install -D -m 755 a forbidden/file",status=1)
         assert not (root/"forbidden").exists()
-        run("chmod +x a")
         assert acl()==original
-        assert a.stat().st_mode & stat.S_IWUSR
-    else:
-        run("umask 027; chmod 000 a; chmod +rw a")
-        assert stat.S_IMODE(a.stat().st_mode)==0o640
-        run("chmod u=rw,go=r a; chmod a+X a")
-        assert stat.S_IMODE(a.stat().st_mode)==0o644
     if root.stat().st_dev != exe.parent.stat().st_dev:
         with tempfile.TemporaryDirectory(dir=exe.parent) as other:
             target=Path(other)/"moved"
@@ -186,7 +182,6 @@ def metadata():
         _winapi.CreateJunction(str(root/"out"),str(root/"out/junction"))
         try:
             run("gzip -kr out",status=2)
-            run("chmod -R a+X out")
         finally:
             (root/"out/junction").rmdir()
     try:
@@ -196,7 +191,6 @@ def metadata():
         print("SKIP symlinks",e)
     else:
         run("gzip -kr out",status=2)
-        run("chmod -R a+X out")
         run("stat -L broken",status=1)
         assert run("stat -c %F broken")[0]==b"symbolic link\n"
         run("touch -h -d @1600000000 broken")

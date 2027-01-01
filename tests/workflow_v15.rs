@@ -57,17 +57,19 @@ fn native_tools_and_explicit_permissions() {
     for subprocess in [false, true] {
         let cwd = tmp.0.join(if subprocess { "subprocess" } else { "inproc" });
         fs::create_dir(&cwd).unwrap();
-        let mode = if cfg!(windows) {
-            "chmod 444 src; stat -c %a link; chmod 666 link; stat -c %a src; install src dist"
-        } else {
-            "chmod 600 src; stat -c %a link; chmod 640 link; stat -c %a src; install -m 640 src dist"
-        };
+        fs::write(cwd.join("src"), b"abc").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(cwd.join("src"), fs::Permissions::from_mode(0o600)).unwrap();
+        }
+        let mode = if cfg!(windows) { "install src dist" } else { "install -m 640 src dist" };
         let out = run(&cwd, &format!(
-            "set -e; printf abc > src; ln src link; stat -c '%n %s %F %h %%' src; install -d dist; {mode}; cat dist/src"
+            "set -e; ln src link; stat -c '%n %s %F %h %%' src; install -d dist; stat -c %a link; {mode}; stat -c %a dist/src; cat dist/src"
         ), subprocess);
         assert!(out.status.success(), "{out:?}");
         let expected = if cfg!(windows) {
-            "444\n666\n"
+            "666\n666\n"
         } else {
             "600\n640\n"
         };

@@ -36,7 +36,7 @@ fn delete_pending(file: &File, pending: bool) -> io::Result<()> {
     Ok(())
 }
 
-fn open_stage(p: &Path) -> io::Result<File> {
+fn open_stage(p: &Path, synchronous: bool) -> io::Result<File> {
     let mut options = File::options();
     options.create_new(true).read(true).write(true);
     #[cfg(windows)]
@@ -46,11 +46,17 @@ fn open_stage(p: &Path) -> io::Result<File> {
             Foundation::{GENERIC_READ, GENERIC_WRITE},
             Storage::FileSystem::DELETE,
         };
+        if synchronous {
+            options.custom_flags(windows_sys::Win32::Storage::FileSystem::FILE_FLAG_WRITE_THROUGH);
+        }
         options.access_mode(GENERIC_READ | GENERIC_WRITE | DELETE);
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
+        if synchronous {
+            options.custom_flags(libc::O_SYNC);
+        }
         options.mode(0o600);
     }
     options.open(p)
@@ -85,6 +91,8 @@ struct Options {
     quiet: bool,
     force: bool,
     recursive: bool,
+    synchronous: bool,
+    rsyncable: bool,
     name: Option<bool>,
     suffix: String,
     level: Compression,
@@ -192,6 +200,14 @@ pub(super) fn run(cmd: &str, args: &[String]) -> i32 {
             continue;
         }
         let flags = match a {
+            "--rsyncable" => {
+                o.rsyncable = true;
+                continue;
+            }
+            "--synchronous" => {
+                o.synchronous = true;
+                continue;
+            }
             "--stdout" | "--to-stdout" => "c",
             "--decompress" | "--uncompress" => "d",
             "--keep" => "k",
@@ -300,6 +316,42 @@ pub(super) fn run(cmd: &str, args: &[String]) -> i32 {
         }
     }
     report.status
+}
+
+// Use content-dependent deflate sync points so insertions do not shift the
+// remainder of the stream. Limit flush frequency on constant input.
+fn rsync_copy(input: &mut impl BufRead, encoder: &mut impl Write) -> io::Result<u64> {
+    const WINDOW: usize = 4096;
+    let mut ring = [0u8; WINDOW];
+    let mut sum = 0usize;
+    let mut pos = 0;
+    let mut total = 0u64;
+    let mut next = WINDOW as u64;
+    loop {
+        let data = match input.fill_buf() {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            r => r?,
+        };
+        if data.is_empty() {
+            return Ok(total);
+        }
+        let mut start = 0;
+        for (i, &byte) in data.iter().enumerate() {
+            sum = sum - ring[pos] as usize + byte as usize;
+            ring[pos] = byte;
+            pos = (pos + 1) % WINDOW;
+            total += 1;
+            if total >= next && sum % WINDOW == 0 {
+                encoder.write_all(&data[start..=i])?;
+                encoder.flush()?;
+                start = i + 1;
+                next = total + 1024;
+            }
+        }
+        encoder.write_all(&data[start..])?;
+        let len = data.len();
+        input.consume(len);
+    }
 }
 
 fn visit(o: &Options, r: &mut Report, src: &Path, label: &str, stdin: bool) -> io::Result<()> {
@@ -439,7 +491,7 @@ fn visit(o: &Options, r: &mut Report, src: &Path, label: &str, stdin: bool) -> i
             Err(e) if e.kind() == io::ErrorKind::NotFound => false,
             Err(e) => return Err(e),
         };
-        let (stage, file) = StagedFile::create_with(&parent, open_stage)?;
+        let (stage, file) = StagedFile::create_with(&parent, |p| open_stage(p, o.synchronous))?;
         #[cfg(windows)]
         {
             if existed {
@@ -523,7 +575,11 @@ fn visit(o: &Options, r: &mut Report, src: &Path, label: &str, stdin: bool) -> i
             builder = builder.filename(base.as_bytes()).mtime(time)
         }
         let mut encoder = builder.write(Count(&mut out, 0), o.level);
-        let n = io::copy(&mut reader, &mut encoder)?;
+        let n = if o.rsyncable {
+            rsync_copy(&mut reader, &mut encoder)?
+        } else {
+            io::copy(&mut reader, &mut encoder)?
+        };
         let c = encoder.finish()?.1;
         if o.verbose {
             let h = 18

@@ -1,0 +1,273 @@
+# entry [alias...] | spellings | arguments (@ is the spelling) | optional stdin with escapes
+awk gawk|--version|@
+awk gawk|-F|@ , '{print $2}' csv
+awk gawk|-e|@ '{print NR}' a
+awk gawk|-f|@ prog a
+awk gawk|-k|@ '{print NF,$2}' csv
+awk gawk|-v|@ x=17 'BEGIN {print x}'
+base64|-d --decode|@|YWI=
+base64|-i --ignore-garbage|-d @|Y!WI=
+base64|-w --wrap|@ 4 a
+basename|-a --multiple|@ dir/x dir/y
+basename|-s --suffix|@ .txt dir/data.txt
+basename dirname|-z --zero|@ dir/x
+cat|-n --number -b --number-nonblank -A --show-all -E --show-ends -T --show-tabs -s --squeeze-blank -e -t -v|@|a\t\x01\n\n\nb\n
+cmp|-n --bytes|@ 3 a b
+cmp|-s --silent -b -l --verbose|@ a b
+cmp|-i|@ 4 a b
+comm|--check-order --nocheck-order|@ unsorted a
+comm|--output-delimiter|@ : a b
+comm|--total -1 -2 -3|@ a b
+comm|-z|@ zero zero
+cp|-a --archive -r -R --recursive|@ dir dest
+cp|--parents|@ dir/x out
+cp|--reflink|@ a dest
+cp|-p|@ a dest
+cp|-d|@ a link out
+cp mv|-b -f --force -n --no-clobber -u|@ a b
+cp mv|--interactive|@ a b|n\n
+cp mv ln|-t --target-directory|@ out a
+cp mv ln|-T|@ a out
+cp mv ln|-v --verbose|@ a dest
+cut|-b --bytes -c --characters|@ 2 a
+cut|--complement|@ -b 2 a
+cut|-d --delimiter|@ , -f 2 csv
+cut|-f --fields|@ 2|a\tb\n
+cut|--output-delimiter|@ : -f 1,2|a\tb\n
+cut|-s|@ -f 1|a\tb\nc\n
+cut|-z --zero-terminated|@ -c 1 zero
+cygpath unixpath winpath|-a --absolute|@ a
+cygpath unixpath winpath|-m --mixed -w --windows|@ /c/foo
+cygpath unixpath winpath|-u --unix|@ 'C:\foo'
+cygpath unixpath winpath|-p --path|@ -w /c/foo:/d/bar
+date|-d --date|@ @1600000000 +%s
+date|-f --file|@ dates +%s
+date|-r --reference|@ a +%s
+date|-u --utc|@ -d @0 +%z
+diff|--brief -q -u --unified -c|@ a b
+diff|--ignore-all-space -w|@ a spaces
+diff|--ignore-case -i|@ a upper
+diff|--label -L|-u @ old -L new a b
+diff|-U -C|@ 0 a b
+dos2unix unix2dos|--stdout|@ cr
+du|-a --all -b --bytes -c -s --summarize -0|@ dir
+du|-h --human-readable -k|@ big
+du|--exclude|@ x -a dir
+du|--max-depth -d|@ 0 -a dir
+grep egrep fgrep|--color|@=always abc a
+grep egrep fgrep|--count -c --line-number -n -v --invert-match -q|@ abc a
+grep egrep fgrep|--exclude|-r @ x abc dir
+grep egrep fgrep|--exclude-dir|-r @ deep abc dir
+grep egrep fgrep|--include|-r @ x abc dir
+grep egrep fgrep|-E --extended-regexp -F --fixed-strings -G -P|@ 'a.c+' a
+grep egrep fgrep|-e --regexp|@ abc a
+grep egrep fgrep|-f --file|@ pat a
+grep egrep fgrep|-l --files-with-matches -L --files-without-match -h -Z|@ xyz a b
+grep egrep fgrep|-H|@ abc a
+grep egrep fgrep|-i --ignore-case|@ ABC a
+grep egrep fgrep|-o --only-matching|@ bc a
+grep egrep fgrep|-R --recursive|@ abc dir
+grep egrep fgrep|--max-count|@ 1 c|c\nc\n
+grep egrep fgrep|-A|@ 1 abc a
+grep egrep fgrep|-B|@ 1 xyz a
+grep egrep fgrep|-s|@ abc absent
+grep egrep fgrep|-w -x|@ abc|abc1\nabc\nabc xyz\n
+env|-C --chdir|@ dir cat x
+env|-i --ignore-environment|@ X=1
+env|-u --unset|@ TEST26 printenv TEST26
+env|-0 --null|@ -i X=1
+envsubst|-v --variables|@ '$ONE $TWO'
+expand|-i --initial|@|\tx\ty\n
+expand|-t --tabs|@ 3|a\tb\n
+find|-empty|out @
+find|-iname|dir @ X
+find|-ipath|dir @ '*/X'
+find|-maxdepth|dir @ 1
+find|-mindepth|dir @ 2
+find|-mtime|dir -type f @ +10
+find|-name|dir @ x
+find|-newer|dir -type f @ dir/x
+find|-path|dir @ '*/x'
+find|-print|dir @
+find|-size|dir @ 4c
+find|-type|dir @ d
+fold|-b --bytes|@ -w 3|a\tb\n
+fold|-s --spaces|@ -w 4|a bcde\n
+fold|-w --width|@ 2 a
+gzip gunzip|--version|@
+gzip|--best --fast -2 -3 -4 -5 -6 -7 -8|@ -c big
+gzip|--decompress --uncompress|@ -c z.gz
+gunzip|--uncompress|@ -c z.gz
+gzip|--stdout --to-stdout|@ a
+gzip|--name --no-name|@ -c a
+gunzip|--stdout --to-stdout|@ z.gz
+gunzip|--name --no-name|@ z.gz
+gzip gunzip|--list --test|@ z.gz
+gzip|--keep --verbose|@ b
+gunzip|--keep --verbose|@ z.gz
+gzip gunzip|--quiet --silent|@ out
+gzip|--force|@ a
+gunzip|--force|@ z.gz
+gzip|--recursive|@ dir
+gunzip|--recursive|@ zipped
+head tail|-c --bytes|@ 2 a
+head tail|-n --lines|@ 1 a
+head tail|-q --quiet|@ a b
+head tail|-v --verbose|@ a
+head tail|-z --zero-terminated|@ -n 1 zero
+tail|-f -F --follow|@ a
+tail|--retry|@ --follow=name absent
+install|--directory|@ out/sub
+join|--header|@ left right
+join|-i --ignore-case|@ left right
+join|-1|@ 2 revleft right
+join|-2|@ 2 left revleft
+join|-j|@ 2 revleft revleft
+join|-a -v|@ 1 left right
+join|-e|@ NONE -a 1 -o 1.1,2.2 left right
+join|-o|@ 2.2,1.2 left right
+join|-t|@ , csv csv
+join|-z|@ zero zero
+jq|--compact-output --sort-keys|@ . j
+jq|--exit-status|@ false j
+jq|--from-file -f|@ filter j
+jq|--join-output --raw-output -j|@ .z j
+jq|--null-input -n|@ . j
+jq|--raw-input -R|@ . a
+jq|--slurp -s|@ . nums
+ln|-f --force|@ a b
+ln|-i|@ a b|n\n
+ln|-r --relative|-s @ a out/s
+ln|-s --symbolic|@ a sym
+ln|-n|@ a out
+ls|-a --all -A --almost-all -F --classify -R --recursive -S -1 -r --reverse -t|@ dir
+ls|-d --directory|@ dir
+ls|-l|@ a
+ls|-h --human-readable|-l @ big
+ls|--color|@ dir
+md5sum sha256sum|-b --binary -t --text -z --zero|@ a
+md5sum sha256sum|-c --check|@ checksum
+md5sum sha256sum|--quiet --status|-c @ checksum
+md5sum sha256sum|--strict -w|-c @ invalidsum
+mkdir|-m --mode|@ 700 dest
+mkdir|-p --parents|@ out/a/b
+mkdir|-v --verbose|@ dest
+mktemp|--directory -d --dry-run -u|@ tmp.XXXXXX
+mktemp|--quiet -q|@ bad
+mktemp|--suffix|@=.txt tmp.XXXXXX
+mktemp|-p|@ out tmp.XXXXXX
+mv|-i|@ a b|n\n
+nl|-b --body-numbering|@ a|a\n\nb\n
+nl|-h|@ a|\\:\\:\\:\nabc\n
+nl|-n --number-format|@ rz a
+nl|-s|@ : a
+nl|-v|@ 8 a
+nl|-w --number-width|@ 2 a
+nproc|--all|@
+nproc|--ignore|@=99999
+nproc sleep whoami|--version|@
+od|--endian|@=big -t x2 a
+od|--format -t|@ x1 a
+od|-N --read-bytes|@ 2 a
+od|-A|@ n a
+od|-j|@ 3 a
+od|-h -x|@ a
+od|-v|@ repeat
+paste|-d --delimiters|@ : a b
+paste|-s --serial|@ a b
+paste|-z --zero-terminated|@ zero zero
+printenv|--null -0|@ TEST26
+readlink|-f --canonicalize|@ a
+readlink|-e --canonicalize-existing|@ missing
+readlink realpath|-m|@ missing/item
+readlink|--canonicalize-missing|@ missing/item
+readlink|-n --no-newline -z --zero|@ -f a
+readlink realpath|-q|@ -e missing
+realpath|--logical --physical -L -P -s|@ dir/../a
+realpath|--relative-base --relative-to|@=dir dir/x
+realpath|-e|@ missing
+realpath|-z|@ a
+rm|-d --dir|@ out
+rm|-f --force|@ missing
+rm|-i --interactive|@ a|n\n
+rm|-I|@ a b j csv|n\n
+rm|-R -r --recursive|@ dir
+rm|-v --verbose|@ a
+rmdir|--ignore-fail-on-non-empty|@ dir
+rmdir|-p --parents|@ empty/sub
+rmdir|-v --verbose|@ out
+sed|--expression -e|@ 's/abc/ok/' a
+sed|--file -f|@ sedprog a
+sed|--in-place -i|@ 's/abc/ok/' a
+sed|--quiet -n|@ 1p a
+sed|--regexp-extended -E|@ 's/a(b)c/\1/' a
+sed|--separate -s|@ -n 1p a b
+sed|-z|@ 's/^/X/' zero
+seq|--equal-width -w|@ 8 10
+seq|--format -f|@ '%03g' 3
+seq|--separator -s|@ , 3
+shuf|--echo -e|@ word
+shuf|--head-count -n|@ 1 a
+shuf|--input-range -i|@ 2-2
+shuf|--output -o|@ dest pat
+shuf|--repeat -r|@ -n 3 pat
+shuf|-z|@ -e X
+sort|-t --field-separator|@ , -k2,2|a,2\nb,1\n
+sort|-h --human-numeric-sort|@|1G\n9K\n
+sort|-k --key|@ 2,2|a 2\nb 1\n
+sort|-n --numeric-sort -g|@|10\n2\n
+sort|-o --output|@ dest unsorted
+sort|-r --reverse|@ a
+sort|-u --unique|@|a\na\nb\n
+sort|-V --version-sort|@|v10\nv2\n
+sort|-b|@| z\na\n
+sort|-c|@ unsorted
+sort|-d|@|!z\na\n
+sort|-f|@|Z\na\n
+sort|-m|@ a b
+sort|-z|@|b\0a\0
+split|--additional-suffix|@=.txt -l 1 a part
+split|-b --bytes|@ 3 a part
+split|-l --lines|@ 1 a part
+split|-d -x|@ -l 1 a part
+split|-t|@ b -l 1 a part
+stat|%% %F %W %X %Y %a %n %s %w %x|-c @ a
+stat|-L --dereference|@ -c %s a
+stat|-c --format|@ '%n %s' a
+tac|-b --before|@ -s , csv
+tac|-r --regex|@ -s '[,;]' csv
+tac|-s --separator|@ , csv
+tee|-a --append|@ a|tail\n
+tee|-p --ignore-interrupts|@ dest|tail\n
+timeout|-k --kill-after|@ 0.05 0.05 sleep 3
+timeout|--preserve-status --verbose|@ 0.05 sleep 3
+timeout|-s --signal|@ KILL 0.05 sleep 3
+touch|-a -m|@ -d @1500000000 a
+touch|-c --no-create|@ dest
+touch|-h|@ -d @1500000000 a
+touch|--date|@ @1500000000 a
+touch|--reference|@ a b
+touch|-t|@ 202001010000 a
+tr|-c --complement|@ ab X|abcde
+tr|-d --delete|@ b|abc
+tr|-s --squeeze-repeats|@ a|aaaab
+tr|-t --truncate-set1|@ abc x|abc
+uname|-a --all -s --kernel-name -r --kernel-release -m --machine -n --nodename -v|@
+uniq|--count -c --repeated -d --unique -u|@|a\na\nb\n
+uniq|--ignore-case -i|@|a\nA\n
+uniq|-f|@ 1|a x\nb x\n
+uniq|-s|@ 1|ax\nbx\n
+uniq|-w|@ 1|xa\nxb\n
+uniq|-z|@|a\0a\0b\0
+wc|-c --bytes -m --chars -l --lines -L --max-line-length -w --words|@|a b 中文\nxyz\n
+wc|--files0-from|@=names
+xargs|--arg-file -a|@ a echo
+xargs|--delimiter -d|@ , echo|a,b,c
+xargs|--max-args|@ 1 echo|a b
+xargs|--max-procs|@ 2 -n 1 echo|a b
+xargs|--no-run-if-empty|@ echo xx
+xargs|--null|@ echo|one two\0b\0
+xargs|--verbose -t|@ echo|a b
+xargs|-I|@ % echo 'x%y'|a\nb\n
+xargs|-L|@ 1 echo|a b\nc\n
+xargs|-s|@ 12 echo|aaaa bbbb

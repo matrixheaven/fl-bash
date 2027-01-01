@@ -116,7 +116,7 @@ pub fn is_stateless_applet(name: &str, args: &[String]) -> bool {
         | "basename" | "dirname" | "yes" | "mkdir" | "rm" | "rmdir" | "cp" | "mv" | "touch"
         | "ls" | "ln" | "readlink" | "realpath" | "mktemp" | "du" | "date" | "uname" | "whoami"
         | "grep" | "egrep" | "fgrep" | "diff" | "cygpath" | "md5sum"
-        | "sha256sum" | "nproc" | "cmp" | "stat" | "chmod" | "install" | "rev" | "dos2unix" | "unix2dos"
+        | "sha256sum" | "nproc" | "cmp" | "stat" | "install" | "rev" | "dos2unix" | "unix2dos"
         | "hostname" | "winpath" | "unixpath" => true,
         "sed" => !sed_needs_shell_env(args),
         "awk" | "gawk" => !awk_needs_shell_env(args),
@@ -176,7 +176,6 @@ pub fn try_run_stateless(argv: &[String], cwd: &Path, tz: Option<&str>, io: &Io)
         "mktemp" => Some(fs_ops::mktemp(args, io, cwd)),
         "du" => Some(fs_ops::du_with_block_env(args, io, cwd, tz)),
         "stat" => Some(crate::applets::metadata::stat(args, io, cwd, tz)),
-        "chmod" => Some(crate::applets::metadata::chmod(args, io, cwd, tz == Some("1"))),
         "install" => Some(crate::applets::metadata::install(args, io, cwd)),
         // System & time utilities
         "date" => Some(sys_ops::date(args, io, cwd, tz)),
@@ -242,7 +241,6 @@ pub(crate) fn shell_locale_cat(sh: &Shell, cat: &str, temps: &[(String, String)]
 
 pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<String> {
     match name {
-        "chmod" => sh.get_exported("FLASH_SH_CHMOD_COMPAT", temps),
         "date" | "stat" | "touch" => sh.get_exported("TZ", temps).or_else(|| sh.get_str("TZ")),
         "du" => ["DU_BLOCK_SIZE", "BLOCK_SIZE", "BLOCKSIZE"].iter().find_map(|k| {
             temps.iter().rev().find(|(tk, _)| tk == k).map(|(_, v)| v.clone()).or_else(|| sh.get_str(k))

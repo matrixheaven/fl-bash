@@ -47,14 +47,10 @@ exec cmd.exe /d /c "local-only-probe > nul && echo ok"
 
 #[test]
 #[cfg(windows)]
-fn s60_s62_permissions_and_pipes() {
+fn s61_s62_pipes() {
     check(
         "pipe",
         r#"set -e
-for m in +x u+x a+x; do chmod "$m" data; done
-if chmod +x missing 2>/dev/null; then exit 3; fi
-if chmod 600 data 2>/dev/null; then exit 4; fi
-FLASH_SH_CHMOD_COMPAT=1 chmod 755 data
 cat data | awk '{print length($2)}'
 cat data | sed 's/beta$/ok/'
 cat data | tee copy | cat > copy2

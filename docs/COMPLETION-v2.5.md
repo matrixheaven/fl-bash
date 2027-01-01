@@ -23,7 +23,7 @@
 
 ## 离线覆盖与体积
 
-72 个 applet、35 个 Shell 入口、20 个外部工具共 127 个入口，含别名。用 [catalog.py](../tests/completions/catalog.py) 核对源数组、独立文件、嵌入规则和停止选项后的回退，再用 depth.py 遍历位置候选、已声明的取值及文件策略。[Windows 原生工作流](../tests/windows/native_v15.py) 在切换目录后验证 `printf '%s' unique-` 的路径补全。原先新增的规则阻止了文件回退，现已恢复，并在格式串后停止补 `-v`。本机进程内和子进程复测通过，未测符号链接和真实 UNC。无可用开关的 yes、expr 保留空列表。chmod 只列跨平台可接受的模式，Windows 的 755 仍需兼容开关。jq 暂不描述需要连续两个值的 `--arg`。
+71 个 applet、35 个 Shell 入口、20 个外部工具共 126 个入口，含别名。用 [catalog.py](../tests/completions/catalog.py) 核对源数组、独立文件、嵌入规则和停止选项后的回退，再用 depth.py 遍历位置候选、已声明的取值及文件策略。[Windows 原生工作流](../tests/windows/native_v15.py) 在切换目录后验证 `printf '%s' unique-` 的路径补全。原先新增的规则阻止了文件回退，现已恢复，并在格式串后停止补 `-v`。本机进程内和子进程复测通过，未测符号链接和真实 UNC。无可用开关的 yes、expr 保留空列表。2.6 开发版已移除 chmod 规则。jq 暂不描述需要连续两个值的 `--arg`。
 
 以下按加入外部数组的顺序，使用 [packed.py](../tests/completions/packed.py) 对前 10 至 20 条分别打包取差值，共 3,770 字节。字符串池共享，单项增量与顺序有关。工具本体需另行安装。
 

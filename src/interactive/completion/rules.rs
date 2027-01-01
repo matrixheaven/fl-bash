@@ -436,7 +436,7 @@ pub(super) fn decide(
         d.kind = "subcommand";
         items = &scope.subcommands;
     } else if !d.positional.is_empty()
-        && (d.command == "chmod" || d.subcommand.is_some() && !rule.children.is_empty())
+        && d.subcommand.is_some() && !rule.children.is_empty()
     {
         items = &scope.values;
     }

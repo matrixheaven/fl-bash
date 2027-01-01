@@ -20,7 +20,7 @@ mod interop;
 mod gzip;
 pub mod xargs;
 
-const BUILTIN_APPLETS: &str = "awk base64 basename cat chmod cmp comm cp cut cygpath date diff dirname dos2unix du egrep env envsubst expand expr fgrep find fold gawk grep gunzip gzip head hostname install join jq ln ls md5sum mkdir mktemp mv nl nohup nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
+const BUILTIN_APPLETS: &str = "awk base64 basename cat cmp comm cp cut cygpath date diff dirname dos2unix du egrep env envsubst expand expr fgrep find fold gawk grep gunzip gzip head hostname install join jq ln ls md5sum mkdir mktemp mv nl nohup nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
 
 /// Applets that only stand in when the real program is not on PATH (a minimal jq must never
 /// shadow a real one). `FLASH_SH_JQ=builtin` forces flash-sh's own.
@@ -31,7 +31,7 @@ pub fn path_first(name: &str) -> bool {
 pub fn has(name: &str) -> bool {
     matches!(
         name,
-        "envsubst" | "nohup" | "gzip" | "gunzip" | "awk" | "base64" | "basename" | "cat" | "chmod" | "cmp" | "comm" | "cp" | "cut" | "cygpath" | "date"
+        "envsubst" | "nohup" | "gzip" | "gunzip" | "awk" | "base64" | "basename" | "cat" | "cmp" | "comm" | "cp" | "cut" | "cygpath" | "date"
             | "diff" | "dirname" | "du" | "egrep" | "env" | "expand" | "expr" | "fgrep" | "find" | "fold"
             | "gawk" | "grep" | "head" | "install" | "join" | "jq" | "ln" | "ls" | "md5sum" | "mkdir"
             | "mktemp" | "mv" | "nl" | "nproc" | "od" | "paste" | "printenv" | "readlink" | "realpath" | "rm"
@@ -153,7 +153,6 @@ pub(crate) fn env_locale_cat(cat: &str) -> Option<String> {
 }
 
 pub fn env_applet_ctx(name: &str) -> Option<String> {
-    if name == "chmod" { return std::env::var("FLASH_SH_CHMOD_COMPAT").ok(); }
     if matches!(name, "date" | "stat" | "touch") {
         std::env::var("TZ").ok()
     } else if name == "du" {

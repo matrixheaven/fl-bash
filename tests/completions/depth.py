@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as tmp:
         ("bind -m vi-i", "vi-insert"), ("compgen -A bu", "builtin"), ("declare -a -A", "none"),
         ("grep -e x -e", "-e"), ("find . -newer ", "files"), ("sed -f ", "files"), ("awk -v ", "none"),
         ("sort --key 1 --ke", "--key"), ("xargs -a ", "files"), ("jq -f ", "files"),
-        ("chmod a+x ", "files"), ("gzip -5 -6", "files"), ("whoami ", "none"), ("yes ", "none"),
+        ("gzip -5 -6", "files"), ("whoami ", "none"), ("yes ", "none"),
         ("cargo bld", "files"), ("git chp", "files"),
     ]:
         result = query(line)

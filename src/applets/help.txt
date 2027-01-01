@@ -39,18 +39,6 @@ cat [选项] [文件...]
   cat -n README.md
   cat a.txt b.txt > joined.txt  # 输出文件不能与输入文件相同
 
-chmod 模式 [--] 文件...
-修改文件权限。一次可处理多个路径。
-  -R, --recursive  递归，不跟随目录中的链接。Windows 只修改普通文件。
-  --reference=FILE 复制模式。Unix 支持 u=rw,go=r 和 a+X，Windows 仅映射只读属性。
-  a-w / a+w        取消或允许写入。Windows 对应普通文件的只读属性。
-  +x / u+x / a+x   添加执行权限。Windows 接受这些写法，但不修改 ACL。
-  八进制模式       Unix 可用 644、755 等。Windows 默认只支持 444、666。
-  FLASH_SH_CHMOD_COMPAT=1  在 Windows 将 644、755 兼容映射为可写。
-示例
-  chmod +x tool.sh
-  chmod a-w report.txt
-
 cmp [选项] 文件1 文件2 [跳过1 [跳过2]]
 逐字节比较两个文件，默认报告第一处差异。一个文件可以用 - 表示标准输入。
   -s, --silent         仅返回状态。-l, --verbose 列出所有不同字节。
@@ -244,6 +232,8 @@ gzip 压缩为 .gz，gunzip 解压。省略文件时读取标准输入并写到�
   -l, --list         校验并列出大小和压缩率，多成员按全部数据合计。
   -f, --force        覆盖目标。-r, --recursive 递归处理目录。
   -S, --suffix 后缀  更改 .gz 后缀。-v, --verbose 显示详情，-q, --quiet 隐藏警告。
+  --rsyncable        按内容分块压缩，便于增量同步，文件可能略大。
+  --synchronous      同步写入输出文件，不影响标准输出。
   -V, --version      显示内置版本。状态 1 为错误，2 为警告。
   直接处理文件时成功后默认删除源文件，首次使用建议加 -k。
 示例

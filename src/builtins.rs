@@ -959,7 +959,7 @@ pub fn interpret_ansic_escapes(s: &str) -> String {
 }
 
 /// Parse and apply a POSIX symbolic mode string (`[ugoa]*([+-=][rwxXstugo]*)+`, comma-separated).
-/// `empty_who_mask`: mask applied when `who` is omitted (e.g. `sh.umask` for `chmod`/`mkdir`, `0` for `umask`).
+/// `empty_who_mask`: mask applied when `who` is omitted (e.g. `sh.umask` for `mkdir`, `0` for `umask`).
 pub fn apply_symbolic_mode(cur: u32, spec: &str, empty_who_mask: u32, is_dir: bool) -> Result<u32, String> {
     if spec.is_empty() {
         return Err(format!("invalid mode: '{}'", spec));

@@ -4,6 +4,11 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Remove the chmod applet and FLASH_SH_CHMOD_COMPAT. Scripts now require an external chmod on PATH or receive exit status 127.
+- Support content-dependent gzip sync points and synchronous output file writes.
+- Align jq number conversion, surrogate handling and multi-file input with the pinned jq 1.7.1 cases.
+- Add Windows behavior snapshots and reference comparisons for 707 applet option spellings.
+
 ## [2.3.0] - 2026-12-30
 
 - Convert mixed PATH lists for native Windows children. Add optional posix_path and system variable read aliases.

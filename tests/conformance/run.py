@@ -20,13 +20,11 @@ PLATFORM_CASES = {
     "p3-defer-crlf-lines": ("read strips CR on Windows", "2\n2\n", "1\n1\n"),
 }
 # Intentional platform differences. Match both full exit statuses and both streams.
-WINDOWS_MODE_ERROR = ("chmod: this Unix mode cannot be enforced with Windows ACLs; "
-                      "use a-w/a+w for the read-only attribute\n")
 KNOWN_CASES = {
     ("win32", "umask-subshell-applies"): (
         "umask shell state is inherited; Windows file modes are attribute projections",
         (0, "0077\n0077\n0022\na 644\nd 755\nd/e 755\nr 644\nc 644\nt 644\next 644\nb 644\n", ""),
-        (0, "0077\n0077\n0022\na 666\nd 777\nd/e 777\nr 666\nc 666\nt 666\next 666\nb 666\n", WINDOWS_MODE_ERROR),
+        (0, "0077\n0077\n0022\na 666\nd 777\nd/e 777\nr 666\nc 666\nt 666\next 666\nb 666\n", ""),
     ),
     ("win32", "umask-cmdsubst-pipeline"): (
         "umask shell state is inherited; Windows does not apply Unix creation modes",
@@ -34,9 +32,9 @@ KNOWN_CASES = {
         (0, "0007\n0022\ncs 666\np 666\ntop 666\n", ""),
     ),
     ("win32", "umask-cp-new-and-existing"): (
-        "Windows rejects Unix chmod modes and reports the file read-only attribute",
+        "Windows stat reports the file read-only attribute",
         (0, "new 640\nold 640\n", ""),
-        (0, "new 666\nold 666\n", WINDOWS_MODE_ERROR * 2),
+        (0, "new 666\nold 666\n", ""),
     ),
 }
 

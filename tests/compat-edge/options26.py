@@ -3,6 +3,7 @@ import csv
 import json
 from pathlib import Path
 from applets26 import ROOT
+from option_effects import cases, SNAPSHOT, DIFF
 
 # Options missing from, or more specific than, completion declarations.
 additional = {
@@ -10,7 +11,6 @@ additional = {
     "gunzip": "--rsyncable --synchronous --silent --to-stdout --uncompress",
     "stat": "%x %X %y %Y %w %W %U %G %u %g %i %h %n %F %s %a %%",
     "cygpath": "-l", "unixpath": "-l", "winpath": "-l", "timeout": "--foreground", "tee": "-i",
-    "chmod": "a+w a-w +x u+x a+x a+X 644 755 u=rw,go=r",
     "cp": "--reflink=always --reflink=auto --reflink=never",
     "jq": "--stream include import module",
     "dos2unix": "-n", "unix2dos": "-n", "du": "--time", "ls": "-i --color=always",
@@ -18,7 +18,9 @@ additional = {
 # Evidence only covers the named combinations, never an entire command family.
 groups = [
     ("awk gawk","--posix --traditional","recognized","awk.rs","仅解析模式名称，未实施完整方言切换"),
-    ("gzip gunzip","--rsyncable --synchronous","unsupported","compression","需要 GNU gzip"),
+    ("gzip gunzip","--synchronous","partial","compression","同步写仅文件输出"),
+    ("gzip","--rsyncable","partial","compression","按内容刷新，分块边界与 GNU 可能不同"),
+    ("gunzip","--rsyncable","recognized","compression","解压阶段不改变分块"),
     ("gzip gunzip","-c -t -k -d -N -n -q -v -l -S -f -r -1 -9 -V --suffix","partial","compression","多成员汇总全部数据，详细格式与 GNU 有差异"),
     ("gzip gunzip","-k","partial","A080 A107","仅适用文件输出"),
     ("awk gawk","--csv","partial","A001 A024 scripts","FS、RS 不参与 CSV 分隔"),
@@ -28,9 +30,6 @@ groups = [
     ("cp","--reflink=always","unsupported","metadata","使用支持克隆的文件系统和外部 cp"),
     ("stat","%y %U %G %i %h","partial","A057 A084 metadata","Windows 账户按 SID 查询，链接 ID 取自系统"),
     ("stat","%u %g","unsupported","metadata","Windows 无 POSIX 数字 ID，使用 %U 和 %G"),
-    ("chmod","-R --reference a+w a-w 644 755 a+X","partial","A005 C001 metadata","普通文件只读属性，644 和 755 需显式兼容开关"),
-    ("chmod","+x u+x a+x","recognized","metadata","Windows 不改变执行权限"),
-    ("chmod","u=rw,go=r","unsupported","A098","Windows 无法映射到只读属性"),
     ("install","-D -d","partial","A030 metadata","多源要求已有目标目录"),
     ("install","-m --mode","unsupported","A085 metadata","Windows 使用目标 DACL"),
     ("touch","-r -d","partial","A062 A100 metadata","按文件系统精度回读"),
@@ -48,7 +47,48 @@ groups = [
 ]
 states = {"full","partial","recognized","unsupported","unverified"}
 
+def coverage(key, fields):
+    status = "partial"
+    if fields == "match":
+        gap = "本例与参照一致，未覆盖全部组合"
+    elif fields == "host":
+        gap = "本机断言，未对照外部实现"
+    else:
+        gap = "参照差异 " + fields
+    name, flag = key.split()
+    if key == "tee --ignore-interrupts":
+        status, gap = "recognized", "仅识别，未改变中断处理"
+    elif key == "ls --color":
+        status, gap = "unsupported", "裸选项拒绝，auto 和 never 不着色"
+    elif key == "cp --reflink":
+        status, gap = "unsupported", "裸选项要求克隆，可用 --reflink=auto"
+    elif name == "mkdir" and flag in ("-m","--mode"):
+        status, gap = "recognized", "创建目录，Windows 不设置 Unix 模式"
+    elif name == "ln" and flag in ("--relative","-r","-s","--symbolic"):
+        gap = "本机实测 WinError 1314，未验证有权限时的目标"
+    elif (name == "egrep" and flag in ("-F","--fixed-strings","-G","-P") or
+          name == "fgrep" and flag in ("-E","--extended-regexp","-G","-P")):
+        status, gap = "unsupported", "与别名默认匹配器冲突，改用 grep"
+    elif name in ("egrep","fgrep") and fields == "stderr":
+        gap = "外部包装器有额外警告"
+    elif name == "wc" and flag in ("-w","--words"):
+        gap = "C 区域下中文词数与参照不同"
+    elif name == "cp" and fields == "files":
+        gap = "普通复制的修改时间与参照不同"
+    elif name == "gzip" and fields == "stdout" and flag != "--version":
+        gap = "解压内容一致，压缩长度有差异"
+    elif key == "tee -p":
+        gap = "仅验证文件与标准输出，断管另测"
+    elif name == "uname":
+        gap = "Windows 平台字段由内置映射提供，未对照 MSYS"
+    return status, "effect:"+key, gap
+
+
 def generate(dest):
+    probes=cases()
+    diff=json.loads(DIFF.read_text("utf8"))
+    assert probes.keys()==diff.keys()==json.loads(SNAPSHOT.read_text("utf8")).keys()
+    used=set()
     refs=json.loads((ROOT/"docs/compat/applet-v2.6-refs.json").read_text("utf8"))
     manual=(ROOT/"src/applets/help.txt").read_text("utf8").strip().split("\n\n")
     rules=json.loads((ROOT/"completions/applets.json").read_text("utf8"))
@@ -69,6 +109,11 @@ def generate(dest):
                         status,evidence,gap=level,ids,note
                 if flag in ("--help","-h") and not (flag=="-h" and name in ("du","ls","sort","grep","egrep","fgrep","touch","nl","od")):
                     status,evidence,gap="partial","help.rs","仅单独使用时显示帮助"
+                key = name+" "+flag
+                if key in probes:
+                    assert status == "unverified", key
+                    used.add(key)
+                    status,evidence,gap=coverage(key,diff[key])
                 assert status in states
                 assert status!="full" or all(token in evidence for token in ("positive:","negative:","effect:"))
                 limits=["/".join(group) for group in rule.get("exclusive",[]) if flag in group]
@@ -79,12 +124,11 @@ def generate(dest):
                     kind="input output"
                 if flag.startswith("%"):
                     kind="format"
-                if name=="chmod" and not flag.startswith("-"):
-                    kind="mode"
                 rows.append([name,rule["command"],flag,kind," ".join(limits),status,"Windows",
                              ref.get("version","missing"),defaults[name],evidence,gap,
                              "external "+("cygpath" if name in ("unixpath","winpath") else name)])
-    assert len({r[0] for r in rows})==72
+    assert used==probes.keys()
+    assert len({r[0] for r in rows})==71
     with dest.open("w",encoding="utf8",newline="") as f:
         w=csv.writer(f,lineterminator="\n")
         w.writerow("entry primary spelling argument constraints status platform reference default evidence gap alternative".split())

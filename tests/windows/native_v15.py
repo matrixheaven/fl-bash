@@ -15,7 +15,7 @@ import tempfile
 import time
 
 
-CORE = "mkdir printf grep sort jq stat cat cp mv rm chmod install ln".split()
+CORE = "mkdir printf grep sort jq stat cat cp mv rm install ln".split()
 SYSTEM = Path(os.environ["SystemRoot"]) / "System32"
 
 
@@ -125,10 +125,12 @@ test ! -e work
     assert mtime == int((cwd / "data").stat().st_mtime), mtime
     checked(sh("stat -c %s data absent empty"), 1, b"3\n0\n", b"absent")
     checked(sh("stat -c %Q data"), 1, b"", b"unsupported format")
-    checked(sh("chmod 600 data"), 1, b"", b"Windows ACLs")
-    checked(sh("chmod a-w data && stat -c %a alias && chmod a+w alias && stat -c %a data"),
-            out=b"444\n666\n")
-    checked(sh("chmod a-w folder"), 1, b"", b"regular")
+    (cwd / "data").chmod(0o444)
+    try:
+        checked(sh("stat -c %a alias"), out=b"444\n")
+    finally:
+        (cwd / "alias").chmod(0o666)
+    checked(sh("stat -c %a data"), out=b"666\n")
     checked(sh("umask 077; (umask 027; fsh -c 'umask'); sh -c 'umask'; umask"),
             out=b"0027\n0077\n0077\n")
     checked(sh("install -d dist/sub && install data dist/sub/out && printf old > old-alias"

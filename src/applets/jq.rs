@@ -311,7 +311,7 @@ pub(crate) fn parse_rule(input: &str) -> Result<J, String> {
 
 fn parse_data(input: &str, depth: usize) -> Result<J, String> {
     let mut parser = Parser::new(input.as_bytes());
-    parser.unique_keys = true;
+    parser.strict_data = true;
     let value = parser.value(depth)
         .map_err(|e| format!("byte {}: {e}", parser.i))?;
     parser.ws();
@@ -504,7 +504,7 @@ fn str_cache_slot(b: &[u8], mask: usize) -> usize {
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
-    unique_keys: bool,
+    strict_data: bool,
     valid_utf8: bool,
     keys: crate::shell::HashMap<Rc<str>, ()>,
     key_cache: Box<[Option<Rc<str>>; 64]>,
@@ -1345,7 +1345,7 @@ impl<'a> Parser<'a> {
         Self {
             s,
             i: 0,
-            unique_keys: false,
+            strict_data: false,
             valid_utf8: std::str::from_utf8(s).is_ok(),
             keys: crate::shell::HashMap::default(),
             key_cache: Box::new(std::array::from_fn(|_| None)),
@@ -1394,6 +1394,11 @@ impl<'a> Parser<'a> {
             self.i += 1;
             return self.err("Exceeds depth limit for parsing");
         }
+        if !self.strict_data && matches!(c, b'N' | b'n' | b'i' | b'I' | b'+' | b'-') {
+            if let Some(n) = self.special_number() {
+                return Ok(J::num(n));
+            }
+        }
         match c {
             b'{' => {
                 self.i += 1;
@@ -1418,7 +1423,7 @@ impl<'a> Parser<'a> {
                     // jq's parser stack holds the object and then its pending key: 2 slots
                     let val = self.value(depth + 2)?;
                     // a repeated key keeps its first position and takes the last value (like jq)
-                    if self.unique_keys && v.get(&k).is_some() { return self.err("duplicate JSON key"); }
+                    if self.strict_data && v.get(&k).is_some() { return self.err("duplicate JSON key"); }
                     v.insert(k, val);
                     self.ws();
                     match self.s.get(self.i) {
@@ -1471,6 +1476,20 @@ impl<'a> Parser<'a> {
             _ => self.err("Invalid literal"),
         }
     }
+    fn special_number(&mut self) -> Option<f64> {
+        let start = self.i;
+        let neg = self.s[start] == b'-';
+        let i = start + usize::from(neg || self.s[start] == b'+');
+        for (name, n) in [("NaN", f64::NAN), ("Infinity", f64::INFINITY), ("Inf", f64::INFINITY)] {
+            let end = i + name.len();
+            if self.s.get(i..end).is_some_and(|s| s.eq_ignore_ascii_case(name.as_bytes()))
+                && self.is_token_end(end) {
+                self.i = end;
+                return Some(if neg { -n } else { n });
+            }
+        }
+        None
+    }
     fn is_token_end(&self, pos: usize) -> bool {
         match self.s.get(pos) {
             None => true,
@@ -1497,7 +1516,7 @@ impl<'a> Parser<'a> {
             }
             i += 1;
         }
-        if i == d0 || self.unique_keys && i > d0 + 1 && s[d0] == b'0' {
+        if i == d0 || self.strict_data && i > d0 + 1 && s[d0] == b'0' {
             return self.err("Invalid numeric literal");
         }
         let next = s.get(i).copied();
@@ -1656,6 +1675,11 @@ impl<'a> Parser<'a> {
         if depth >= MAX_PARSE_DEPTH && (c == b'[' || c == b'{') {
             self.i += 1;
             return self.err("Exceeds depth limit for parsing");
+        }
+        if !self.strict_data && matches!(c, b'N' | b'n' | b'i' | b'I' | b'+' | b'-') {
+            if self.special_number().is_some() {
+                return Ok(());
+            }
         }
         match c {
             b'"' => self.skip_string(),
@@ -6753,7 +6777,7 @@ impl<'a> Parser<'a> {
                                     return self.err("Invalid \\uXXXX\\uXXXX surrogate pair escape");
                                 }
                                 cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
-                            } else if (0xDC00..0xE000).contains(&cp) {
+                            } else if self.strict_data && (0xDC00..0xE000).contains(&cp) {
                                 return self.err("Invalid \\uXXXX\\uXXXX surrogate pair escape");
                             }
                             let ch = char::from_u32(cp).unwrap_or('\u{FFFD}');
@@ -8364,16 +8388,16 @@ fn arith(o: &str, a: &J, b: &J) -> Result<J, String> {
                 if x.is_nan() || y.is_nan() {
                     return Ok(J::num(f64::NAN));
                 }
-                let yi = y.trunc();
-                if yi == 0.0 {
+                // jq 1.7.1 compares against (double)INT64_MAX, which rounds
+                // to 2^63. At equality its x86 conversion returns INT64_MIN.
+                fn integer(n: f64) -> i64 {
+                    if n == i64::MAX as f64 { i64::MIN } else { n as i64 }
+                }
+                let yi = integer(*y);
+                if yi == 0 {
                     return bad("divided because the divisor is zero");
                 }
-                let xi = x.trunc();
-                let r = if xi.is_finite() && yi.is_finite() && xi.abs() < 1e38 && yi.abs() < 1e38 {
-                    ((xi as i128) % (yi as i128)) as f64
-                } else {
-                    xi % yi
-                };
+                let r = integer(*x).wrapping_rem(yi) as f64;
                 Ok(J::num(r))
             }
             _ => bad("divided"),
@@ -12430,6 +12454,14 @@ fn is_dev_stdin(p: &str) -> bool {
     matches!(p, "-" | "/dev/stdin" | "/dev/fd/0")
 }
 
+#[cfg(test)]
+#[test]
+fn rule_json_remains_strict() {
+    for text in ["NaN", "Infinity", r#""\udc00""#, "01", r#"{"x":0,"x":1}"#] {
+        assert!(parse_rule(text).is_err());
+    }
+}
+
 /// Zero-pipe / zero-thread in-memory `jq` for stdin-only `$(echo/printf ... | jq ...)` pipelines.
 /// Returns `None` if files, `--rawfile`, `--slurpfile`, or `ENV` appear (caller falls back to `run`).
 pub fn run_in_mem(args: &[String], input: &[u8], io: &Io, cwd: PathBuf) -> Option<(Vec<u8>, i32)> {
@@ -15767,35 +15799,84 @@ fn run_core(
         let mut sf_mm_val: Option<J> = None;
         let mut sf_scratch = String::new();
         let mut sf_runtime_err: Option<String> = None;
-        'files: for f in &files {
-            let owned_data: Vec<u8>;
-            let (name, data): (&str, &[u8]) = if is_dev_stdin(f) {
-                let disp = if f == "-" { "<stdin>" } else { f.as_str() };
-                if let Some(mi) = mem_in {
-                    (disp, mi)
-                } else {
-                    let mut d = vec![];
-                    if let Some(mut h) = io.fds[0].as_deref() {
-                        let _ = h.read_to_end(&mut d);
-                    }
-                    owned_data = d;
-                    (disp, &owned_data)
-                }
-            } else {
-                let p = crate::path::resolve(&cwd, f);
-                match std::fs::read(&p) {
-                    Ok(d) => {
-                        owned_data = d;
-                        (f.as_str(), &owned_data)
-                    }
-                    Err(e) => {
-                        if !is_mem_out { errw_flush(io, &mut out); }
-                        io.errf(format_args!("jq: error: Could not open file {}: {}\n", f, crate::shell::io_err_text(&e)));
-                        open_err = true;
-                        continue;
-                    }
+        let mut inputs = files.iter().peekable();
+        let mut used_stdin = false;
+        let mut read_source = |f: &str| -> std::io::Result<std::borrow::Cow<'_, [u8]>> {
+            if !is_dev_stdin(f) {
+                return std::fs::read(crate::path::resolve(&cwd, f)).map(std::borrow::Cow::Owned);
+            }
+            if std::mem::replace(&mut used_stdin, true) {
+                return Ok(std::borrow::Cow::Borrowed(&[]));
+            }
+            if let Some(bytes) = mem_in {
+                return Ok(std::borrow::Cow::Borrowed(bytes));
+            }
+            let mut bytes = Vec::new();
+            if let Some(mut h) = io.fds[0].as_deref() {
+                h.read_to_end(&mut bytes)?;
+            }
+            Ok(std::borrow::Cow::Owned(bytes))
+        };
+        let mut done = false;
+        'files: while let Some(f) = inputs.next() {
+            if done { break; }
+            let name = if f == "-" { "<stdin>" } else { f.as_str() };
+            let mut source = match read_source(f) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    if !is_mem_out { errw_flush(io, &mut out); }
+                    io.errf(format_args!("jq: error: Could not open file {}: {}\n", f, crate::shell::io_err_text(&e)));
+                    open_err = true;
+                    continue;
                 }
             };
+            // After an open error jq finishes just one input request. With
+            // slurp that request covers every remaining file.
+            let stop_after_value = open_err && !o.slurp;
+            if !o.raw_input && inputs.peek().is_some() {
+                // Carry incomplete containers and strings across file boundaries.
+                let (mut depth, mut quoted, mut escape) = (0usize, false, false);
+                let mut start = 0;
+                while inputs.peek().is_some() {
+                    for &b in &source[start..] {
+                        if escape { escape = false; }
+                        else if quoted && b == b'\\' { escape = true; }
+                        else if b == b'"' { quoted = !quoted; }
+                        else if !quoted {
+                            match b {
+                                b'[' | b'{' => depth += 1,
+                                b']' | b'}' => depth = depth.saturating_sub(1),
+                                _ => {}
+                            }
+                        }
+                    }
+                    if depth == 0 && !quoted { break; }
+                    start = source.len();
+                    let next = inputs.next().unwrap();
+                    match read_source(next) {
+                        Ok(bytes) => source.to_mut().extend_from_slice(&bytes),
+                        Err(e) => {
+                            if !is_mem_out { errw_flush(io, &mut out); }
+                            io.errf(format_args!("jq: error: Could not open file {}: {}\n", next, crate::shell::io_err_text(&e)));
+                            open_err = true;
+                        }
+                    }
+                }
+            }
+            let mut data = source.as_ref();
+            if stop_after_value {
+                if o.raw_input {
+                    if let Some(i) = data.iter().position(|&b| b == b'\n') { data = &data[..=i]; }
+                    done = !data.is_empty();
+                } else {
+                    let mut first = Parser::new(data);
+                    if data.starts_with(&[0xef,0xbb,0xbf]) { first.i = 3; }
+                    if first.skip_value(0).is_ok() {
+                        data = &data[..first.i];
+                        done = true;
+                    }
+                }
+            }
             let loc_fn = || format!("{}:{}", name, memchr::memchr_iter(b'\n', data).count());
             if o.raw_input {
                 let text = String::from_utf8_lossy(data);

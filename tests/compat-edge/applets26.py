@@ -178,7 +178,7 @@ def module(name):
     for mod, names in {
         "fs_ops":"mkdir rm rmdir cp mv touch ls ln readlink realpath mktemp du",
         "sys_ops":"date uname whoami env printenv sleep", "small":"nproc cmp",
-        "workflow":"rev unix2dos dos2unix hostname", "metadata":"stat install chmod",
+        "workflow":"rev unix2dos dos2unix hostname", "metadata":"stat install",
         "gzip":"gzip gunzip", "awk":"awk gawk","grep":"grep egrep fgrep",
         "interop":"envsubst nohup", "sums":"md5sum sha256sum",
         "path":"cygpath unixpath winpath", "find":"find", "jq":"jq", "sed":"sed",
@@ -191,17 +191,17 @@ def module(name):
 def inventory(fsh):
     names=sp.check_output([fsh,"--applets"]).decode().split()
     source=(ROOT/"src/applets/mod.rs").read_text("utf8")
-    assert len(names)==72 and names==re.search(r'BUILTIN_APPLETS: &str = "([^"]+)"',source)[1].split()
+    assert len(names)==71 and names==re.search(r'BUILTIN_APPLETS: &str = "([^"]+)"',source)[1].split()
     for lang in ("help","help.en"):
         blocks=(ROOT/f"src/applets/{lang}.txt").read_text("utf8").strip().split("\n\n")
         assert sorted(n for b in blocks for n in b.split()[0].split(","))==names
     rules=json.loads((ROOT/"completions/applets.json").read_text("utf8"))
-    assert len(rules)==65
+    assert len(rules)==64
     assert sorted(n for r in rules for n in [r["command"],*r.get("aliases",[])])==names
     with (ROOT/"docs/compat/applet-v2.6-baseline.csv").open(encoding="utf8") as f:
         baseline=list(csv.DictReader(f))
     assert len(cases)==108 and [r["probe"] for r in baseline]==cases
-    assert [c.split()[0] for c in cases[:72]]==names
+    assert [c.split()[0] for c in cases[:72] if not c.startswith("chmod ")]==names
     with tempfile.TemporaryDirectory() as d:
         for rule in rules:
             for name in [rule["command"], *rule.get("aliases",[])]:
@@ -344,8 +344,11 @@ def main():
     save("refs.json",dict(platform=platform.platform(),python=platform.python_version(),
                           bash=str(bash),runtime=digest(bash),flash=digest(fsh),tools=refs))
     probes={f"A{i:03}":c for i,c in enumerate(cases,1)}
-    probes.update({f"B{i:03}":edges.get(n,n+" --fsh-invalid-option") for i,n in enumerate(names,1)})
+    original_names = [c.split()[0] for c in cases[:72]]
+    probes.update({f"B{i:03}":edges.get(n,n+" --fsh-invalid-option") for i,n in enumerate(original_names,1)})
     probes.update({f"C{i:03}":c for i,c in enumerate(extra,1)})
+    # Preserve historical IDs for the retired chmod entry.
+    probes={k:v for k,v in probes.items() if not v.startswith("chmod ")}
     results={}
     failures=[]
     for key in a.id or probes:
@@ -365,7 +368,7 @@ def main():
             for file in ref["meta"].keys() & got["meta"].keys():
                 t,m,l=got["meta"][file]
                 rt,rm,rl=ref["meta"][file]
-                if l!=rl or (not WIN or n=="chmod") and m!=rm:
+                if l!=rl or (not WIN and m!=rm):
                     diff.append("mode/links:"+file)
                 if (n=="touch" and file in ("a","b") or n in ("gzip","gunzip") and file.endswith(".gz")) and t!=rt:
                     diff.append("mtime:"+file)

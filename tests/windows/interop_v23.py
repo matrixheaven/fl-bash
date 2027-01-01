@@ -102,10 +102,9 @@ npm.cmd --silent run probe
     assert invoke(bash, root, dict(env, PATH=str(bash.parent.parent/"usr/bin")+";"+env["PATH"]), grep) == b"alpha beta\n"
     for cmd in ["python.exe input.py | awk '{print length($2)}'",
                 "python.exe input.py | sed 's/beta$/ok/'",
-                "chmod +x test.js && echo ok",
                 "PATH=\"$PWD/local bin:$PATH\"; export PATH; python.exe test.py",
                 "PATH=\"$PWD/local bin:$PATH\"; export PATH; node.exe test.js"]:
         reference = invoke(bash,root,dict(env,PATH=str(bash.parent.parent/"usr/bin")+";"+env["PATH"]),cmd)
         candidate = invoke(exe,root,env,cmd)
         assert candidate == reference, (cmd,candidate,reference)
-    print("5 Git Bash comparisons passed")
+    print("4 Git Bash comparisons passed")

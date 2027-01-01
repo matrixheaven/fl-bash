@@ -43,7 +43,7 @@ def check(tmp):
                 assert not stopped["candidates"] and stopped["fallback"] == {
                     "paths": "files", "directories": "directories", "never": "none"}[row["files"]], name
         if group == "applets":
-            assert sorted(names) == sorted(applets) and len(names) == 72
+            assert sorted(names) == sorted(applets) and len(names) == 71
         print(group, len(names), "entries,", len(rows), "records")
     for good, item, wrong in [
         ("git checkout --ou", "--ours", "git status --ou"),
@@ -71,8 +71,6 @@ def check(tmp):
         assert not query(line)["candidates"], line
     assert "-C" in query("git -C dir -C")["candidates"]
     assert "--features" in query("cargo build --features x --feat")["candidates"]
-    assert query("chmod +")["candidates"] == ["+x"]
-    assert query("chmod +x ")["fallback"] == "files"
     assert query("ls --color=a")["candidates"] == ["always", "auto"]
     assert query("ls --color ")["fallback"] == "files"
     assert not query("uv sync --locked --fro")["candidates"]
