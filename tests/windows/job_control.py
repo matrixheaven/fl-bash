@@ -333,8 +333,11 @@ class WindowsJobs(unittest.TestCase):
         self.assertTrue(signalled(event), 'positive inheritance control failed')
         self.assertTrue(k.ResetEvent(ctypes.c_void_p(event)))
         if applet:
-            run = self.start(None, argv=[FLASH, 'env', *probe], startupinfo=info,
-                             env=dict(self.env, FLASH_SH_APPLET='1'))
+            # Exercise env's own handle whitelist, without an intermediate shell.
+            folder = Path(os.environ.get('FSH_TEST_BIN', Path(FLASH).parent / 'bin'))
+            program = (folder / 'env.exe').resolve(strict=True)
+            self.assertTrue(program.samefile(folder / 'fsh-tools.exe'))
+            run = self.start(None, argv=[program, *probe], startupinfo=info)
         else:
             run = self.start(shlex.join(probe), startupinfo=info)
         self.assertEqual(run.result(), (0, b'probed\n', b''))
