@@ -22,7 +22,7 @@ if ($SandboxId) {
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 if (!$SkipBuild) {
     cargo build --manifest-path "$root\Cargo.toml" --locked --release -j 2
-    python -X utf8 "$Tools\build.py" --shell $root
+    python -X utf8 "$Tools\build.py"
 }
 Copy-Item "$root\target\release\flash-sh.exe" "$root\target\release\fsh.exe"
 Copy-Item "$root\target\release\fsh.exe" "$stage\fsh.exe"

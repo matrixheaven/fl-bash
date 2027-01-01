@@ -1,8 +1,6 @@
+pub use fsh_runtime::{dates, files, locale};
 use crate::shell::Shell;
-pub mod dates;
-pub mod files;
 pub mod json;
-pub mod locale;
 pub mod pipe_text;
 pub mod regex;
 /// Non-generic in-place O(n log n) heapsort: `op(i, j, false)` returns `a[i] < a[j]`,

@@ -4,7 +4,7 @@ use std::fs;
 use std::fs::OpenOptions;
 use std::{fs::File, path::Path};
 /// Return `(dev/volume, ino/file_index, nlink)` for `p` (`follow` = follow symlinks).
-pub(super) fn file_id_nlink(p: &Path, follow: bool) -> Option<(u64, u64, u64)> {
+pub fn file_id_nlink(p: &Path, follow: bool) -> Option<(u64, u64, u64)> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -53,13 +53,13 @@ pub(super) fn file_id_nlink(p: &Path, follow: bool) -> Option<(u64, u64, u64)> {
     }
 }
 
-pub(crate) fn same_file_id(a: &Path, b: &Path, follow_a: bool, follow_b: bool) -> bool {
+pub fn same_file_id(a: &Path, b: &Path, follow_a: bool, follow_b: bool) -> bool {
     match (file_id_nlink(a, follow_a), file_id_nlink(b, follow_b)) {
         (Some((d1, i1, _)), Some((d2, i2, _))) => d1 == d2 && i1 == i2,
         _ => false,
     }
 }
-pub(crate) fn file_id_of_file(f: &File) -> Option<(u64, u64)> {
+pub fn file_id_of_file(f: &File) -> Option<(u64, u64)> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;

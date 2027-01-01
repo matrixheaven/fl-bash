@@ -1,6 +1,6 @@
 # Roadmap 2.7 · 核心收敛、架构治理与开放工具生态
 
-**前三批已完成 · 下一项 S186 · S168–S224**　[总索引](ROADMAP.md) · [第三批进度](#resolver)
+**第四批验证中 · 已完成六个文件的模块拆分 · S168–S224**　[总索引](ROADMAP.md) · [第三批进度](#resolver)
 
 **Shell 单文件，工具独立安装。** [fsh](https://github.com/matrixheaven/fsh) 负责解释和执行脚本，[fsh-tools](https://github.com/matrixheaven/fsh-tools) 维护可选程序，[fsh-completions](https://github.com/matrixheaven/fsh-completions) 继续分发补全规则。
 
@@ -175,7 +175,7 @@ python -B tests/compat-edge/option_effects.py target/release/flash-sh.exe --id "
 | [shell.rs](../src/shell.rs) | 11,157 | 会话状态、解析与缓存、重定向、进程创建、管道与等待 | 文件、命令替换、前后台、信号和三入口 |
 | [builtins.rs](../src/builtins.rs) | 8,655 | 选项与帮助、目录、环境与作用域、读入、作业相关内建 | Shell 选项清单、作用域、历史与作业 |
 
-- [ ] **S186　解除工具构建对主库历史的依赖。** 工具仓目前从固定提交提取兼容运行时。提取最小共享库并验证干净检出、离线构建与两库独立升级。
+- [ ] **S186　解除工具构建对主库历史的依赖。** 第三批曾从固定提交提取兼容运行时。提取最小共享库并验证干净检出、离线构建与两库独立升级。
 - [ ] **S187　核对共享文件与区域逻辑。** 对照两库的文件身份、时区、区域排序和数字格式，复测文件轮换与缓存失效。
 - [ ] **S188　解除补全对 jq 求值器的依赖。** 为 `J`、`parse_rule`、`parse_fixture` 划清边界，迁移[补全目录下](../src/interactive/completion/)的 author、packages、catalog、cli 与 project。规则输入保持严格校验，测试重复键、非有限数、孤立代理项、过深嵌套、大小上限与非法 UTF-8。项目夹具与 jq 的宽松输入分别保留原有语义。去掉 jq 求值器的实验构建仍须通过规则、目录和离线包测试。
 - [ ] **S189　按表拆分高维护成本的实现。** 每个工具先固化公共入口、输入输出、环境、错误与取消约定，再移动内部模块。Shell 分派、快速路径和子进程不维护三套参数表。先完成一组 text 与 jq 拆分作为样板，确认审阅范围和编译开销后继续其余四个文件。移动提交不得顺带改变默认输出、诊断或状态。

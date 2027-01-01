@@ -56,11 +56,11 @@ extern "C" {
 }
 
 #[cfg(unix)]
-pub(crate) struct CollateLocale(libc::locale_t);
+pub struct CollateLocale(libc::locale_t);
 
 #[cfg(unix)]
 impl CollateLocale {
-    pub(crate) fn new(name: Option<&str>) -> Option<Self> {
+    pub fn new(name: Option<&str>) -> Option<Self> {
         let s = name?;
         let c = std::ffi::CString::new(s).ok()?;
         let loc =
@@ -72,7 +72,7 @@ impl CollateLocale {
         }
     }
 
-    pub(crate) fn cmp_bytes(&self, a: &[u8], b: &[u8]) -> Ordering {
+    pub fn cmp_bytes(&self, a: &[u8], b: &[u8]) -> Ordering {
         if a == b {
             return Ordering::Equal;
         }

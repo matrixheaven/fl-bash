@@ -48,18 +48,18 @@ Start-Process C:\Sandbox\fsh\uninstall.exe -Wait -ArgumentList '/S'
 
 ## 开发与复跑
 
-需要 PowerShell 7、Rust、Git、Python 3.10+、NSIS 3 和 .NET Framework 4.x 编译器。工具仓从主库历史提交 `ee2f4ae` 提取兼容运行时，请使用完整克隆。独立构建核心不需要工具仓。
+需要 PowerShell 7、Rust、Git、Python 3.10+、NSIS 3 和 .NET Framework 4.x 编译器。两仓各自携带 runtime/ 和 Cargo.lock。分别运行 cargo fetch --locked 缓存依赖后，可在任意独立目录运行 cargo build --release --locked --offline，无需 Git 历史。
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout 62348c9
+git -C ../fsh-tools checkout 746d5da0984f995837c45cb1365988afd38769b0
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
-python ../fsh-tools/build.py --shell . --stage-shell target/release/flash-sh.exe
+python ../fsh-tools/build.py --stage-shell target/release/flash-sh.exe
 $env:FSH_TEST_BIN = (Resolve-Path ../fsh-tools/target/test-install/bin).Path
 $env:PATH = "$env:FSH_TEST_BIN;$env:PATH"
 cargo test --locked -j 2 --bin flash-sh --test compat_regressions --test applets_v26 --test workflow_v15 -- --test-threads=1
-python ../fsh-tools/build.py --shell . --test
+python ../fsh-tools/build.py --test
 python tests/jq/run.py target/release/flash-sh.exe --expected-only
 python tests/windows/interop_v23.py target/release/flash-sh.exe
 ~~~

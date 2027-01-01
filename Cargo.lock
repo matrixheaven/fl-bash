@@ -71,6 +71,7 @@ name = "flash-sh"
 version = "2.3.0"
 dependencies = [
  "ed25519-compact",
+ "fsh-runtime",
  "libc",
  "memchr",
  "regex",
@@ -80,6 +81,14 @@ dependencies = [
  "toml",
  "unicode-segmentation",
  "unicode-width",
+ "windows-sys",
+]
+
+[[package]]
+name = "fsh-runtime"
+version = "0.1.0"
+dependencies = [
+ "libc",
  "windows-sys",
 ]
 

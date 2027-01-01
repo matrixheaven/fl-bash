@@ -25,12 +25,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: matrixheaven/fsh-tools
-          ref: 62348c9dd1a522bf5e45ddf347cbe1c7aa731739
+          ref: 746d5da0984f995837c45cb1365988afd38769b0
           path: target/fsh-tools
           persist-credentials: false
 
@@ -59,7 +57,7 @@ jobs:
 
       - name: Stage optional commands for regression tests
         run: |
-          python3 target/fsh-tools/build.py --shell . --stage-shell target/release/flash-sh
+          python3 target/fsh-tools/build.py --stage-shell target/release/flash-sh
           echo "FSH_TEST_BIN=$PWD/target/fsh-tools/target/test-install/bin" >> "$GITHUB_ENV"
           echo "$PWD/target/fsh-tools/target/test-install/bin" >> "$GITHUB_PATH"
 
@@ -165,12 +163,10 @@ jobs:
       GIT_BASH: C:\Program Files\Git\bin\bash.exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: matrixheaven/fsh-tools
-          ref: 62348c9dd1a522bf5e45ddf347cbe1c7aa731739
+          ref: 746d5da0984f995837c45cb1365988afd38769b0
           path: target/fsh-tools
           persist-credentials: false
 
@@ -201,7 +197,7 @@ jobs:
 
       - name: Stage optional commands for regression tests
         run: |
-          python target/fsh-tools/build.py --shell . --stage-shell target/release/flash-sh.exe
+          python target/fsh-tools/build.py --stage-shell target/release/flash-sh.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $bin = (Resolve-Path target/fsh-tools/target/test-install/bin).Path
           Add-Content $env:GITHUB_ENV "FSH_TEST_BIN=$bin"

@@ -41,16 +41,16 @@ pub enum J {
 
 /// Decode a bounded data fixture without invoking the jq evaluator.
 pub(crate) fn parse_fixture(input: &str) -> Result<J, String> {
-    parse_data(input, MAX_PARSE_DEPTH - 16)
+    parse_data(input, MAX_PARSE_DEPTH - 16, false)
 }
 
 pub(crate) fn parse_rule(input: &str) -> Result<J, String> {
-    parse_data(input, MAX_PARSE_DEPTH - 32)
+    parse_data(input, MAX_PARSE_DEPTH - 32, true)
 }
 
-fn parse_data(input: &str, depth: usize) -> Result<J, String> {
+fn parse_data(input: &str, depth: usize, finite: bool) -> Result<J, String> {
     let mut parser = Parser::new(input.as_bytes());
-    parser.strict_data = true;
+    parser.finite = finite;
     let value = parser
         .value(depth)
         .map_err(|e| format!("byte {}: {e}", parser.i))?;
@@ -61,11 +61,6 @@ fn parse_data(input: &str, depth: usize) -> Result<J, String> {
     Ok(value)
 }
 
-impl J {
-    fn num(x: f64) -> J {
-        J::Num(x, None)
-    }
-}
 const MAX_PARSE_DEPTH: usize = 256;
 #[inline]
 fn str_cache_slot(b: &[u8], mask: usize) -> usize {
@@ -86,7 +81,7 @@ fn str_cache_slot(b: &[u8], mask: usize) -> usize {
 struct Parser<'a> {
     s: &'a [u8],
     i: usize,
-    strict_data: bool,
+    finite: bool,
     valid_utf8: bool,
     keys: crate::shell::HashMap<Rc<str>, ()>,
     key_cache: Box<[Option<Rc<str>>; 64]>,
@@ -98,7 +93,7 @@ impl<'a> Parser<'a> {
         Self {
             s,
             i: 0,
-            strict_data: false,
+            finite: false,
             valid_utf8: std::str::from_utf8(s).is_ok(),
             keys: crate::shell::HashMap::default(),
             key_cache: Box::new(std::array::from_fn(|_| None)),
@@ -132,11 +127,6 @@ impl<'a> Parser<'a> {
             self.i += 1;
             return self.err("Exceeds depth limit for parsing");
         }
-        if !self.strict_data && matches!(c, b'N' | b'n' | b'i' | b'I' | b'+' | b'-') {
-            if let Some(n) = self.special_number() {
-                return Ok(J::num(n));
-            }
-        }
         match c {
             b'{' => {
                 self.i += 1;
@@ -160,8 +150,7 @@ impl<'a> Parser<'a> {
                     self.i += 1;
                     // jq's parser stack holds the object and then its pending key: 2 slots
                     let val = self.value(depth + 2)?;
-                    // a repeated key keeps its first position and takes the last value (like jq)
-                    if self.strict_data && v.get(&k).is_some() {
+                    if v.get(&k).is_some() {
                         return self.err("duplicate JSON key");
                     }
                     v.insert(k, val);
@@ -216,28 +205,6 @@ impl<'a> Parser<'a> {
             _ => self.err("Invalid literal"),
         }
     }
-    fn special_number(&mut self) -> Option<f64> {
-        let start = self.i;
-        let neg = self.s[start] == b'-';
-        let i = start + usize::from(neg || self.s[start] == b'+');
-        for (name, n) in [
-            ("NaN", f64::NAN),
-            ("Infinity", f64::INFINITY),
-            ("Inf", f64::INFINITY),
-        ] {
-            let end = i + name.len();
-            if self
-                .s
-                .get(i..end)
-                .is_some_and(|s| s.eq_ignore_ascii_case(name.as_bytes()))
-                && self.is_token_end(end)
-            {
-                self.i = end;
-                return Some(if neg { -n } else { n });
-            }
-        }
-        None
-    }
     fn is_token_end(&self, pos: usize) -> bool {
         match self.s.get(pos) {
             None => true,
@@ -267,7 +234,7 @@ impl<'a> Parser<'a> {
             }
             i += 1;
         }
-        if i == d0 || self.strict_data && i > d0 + 1 && s[d0] == b'0' {
+        if i == d0 || i > d0 + 1 && s[d0] == b'0' {
             return self.err("Invalid numeric literal");
         }
         let next = s.get(i).copied();
@@ -344,6 +311,9 @@ impl<'a> Parser<'a> {
         self.i = i;
         let text = std::str::from_utf8(&s[st..i]).unwrap();
         let v: f64 = text.parse().unwrap_or(f64::NAN);
+        if self.finite && !v.is_finite() {
+            return self.err("non-finite JSON number");
+        }
         Ok(J::Num(v, Some(canonical_literal(text).into())))
     }
     fn hex4(&mut self) -> Result<u32, String> {
@@ -484,7 +454,7 @@ impl<'a> Parser<'a> {
                                         .err("Invalid \\uXXXX\\uXXXX surrogate pair escape");
                                 }
                                 cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
-                            } else if self.strict_data && (0xDC00..0xE000).contains(&cp) {
+                            } else if (0xDC00..0xE000).contains(&cp) {
                                 return self.err("Invalid \\uXXXX\\uXXXX surrogate pair escape");
                             }
                             let ch = char::from_u32(cp).unwrap_or('\u{FFFD}');
@@ -557,4 +527,34 @@ fn canonical_literal(t: &str) -> String {
         out.push_str(&adj.unsigned_abs().to_string());
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rules_reject_ambiguous_data() {
+        for text in [
+            r#"{"a":0,"\u0061":1}"#,
+            "NaN",
+            "Infinity",
+            "-1e999",
+            "01",
+            r#""\ud800""#,
+            r#""\udfff""#,
+            "true false",
+        ] {
+            assert!(parse_rule(text).is_err(), "{text}");
+        }
+        assert!(parse_rule(r#""\ud83d\ude80""#).is_ok());
+        assert!(parse_fixture("1e999").is_ok());
+    }
+    #[test]
+    fn nesting_budgets_are_independent() {
+        let nested = |n| format!("{}0{}", "[".repeat(n), "]".repeat(n));
+        assert!(parse_rule(&nested(32)).is_ok());
+        assert!(parse_rule(&nested(33)).is_err());
+        assert!(parse_fixture(&nested(16)).is_ok());
+        assert!(parse_fixture(&nested(17)).is_err());
+    }
 }

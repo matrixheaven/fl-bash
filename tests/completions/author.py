@@ -31,6 +31,13 @@ def check():
     run("init", "ship", "--save", fail=True)
     run("validate", path)
     run("test", path)
+    valid = path.read_bytes()
+    path.write_bytes(valid.ljust(65536))
+    run("validate", path)
+    for bad in [valid.ljust(65537), valid.replace(b"ship", b"sh\xffip", 1)]:
+        path.write_bytes(bad)
+        run("validate", path, fail=True)
+    path.write_bytes(valid)
     for name in ["../a", "COM1", "nul.txt", ".test", "x:", "a" * 65]:
         run("init", name, fail=True)
 

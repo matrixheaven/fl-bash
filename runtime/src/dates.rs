@@ -41,7 +41,7 @@ fn day_of_year(y: i64, m: u32, d: u32) -> u32 {
 }
 
 /// 0 = Sunday .. 6 = Saturday
-fn weekday_sun0(days: i64) -> u32 {
+pub fn weekday_sun0(days: i64) -> u32 {
     let r = (days + 4).rem_euclid(7);
     r as u32
 }
@@ -672,7 +672,7 @@ fn parse_posix_tz(t: &str, unix_secs: i64) -> Option<(i64, String)> {
 
 /// Resolve TZ offset in seconds east of UTC, plus zone name, at `unix_secs`.
 /// Returns `(offset_secs, zone_name, unknown_tz_warning)`.
-pub(crate) fn resolve_tz_at(
+pub fn resolve_tz_at(
     tz: Option<&str>,
     utc: bool,
     unix_secs: i64,
@@ -857,7 +857,7 @@ fn push_date_num(
     };
 }
 
-pub(crate) fn format_date(
+pub fn format_date(
     fmt: &str,
     unix_secs: i64,
     nanos: u32,
@@ -1160,7 +1160,7 @@ pub(crate) fn format_date(
 }
 
 /// Split a GNU `env -S` / `--split-string` argument into separate arguments.
-pub(crate) fn split_env_string(
+pub fn split_env_string(
     s: &str,
     lookup: &dyn Fn(&str) -> Option<String>,
 ) -> Result<Vec<String>, String> {
