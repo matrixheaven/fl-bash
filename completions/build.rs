@@ -56,7 +56,9 @@ fn validate(v: &Value, depth: usize) {
                 text(d);
             }
             if let Some(t) = o.get("takes") {
-                assert!(matches!(text(t), "file" | "directory" | "text") && o.get("values").is_none());
+                assert!(
+                    matches!(text(t), "file" | "directory" | "text") && o.get("values").is_none()
+                );
             }
             if let Some(r) = o.get("repeatable") {
                 assert!(r.is_boolean());
@@ -71,7 +73,10 @@ fn validate(v: &Value, depth: usize) {
             text(&o["name"])
         };
         assert!(
-            key.starts_with(['-', '/']) && key.len() > 1 && !key.contains([' ', '=']) && names.insert(key),
+            key.starts_with(['-', '/'])
+                && key.len() > 1
+                && !key.contains([' ', '='])
+                && names.insert(key),
             "bad option {key}"
         );
     }
@@ -165,6 +170,13 @@ pub fn compile(out: &Path) {
                 );
             }
             pool.encode(&row.to_string(), &mut body);
+        }
+        if group == "applets" {
+            fs::write(
+                out.join("completion.tools-end"),
+                offset(body.len()).to_le_bytes(),
+            )
+            .unwrap();
         }
     }
     let mut keys = Vec::new();

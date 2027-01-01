@@ -52,7 +52,7 @@ Start-Process C:\Sandbox\fsh\uninstall.exe -Wait -ArgumentList '/S'
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout 746d5da0984f995837c45cb1365988afd38769b0
+git -C ../fsh-tools checkout 8f2ed1d041471cc1c0084a6393d297fe42cd95eb
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
 python ../fsh-tools/build.py --stage-shell target/release/flash-sh.exe

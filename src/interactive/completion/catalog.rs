@@ -22,7 +22,7 @@ fn token(b: &[u8]) -> &'static [u8] {
 }
 
 #[inline(never)]
-fn decode(command: &str) -> Option<String> {
+fn record(command: &str) -> Option<usize> {
     let mut lo = 0;
     let mut hi = INDEX.len() / 4;
     while lo < hi {
@@ -32,25 +32,36 @@ fn decode(command: &str) -> Option<String> {
             std::cmp::Ordering::Less => lo = mid + 1,
             std::cmp::Ordering::Greater => hi = mid,
             std::cmp::Ordering::Equal => {
-                let mut src = &DATA[offset(&entry[2..])..];
-                let mut bytes = Vec::new();
-                loop {
-                    match src[0] {
-                        0 => return String::from_utf8(bytes).ok(),
-                        255 => {
-                            bytes.extend_from_slice(token(&src[1..]));
-                            src = &src[3..];
-                        }
-                        c => {
-                            bytes.push(c);
-                            src = &src[1..];
-                        }
-                    }
-                }
+                return Some(offset(&entry[2..]));
             }
         }
     }
     None
+}
+
+// The first group contains the bundled tools, including aliases. An explicit
+// executable path might select an unrelated program with the same name.
+pub(super) fn bundled_tool(command: &str) -> bool {
+    const END: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/completion.tools-end"));
+    record(command).is_some_and(|pos| pos < offset(END))
+}
+
+fn decode(command: &str) -> Option<String> {
+    let mut src = &DATA[record(command)?..];
+    let mut bytes = Vec::new();
+    loop {
+        match src[0] {
+            0 => return String::from_utf8(bytes).ok(),
+            255 => {
+                bytes.extend_from_slice(token(&src[1..]));
+                src = &src[3..];
+            }
+            c => {
+                bytes.push(c);
+                src = &src[1..];
+            }
+        }
+    }
 }
 
 pub(super) fn builtin(command: &str) -> Option<Rule> {

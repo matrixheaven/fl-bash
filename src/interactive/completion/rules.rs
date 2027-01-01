@@ -347,10 +347,8 @@ pub(super) fn decide(
         return d;
     }
     if shadowed
-        || (crate::builtins::BUILTINS
-                .split_ascii_whitespace()
-                .any(|s| s == d.command))
-            && raw != &d.command
+        || (raw != &d.command
+            && (crate::builtins::is_builtin(&d.command) || super::catalog::bundled_tool(&d.command)))
     {
         d.reason = "shadowed";
         return d;
