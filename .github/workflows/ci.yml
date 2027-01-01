@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: matrixheaven/fsh-tools
-          ref: 8ea17cfd7e25fc56e949d9171f010a9e3710615c
+          ref: b044d405242a49210afb62f77526408f02aa0ea1
           path: target/fsh-tools
           persist-credentials: false
 
@@ -166,7 +166,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: matrixheaven/fsh-tools
-          ref: 8ea17cfd7e25fc56e949d9171f010a9e3710615c
+          ref: b044d405242a49210afb62f77526408f02aa0ea1
           path: target/fsh-tools
           persist-credentials: false
 
@@ -308,6 +308,8 @@ jobs:
           python tests\windows\programs_v20.py release-candidate\windows\fsh.exe --python-only --json target\python-interrupts.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\unicode_console.py release-candidate\windows\fsh.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B -X utf8 tests\windows\tool_encoding.py target\fsh-tools\target\test-install\fsh.exe --all-tools
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tests\windows\resize_stress.py release-candidate\windows\fsh.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

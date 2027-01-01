@@ -514,7 +514,8 @@ fn write_raw(f: &Fd, data: &[u8]) -> bool {
         return ok;
     }
     #[cfg(windows)]
-    if proc::in_interactive_session() && !data.is_ascii() {
+    // A script or -c may inherit the same non-UTF-8 console as an interactive shell.
+    if !data.is_ascii() {
         if let Some(ok) = crate::interactive::write_console(f, data) {
             return ok;
         }

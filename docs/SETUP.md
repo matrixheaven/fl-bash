@@ -34,6 +34,12 @@ awk --help
 
 非交互脚本和 standby 需由调用方传入有效 PATH。找不到命令时返回 127。旧的 FLASH_SH_TOOLS、FLASH_SH_JQ、FLASH_SH_NO_APPLETS 不再影响选择。诊断入口为 `fsh --doctor` 和 `fsh --doctor --json`。
 
+## 中文显示
+
+fsh 和配套工具向 Windows 控制台输出中文时使用 Unicode，无需运行 `chcp 65001`。工具会拼接跨缓冲区的 UTF-8 字符。遇到无效的 UTF-8 字节时，工具在控制台显示替换字符 `�`。管道和重定向文件保留原始输出字节。
+
+若某条命令仍显示乱码，在 fsh 里用 `type -a jq diff` 这类命令核对实际路径。PATH 中排在前面的其他程序按自身规则输出。更新后重新启动 fsh 即可加载新核心。
+
 ## 卸载和改选
 
 关闭运行中的 Shell 和工具，从 Windows 设置 → 应用 → 已安装的应用 → fsh → 卸载，或直接运行安装目录中的 `uninstall.exe`。保留 `.fsh-install` 直到卸载完成。卸载会核对文件摘要，保留用户编辑或新增的文件及已有 PATH 项。历史、启动配置和补全包独立保留。文件占用时请关闭相关进程再重试。
@@ -72,7 +78,7 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout 8ea17cfd7e25fc56e949d9171f010a9e3710615c
+git -C ../fsh-tools checkout b044d405242a49210afb62f77526408f02aa0ea1
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
 python ../fsh-tools/build.py --stage-shell target/release/flash-sh.exe
@@ -82,6 +88,8 @@ cargo test --locked -j 2 --bin flash-sh --test compat_regressions --test applets
 python ../fsh-tools/build.py --test
 python tests/jq/run.py target/release/flash-sh.exe --expected-only
 python tests/windows/interop_v23.py target/release/flash-sh.exe
+# 独立 ConPTY 中分别使用 CP936 和 CP65001，核对中英文帮助、交互输出、错误及重定向
+python -B -X utf8 tests/windows/tool_encoding.py ../fsh-tools/target/test-install/fsh.exe --all-tools
 ~~~
 
 若 makensis.exe 不在 PATH，向两个 PowerShell 脚本传入 `-MakeNSIS` 和完整路径。测试版安装器将注册表操作重定向到随机测试子键。默认构建不签名。NSIS 3.13 对 setup.exe 文件名报告 Windows 兼容性加载警告。发布前需复核签名和加载行为。见 [2.7 验收记录](ROADMAP-v2.7.md#resolver)。

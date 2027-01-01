@@ -156,9 +156,13 @@ pub(crate) fn edited_read(sh: &mut Shell, io: &Io, fd: usize, prompt: &str, init
 
 #[cfg(windows)]
 pub(crate) fn write_console(fd: &Fd, data: &[u8]) -> Option<bool> {
-    let text = std::str::from_utf8(data).ok()?;
+    use windows_sys::Win32::Storage::FileSystem::{GetFileType, FILE_TYPE_CHAR};
     let h = win::handle(fd);
+    if unsafe { GetFileType(h) } != FILE_TYPE_CHAR {
+        return None;
+    }
     win::mode(h)?;
+    let text = std::str::from_utf8(data).ok()?;
     Some(win::write_wide(h, text))
 }
 

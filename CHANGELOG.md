@@ -8,6 +8,7 @@ Changes to fsh and its companion tools.
 
 fsh 与 fsh-tools 的源码版本同步升至 `2.7.0`。本次未运行 CI，也未发布 GitHub Release。[上一次验收报告](docs/VERIFICATION-v2.7.md)中的文件摘要、兼容性和性能数据只适用于当时冻结的 `2.3.0` 构建。
 
+- 修复 Windows 中文控制台中 71 个配套工具的帮助、命令输出和报错乱码，以及 `fsh -c` 内建命令的同类问题。无需手动切换代码页，管道和文件保留原始字节。[控制台回归](tests/windows/tool_encoding.py)覆盖 CP936、UTF-8、中英文帮助和跨缓冲区的中文字符。
 - Windows 打包支持[可选的 Authenticode 签名](docs/SETUP.md#本地-authenticode-签名)，覆盖核心、工具镜像、安装辅助程序、卸载器及安装器。默认构建保持未签名。
 - [迁移指南](docs/PRODUCT-v2.7.md)新增版本核对、工具选择导出和回退。核心、配套镜像和安装器均带 Windows 版本信息。
 - `--doctor --find` 只读取本地来源。工具参数补全跟随 PATH，`--completions query --live` 可预览，`recommend --details` 展开限制。中英文帮助列出退出码及覆盖风险。
