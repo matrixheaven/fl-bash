@@ -2705,10 +2705,8 @@ pub fn wc_with_ctx(args: &[String], io: &Io, cwd: &Path, ctx: Option<&str>) -> i
         WcTotal::Never => {}
     }
     // A stream or directory sets a minimum width of seven, except for a
-    // single count on one input, --total=only, or --files0-from with only regular files.
+    // single count on one input, --total=only.
     let width = if single || total_mode == WcTotal::Only {
-        1usize
-    } else if from_files0 && !nonregular {
         1usize
     } else {
         let mut max_v = tot_c;

@@ -369,7 +369,7 @@ pub fn run(algo: Algo, args: Vec<String>, io: &Io, cwd: PathBuf) -> i32 {
             continue;
         }
         if !status {
-            if improper > 0 && !warn {
+            if improper > 0 {
                 ctx.errf(format_args!("WARNING: {} line{} improperly formatted", improper, if improper == 1 { " is" } else { "s are" }));
             }
             if unreadable > 0 {

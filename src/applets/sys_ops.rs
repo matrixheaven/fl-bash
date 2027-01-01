@@ -2600,7 +2600,7 @@ pub fn whoami(args: &[String], io: &Io) -> i32 {
             return 0;
         }
         if a == "--version" {
-            io.out("whoami (flash-sh)\n");
+            io.out(concat!("whoami (flash-sh) ", env!("CARGO_PKG_VERSION"), "\n"));
             return 0;
         }
         crate::applets::err_extra(io, "whoami", &(a));

@@ -1087,6 +1087,42 @@ fn stage_cp_backup(
     StagedBackup::stage(dst, &bp, dst_disp).map(Some).map_err(CopyErr::Msg)
 }
 
+fn copy_unshared(input: &mut impl Read, output: &mut impl std::io::Write) -> std::io::Result<u64> {
+    let mut buf = vec![0; 64 * 1024];
+    let mut total = 0;
+    loop {
+        let n = match input.read(&mut buf) {
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            other => other?,
+        };
+        if n == 0 { return Ok(total); }
+        output.write_all(&buf[..n])?;
+        total += n as u64;
+    }
+}
+
+#[test]
+fn cp_short_and_interrupted_writes() {
+    use std::io::{ErrorKind, Result, Write};
+    struct Sink(Vec<u8>, bool, usize);
+    impl Write for Sink {
+        fn write(&mut self, data: &[u8]) -> Result<usize> {
+            if std::mem::take(&mut self.1) { return Err(ErrorKind::Interrupted.into()); }
+            if self.0.len() >= self.2 { return Ok(0); }
+            self.0.push(data[0]);
+            Ok(1)
+        }
+        fn flush(&mut self) -> Result<()> { Ok(()) }
+    }
+    let mut sink = Sink(vec![], true, 3);
+    assert_eq!(copy_unshared(&mut &b"abc"[..], &mut sink).unwrap(), 3);
+    assert_eq!(sink.0, b"abc");
+    let mut sink = Sink(vec![], false, 1);
+    let err = copy_unshared(&mut &b"abc"[..], &mut sink).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::WriteZero);
+    assert_eq!(sink.0, b"a");
+}
+
 fn copy_one(src: &Path, dst: &Path, src_disp: &str, dst_disp: &str, opts: &CpOpts, top_level: bool, io: &Io, hlinks: &mut Option<HardlinkMap>, extra_sources: &[PathBuf]) -> Result<bool, CopyErr> {
     let deref_here = match opts.deref {
         CpDeref::Always => true,
@@ -1308,14 +1344,7 @@ fn copy_one(src: &Path, dst: &Path, src_disp: &str, dst_disp: &str, opts: &CpOpt
         // File-to-file io::copy can use copy_file_range and share extents.
         let mut input = File::open(src)?;
         let mut output = File::create(dst)?;
-        let mut buf = vec![0; 64 * 1024];
-        let mut total = 0;
-        loop {
-            let n = std::io::Read::read(&mut input, &mut buf)?;
-            if n == 0 { break; }
-            std::io::Write::write_all(&mut output, &buf[..n])?;
-            total += n as u64;
-        }
+        let total = copy_unshared(&mut input, &mut output)?;
         if opts.preserve_mode { output.set_permissions(smeta.permissions())?; }
         Ok(total)
     };
@@ -1342,6 +1371,18 @@ fn copy_one(src: &Path, dst: &Path, src_disp: &str, dst_disp: &str, opts: &CpOpt
         }
         Err(e) => Err(e),
     };
+    // Windows CopyFile clones timestamps even for plain cp. Apply the requested
+    // policy before committing a backup. Metadata failures must not retry -f.
+    #[cfg(windows)]
+    let copy_res = copy_res.and_then(|()| {
+        if opts.preserve_times {
+            set_path_times(dst, smeta.accessed().ok(), Some(smeta.modified()?), false)
+        } else if !opts.no_clone {
+            set_path_times(dst, None, Some(SystemTime::now()), false)
+        } else {
+            Ok(())
+        }
+    });
     if let Err(e) = copy_res {
         if let Some(sb) = staged_backup {
             sb.rollback();
@@ -1362,6 +1403,7 @@ fn copy_one(src: &Path, dst: &Path, src_disp: &str, dst_disp: &str, opts: &CpOpt
         let want = keep_mode.unwrap_or((smeta.permissions().mode() & 0o777) & !crate::umask::effective());
         let _ = fs::set_permissions(dst, fs::Permissions::from_mode(want));
     }
+    #[cfg(not(windows))]
     if opts.preserve_times {
         if let Ok(mtime) = smeta.modified() {
             if let Ok(f) = OpenOptions::new().write(true).open(dst) {
@@ -3527,10 +3569,12 @@ fn fmt_ls_entry(
         } else if ro {
             "r--r--r--"
         } else {
-            "rw-r--r--"
+            "rw-rw-rw-"
         };
-        let id = if opts.numeric_ids { "0" } else { "user" };
-        (s, 1u64, id, id)
+        // No Unix account IDs here. Avoid a blocking domain lookup per file.
+        let links = file_id_nlink(p, opts.deref)
+            .map_or_else(|| "?".to_owned(), |(_, _, count)| count.to_string());
+        (s, links, "?", "?")
     };
     let sz = m.len();
     let (mtime, mtime_ns) = systime_to_epoch(ls_time_of(&m, opts.time_kind));
@@ -4764,9 +4808,8 @@ pub fn mktemp(args: &[String], io: &Io, cwd: &Path) -> i32 {
         start -= 1;
     }
     if end - start < 3 {
-        if !quiet {
-            crate::applets::err_val(io, "mktemp", "too few X's in template", &(template));
-        }
+        // -q suppresses creation errors, not invalid arguments.
+        crate::applets::err_val(io, "mktemp", "too few X's in template", &(template));
         return 1;
     }
     let prefix = &template[..start];
@@ -4888,7 +4931,25 @@ fn parse_du_threshold(s: &str) -> Option<(bool, u64)> {
 }
 
 #[inline]
-fn du_units(meta: &fs::Metadata, inodes: bool, apparent: bool) -> u64 {
+#[cfg(windows)]
+pub(super) fn allocated_bytes(p: &Path) -> Option<u64> {
+    use std::os::windows::{fs::OpenOptionsExt, io::AsRawHandle};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FileStandardInfo, GetFileInformationByHandleEx, FILE_STANDARD_INFO,
+    };
+    let file = OpenOptions::new().access_mode(0).open(p).ok()?;
+    let mut info: FILE_STANDARD_INFO = unsafe { std::mem::zeroed() };
+    let ok = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle() as _, FileStandardInfo,
+            (&mut info as *mut FILE_STANDARD_INFO).cast(),
+            std::mem::size_of::<FILE_STANDARD_INFO>() as u32,
+        )
+    };
+    (ok != 0).then_some(info.AllocationSize.max(0) as u64)
+}
+
+fn du_units(_path: &Path, meta: &fs::Metadata, inodes: bool, apparent: bool) -> u64 {
     if inodes {
         1
     } else if apparent {
@@ -4904,16 +4965,14 @@ fn du_units(meta: &fs::Metadata, inodes: bool, apparent: bool) -> u64 {
             if meta.is_dir() {
                 0
             } else {
-                ((meta.len() + 4095) / 4096) * 4096
+                if meta.is_file() { allocated_bytes(_path).unwrap_or(meta.len()) } else { meta.len() }
             }
         }
     }
 }
 
-#[cfg(unix)]
 type DuSeen = rustc_hash::FxHashSet<(u64, u64)>;
-#[cfg(not(unix))]
-type DuSeen = rustc_hash::FxHashSet<PathBuf>;
+
 
 #[derive(Clone, Copy)]
 enum DuHuman {
@@ -4983,26 +5042,19 @@ fn du_walk(
         }
     };
     let is_dir = meta.is_dir() && (!meta.file_type().is_symlink() || follow);
-    if !cfg.count_links {
+    if !cfg.count_links && (!is_dir || depth == 0) {
         #[cfg(unix)]
-        {
+        let id = {
             use std::os::unix::fs::MetadataExt;
-            if (!is_dir || depth == 0) && !seen.insert((meta.dev(), meta.ino())) {
-                return (0, 0);
-            }
-        }
-        #[cfg(not(unix))]
-        {
-            if depth == 0 {
-                if let Ok(c) = fs::canonicalize(p) {
-                    if !seen.insert(c) {
-                        return (0, 0);
-                    }
-                }
-            }
+            Some((meta.dev(), meta.ino()))
+        };
+        #[cfg(windows)]
+        let id = file_id_nlink(p, follow).map(|(dev, ino, _)| (dev, ino));
+        if id.is_some_and(|key| !seen.insert(key)) {
+            return (0, 0);
         }
     }
-    let own_units = du_units(&meta, cfg.inodes, cfg.apparent);
+    let own_units = du_units(p, &meta, cfg.inodes, cfg.apparent);
     let mut total = own_units;
     let mut sub_total = own_units;
     if is_dir {
@@ -5024,7 +5076,7 @@ fn du_walk(
                         let ft = ent.file_type().ok();
                         let is_sym = ft.is_some_and(|t| t.is_symlink());
                         #[cfg(windows)]
-                        if cfg.inodes && ft.is_some_and(|t| !t.is_dir() && !t.is_symlink()) {
+                        if cfg.count_links && cfg.inodes && ft.is_some_and(|t| !t.is_dir() && !t.is_symlink()) {
                             total += 1;
                             sub_total += 1;
                             continue;
@@ -5034,8 +5086,8 @@ fn du_walk(
                         #[cfg(not(windows))]
                         let cm: Option<fs::Metadata> = None;
                         if let Some(m) = cm {
-                            if !m.is_dir() && (!is_sym || !cfg.deref) {
-                                let u = du_units(&m, cfg.inodes, cfg.apparent);
+                            if cfg.count_links && !m.is_dir() && (!is_sym || !cfg.deref) {
+                                let u = du_units(&ent.path(), &m, cfg.inodes, cfg.apparent);
                                 total += u;
                                 sub_total += u;
                                 continue;

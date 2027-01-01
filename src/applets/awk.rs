@@ -16659,7 +16659,7 @@ pub fn run_with_env(args: Vec<String>, io: &Io, cwd: std::path::PathBuf, env_ove
             break;
         }
         if a == "--version" || a == "-V" {
-            io.out("flash-sh awk (POSIX awk subset + common gawk extensions)\n");
+            io.out(concat!("flash-sh awk (POSIX awk subset + common gawk extensions) ", env!("CARGO_PKG_VERSION"), "\n"));
             return 0;
         }
         if a == "--csv" || a == "-k" {

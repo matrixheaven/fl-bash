@@ -103,25 +103,9 @@ fn allocated_kib(native: &str, m: &std::fs::Metadata) -> u64 {
     }
     #[cfg(windows)]
     {
-        use std::os::windows::io::AsRawHandle;
-        use windows_sys::Win32::Storage::FileSystem::{
-            FileStandardInfo, GetFileInformationByHandleEx, FILE_STANDARD_INFO,
-        };
-        if !m.file_type().is_symlink() && !m.is_dir() {
-            if let Ok(f) = std::fs::File::open(native) {
-                let mut info: FILE_STANDARD_INFO = unsafe { std::mem::zeroed() };
-                let ok = unsafe {
-                    GetFileInformationByHandleEx(
-                        f.as_raw_handle() as _,
-                        FileStandardInfo,
-                        (&mut info as *mut FILE_STANDARD_INFO).cast(),
-                        std::mem::size_of::<FILE_STANDARD_INFO>() as u32,
-                    )
-                };
-                if ok != 0 {
-                    let alloc = info.AllocationSize.max(0) as u64;
-                    return alloc.div_ceil(1024);
-                }
+        if m.is_file() {
+            if let Some(bytes) = super::fs_ops::allocated_bytes(std::path::Path::new(native)) {
+                return bytes.div_ceil(1024);
             }
         }
         let sz = m.len();

@@ -39,7 +39,7 @@ pub fn nproc_with_omp(args: &[String], io: &Io, omp: Option<&str>) -> i32 {
             io.out("Usage: nproc [--all] [--ignore=N]\n");
             return 0;
         } else if !done && a == "--version" {
-            io.out("nproc (flash-sh)\n");
+            io.out(concat!("nproc (flash-sh) ", env!("CARGO_PKG_VERSION"), "\n"));
             return 0;
         } else if !done && a.starts_with('-') && a != "-" {
             err_unrec_opt(io, "nproc", a);
