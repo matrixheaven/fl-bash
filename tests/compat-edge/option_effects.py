@@ -206,6 +206,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("exe", type=Path)
     parser.add_argument("--id", action="append")
+    parser.add_argument("--reviewed", action="store_true", help="apply the 164 reviewed 2.7 expectations")
     parser.add_argument("--compare", action="store_true", help="compare portable cases with Git Bash and target/s56-jq-ref/jq.exe")
     parser.add_argument("--report", type=Path, default=ROOT/"target/option-effects.json")
     args = parser.parse_args()
@@ -220,6 +221,13 @@ def main():
     args.report.write_text("{\n"+",\n".join("  "+json.dumps(k)+": "+json.dumps(v,ensure_ascii=False)
                                         for k,v in sorted(actual.items()))+"\n}\n","utf8")
     expected = json.loads(SNAPSHOT.read_text("utf8"))
+    baseline = json.loads(DIFF.read_text("utf8"))
+    if args.reviewed:
+        records = json.loads((ROOT/"docs/compat/option-evidence-v2.7.json").read_text("utf8"))["records"]
+        assert set(records) == {k for k,v in baseline.items() if v != "match"}
+        for k, record in records.items():
+            expected[k] = record["fsh"]
+            baseline[k] = record["fields"]
     if not args.id:
         assert actual.keys() == expected.keys(), "check coverage against reviewed snapshots"
     differences = [k for k in actual if actual[k] != expected[k]]
@@ -247,7 +255,6 @@ def main():
         args.report.with_suffix(".diff.json").write_text(json.dumps(compared,sort_keys=True,indent=2)+"\n","utf8")
         from collections import Counter
         print(Counter(compared.values()))
-        baseline = json.loads(DIFF.read_text("utf8"))
         for key, fields in compared.items():
             if baseline[key] != fields:
                 print(key, baseline[key], "->", fields)

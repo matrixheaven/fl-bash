@@ -1,165 +1,165 @@
-任务,复核优先级,样例ID,2.6观察字段,用例表行号,下一步核对,处理状态,结论,证据,迁移或回退
-S175,P0,cp --interactive,rc,28,分别输入 y、n 和 EOF，核对拒绝后的目标、备份及 set -e 分支,待复核,,,
-S175,P0,dos2unix --stdout,"rc,stdout",52,说明 --stdout 的版本边界，逐字节检查 CRLF 转 LF 和源文件不变,待复核,,,
-S175,P0,ln -i,rc,139,确认拒绝替换后原链接和目标仍在，核对文件标识与状态,待复核,,,
-S175,P0,ls --color,"rc,stdout,stderr",147,区分裸参数、auto、always、never，分别捕获终端和重定向输出,待复核,,,
-S175,P0,mkdir --mode,"rc,stderr",152,比较有效模式、非法模式及失败后残留目录，不承诺 Unix 权限,待复核,,,
-S175,P0,mkdir -m,"rc,stderr",152,比较有效模式、非法模式及失败后残留目录，不承诺 Unix 权限,待复核,,,
-S175,P0,mv --interactive,rc,28,检查拒绝覆盖时源和目标均未变，记录状态及提示次数,待复核,,,
-S175,P0,mv -i,rc,159,检查拒绝覆盖时源和目标均未变，记录状态及提示次数,待复核,,,
-S175,P0,timeout --signal,rc,244,核对 KILL 的计时、父子进程存活及 Shell 可见状态，分离 MSYS 状态编码,待复核,,,
-S175,P0,timeout -s,rc,244,核对 KILL 的计时、父子进程存活及 Shell 可见状态，分离 MSYS 状态编码,待复核,,,
-S175,P0,unix2dos --stdout,"rc,stdout",52,说明 --stdout 的版本边界，检查是否重复插入 CR 和源文件不变,待复核,,,
-S176,P0,cp --force,files,27,核对目标内容与修改时间，比较普通复制和显式保留属性,待复核,,,
-S176,P0,cp --parents,files,23,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,待复核,,,
-S176,P0,cp --recursive,files,22,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,待复核,,,
-S176,P0,cp --reflink,"stderr,files",24,分开裸参数和 always、auto、never，拒绝时禁止创建或截断目标,待复核,,,
-S176,P0,cp --target-directory,files,29,核对目标内容与修改时间，比较普通复制和显式保留属性,待复核,,,
-S176,P0,cp --verbose,files,31,核对目标内容与修改时间，比较普通复制和显式保留属性,待复核,,,
-S176,P0,cp -R,files,22,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,待复核,,,
-S176,P0,cp -b,files,27,比较原目标的备份内容、源和新目标时间及失败清理,待复核,,,
-S176,P0,cp -d,files,26,比较复制后的硬链接关系、符号链接目标和时间戳,待复核,,,
-S176,P0,cp -f,files,27,核对目标内容与修改时间，比较普通复制和显式保留属性,待复核,,,
-S176,P0,cp -r,files,22,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,待复核,,,
-S176,P0,cp -t,files,29,核对目标内容与修改时间，比较普通复制和显式保留属性,待复核,,,
-S176,P0,cp -v,files,31,核对目标内容与修改时间，比较普通复制和显式保留属性,待复核,,,
-S176,P0,touch --reference,files,249,区分访问时间、修改时间与测试读取的副作用，检查参照文件是否被改动,待复核,,,
-S177,P0,wc --words,stdout,262,检查 C 和 UTF-8 下的中文词边界，覆盖无效字节和末行,待复核,,,
-S177,P0,wc -w,stdout,262,检查 C 和 UTF-8 下的中文词边界，覆盖无效字节和末行,待复核,,,
-S177,P1,diff -C,stdout,51,区分上下文格式和补丁内容，检查行号及应用后的文件,待复核,,,
-S177,P1,diff -c,stdout,47,区分上下文格式和补丁内容，检查行号及应用后的文件,待复核,,,
-S177,P1,du --all,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du --exclude,stdout,55,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du --max-depth,stdout,56,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du --summarize,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du -0,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du -a,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du -c,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du -d,stdout,56,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,du -s,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,待复核,,,
-S177,P1,ls --human-readable,stdout,146,分离字段值与列宽，检查链接数、大小单位、时间、账户和权限显示,待复核,,,
-S177,P1,ls -h,stdout,146,分离字段值与列宽，检查链接数、大小单位、时间、账户和权限显示,待复核,,,
-S177,P1,ls -l,stdout,145,分离字段值与列宽，检查链接数、大小单位、时间、账户和权限显示,待复核,,,
-S177,P1,stat %a,stdout,234,分开 Windows 属性投影和 Unix mode，交叉检查 ls 与 test,待复核,,,
-S177,P1,wc --files0-from,stdout,263,检查 NUL 文件列表、每项计数、总计和列宽，分离值与排版,待复核,,,
-S177,P2,awk --version,stdout,2,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S177,P2,gawk --version,stdout,2,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S177,P2,gunzip --version,stdout,97,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S177,P2,gzip --fast,stdout,98,双向解压并核对数据、头、CRC 与长度，压缩大小另记,待复核,,,
-S177,P2,gzip --version,stdout,97,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S177,P2,gzip -2,stdout,98,双向解压并核对数据、头、CRC 与长度，压缩大小另记,待复核,,,
-S177,P2,gzip -3,stdout,98,双向解压并核对数据、头、CRC 与长度，压缩大小另记,待复核,,,
-S177,P2,nproc --version,stdout,168,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S177,P2,sleep --version,stdout,168,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S177,P2,whoami --version,stdout,168,验证真实实现名称与版本来源，禁止冒用参照版本,待复核,,,
-S178,P1,egrep --color,stderr,57,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --count,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --exclude,stderr,59,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --exclude-dir,stderr,60,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --extended-regexp,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,egrep --file,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --files-with-matches,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --files-without-match,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --fixed-strings,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,egrep --ignore-case,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --include,stderr,61,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --invert-match,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --line-number,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --max-count,stderr,70,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --only-matching,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --recursive,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep --regexp,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -A,stderr,71,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -B,stderr,72,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -E,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,egrep -F,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,egrep -G,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,egrep -H,stderr,66,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -L,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -P,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,egrep -R,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -Z,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -c,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -e,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -f,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -h,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -i,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -l,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -n,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -o,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -q,stderr,58,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,待复核,,,
-S178,P1,egrep -s,stderr,73,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,待复核,,,
-S178,P1,egrep -v,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -w,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,egrep -x,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --color,stderr,57,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --count,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --exclude,stderr,59,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --exclude-dir,stderr,60,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --extended-regexp,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,fgrep --file,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --files-with-matches,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --files-without-match,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --fixed-strings,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,fgrep --ignore-case,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --include,stderr,61,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --invert-match,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --line-number,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --max-count,stderr,70,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --only-matching,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --recursive,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep --regexp,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -A,stderr,71,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -B,stderr,72,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -E,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,fgrep -F,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,fgrep -G,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,fgrep -H,stderr,66,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -L,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -P,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,待复核,,,
-S178,P1,fgrep -R,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -Z,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -c,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -e,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -f,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -h,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -i,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -l,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -n,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -o,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -q,stderr,58,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,待复核,,,
-S178,P1,fgrep -s,stderr,73,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,待复核,,,
-S178,P1,fgrep -v,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -w,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,fgrep -x,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,待复核,,,
-S178,P1,gunzip --verbose,stderr,107,核对详细模式下的源、目标及输出通道,待复核,,,
-S178,P1,gzip --verbose,stderr,106,核对详细模式的文件名、压缩率和输出通道,待复核,,,
-S178,P1,ln -T,stderr,30,目标为目录时检查拒绝原因、诊断次数与目录未变,待复核,,,
-S178,P1,md5sum -w,stderr,151,区分清单格式警告、校验失败和静默模式,待复核,,,
-S178,P1,mktemp --quiet,stderr,156,用无效模板和不可写目录检查静默开关及无残留,待复核,,,
-S178,P1,mktemp -q,stderr,156,用无效模板和不可写目录检查静默开关及无残留,待复核,,,
-S178,P1,sha256sum -w,stderr,151,区分清单格式警告、校验失败和静默模式,待复核,,,
-S178,P1,sort -c,stderr,224,检查首个乱序位置、失败状态和静默检查模式,待复核,,,
-S179,P1,envsubst --variables,host,79,补固定外部参照，核对变量名、重复、转义和格式白名单,待复核,,,
-S179,P1,envsubst -v,host,79,补固定外部参照，核对变量名、重复、转义和格式白名单,待复核,,,
-S179,P1,ln --relative,host,140,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,待复核,,,
-S179,P1,ln --symbolic,host,141,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,待复核,,,
-S179,P1,ln -r,host,140,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,待复核,,,
-S179,P1,ln -s,host,141,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,待复核,,,
-S179,P1,stat %W,host,234,按文件系统精度核对创建时间、时区和不可用时的表示,待复核,,,
-S179,P1,stat %w,host,234,按文件系统精度核对创建时间、时区和不可用时的表示,待复核,,,
-S179,P1,tail --follow,host,118,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,待复核,,,
-S179,P1,tail --retry,host,119,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,待复核,,,
-S179,P1,tail -F,host,118,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,待复核,,,
-S179,P1,tail -f,host,118,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,待复核,,,
-S179,P1,uname --all,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname --kernel-name,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname --kernel-release,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname --machine,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname --nodename,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname -a,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname -m,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname -n,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname -r,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname -s,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
-S179,P1,uname -v,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,待复核,,,
+任务,复核优先级,样例ID,2.6观察字段,用例表行号,复核范围,处理状态,结论,证据,迁移或回退
+S175,P0,cp --interactive,rc,28,分别输入 y、n 和 EOF，核对拒绝后的目标、备份及 set -e 分支,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[cp --interactive] + branches/terminal,拒绝或 EOF 返回 1，9.0 返回 0。用 if 显式处理，并检查目标，勿吞掉真实错误
+S175,P0,dos2unix --stdout,"rc,stdout",52,说明 --stdout 的版本边界，逐字节检查 CRLF 转 LF 和源文件不变,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[dos2unix --stdout] + files,内置扩展，7.5.7 拒绝。可移植脚本改用 dos2unix < src > new，避免同名重定向
+S175,P0,ln -i,rc,139,确认拒绝替换后原链接和目标仍在，核对文件标识与状态,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[ln -i] + branches/terminal,拒绝或 EOF 返回 1，9.0 返回 0。用 if 显式处理，并检查目标，勿吞掉真实错误
+S175,P0,ls --color,"rc,stdout,stderr",147,区分裸参数、auto、always、never，分别捕获终端和重定向输出,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[ls --color] + terminal,裸参数及 always 返回 2。无色用 --color=never，需要颜色用外部 ls
+S175,P0,mkdir --mode,"rc,stderr",152,比较有效模式、非法模式及失败后残留目录，不承诺 Unix 权限,确认保留,recognized,917fc2a · option-evidence-v2.7.json → records[mkdir --mode] + files,只校验模式并创建目录，未设 Unix 权限。需要访问控制时配置并核验 Windows DACL
+S175,P0,mkdir -m,"rc,stderr",152,比较有效模式、非法模式及失败后残留目录，不承诺 Unix 权限,确认保留,recognized,917fc2a · option-evidence-v2.7.json → records[mkdir -m] + files,只校验模式并创建目录，未设 Unix 权限。需要访问控制时配置并核验 Windows DACL
+S175,P0,mv --interactive,rc,28,检查拒绝覆盖时源和目标均未变，记录状态及提示次数,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[mv --interactive] + branches/terminal,拒绝或 EOF 返回 1，9.0 返回 0。用 if 显式处理，并检查目标，勿吞掉真实错误
+S175,P0,mv -i,rc,159,检查拒绝覆盖时源和目标均未变，记录状态及提示次数,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[mv -i] + branches/terminal,拒绝或 EOF 返回 1，9.0 返回 0。用 if 显式处理，并检查目标，勿吞掉真实错误
+S175,P0,timeout --signal,rc,244,核对 KILL 的计时、父子进程存活及 Shell 可见状态，分离 MSYS 状态编码,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[timeout --signal] + lifetime,KILL 后两种 Shell 的 $? 均为 137。读取 Shell 状态，避免直接比较 MSYS 宿主码 2304
+S175,P0,timeout -s,rc,244,核对 KILL 的计时、父子进程存活及 Shell 可见状态，分离 MSYS 状态编码,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[timeout -s] + lifetime,KILL 后两种 Shell 的 $? 均为 137。读取 Shell 状态，避免直接比较 MSYS 宿主码 2304
+S175,P0,unix2dos --stdout,"rc,stdout",52,说明 --stdout 的版本边界，检查是否重复插入 CR 和源文件不变,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[unix2dos --stdout] + files,内置扩展，7.5.7 拒绝。可移植脚本改用 unix2dos < src > new，避免同名重定向
+S176,P0,cp --force,files,27,核对目标内容与修改时间，比较普通复制和显式保留属性,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp --force] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp --parents,files,23,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp --parents] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp --recursive,files,22,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp --recursive] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp --reflink,"stderr,files",24,分开裸参数和 always、auto、never，拒绝时禁止创建或截断目标,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[cp --reflink] + files,无法保证克隆时拒绝且不创建空文件。允许复制用 --reflink=auto，强制读写用 never
+S176,P0,cp --target-directory,files,29,核对目标内容与修改时间，比较普通复制和显式保留属性,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp --target-directory] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp --verbose,files,31,核对目标内容与修改时间，比较普通复制和显式保留属性,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp --verbose] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp -R,files,22,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -R] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp -b,files,27,比较原目标的备份内容、源和新目标时间及失败清理,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -b] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp -d,files,26,比较复制后的硬链接关系、符号链接目标和时间戳,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -d] + files/host,硬链接关系已验证。符号链接复制待有权限时复跑 extra，保留时间用 cp -a
+S176,P0,cp -f,files,27,核对目标内容与修改时间，比较普通复制和显式保留属性,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -f] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp -r,files,22,比较相对目录结构、子文件内容与时间，覆盖深层失败和链接环,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -r] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp -t,files,29,核对目标内容与修改时间，比较普通复制和显式保留属性,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -t] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,cp -v,files,31,核对目标内容与修改时间，比较普通复制和显式保留属性,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[cp -v] + files,普通复制使用新修改时间。需保留源时间用 cp -p 或 -a
+S176,P0,touch --reference,files,249,区分访问时间、修改时间与测试读取的副作用，检查参照文件是否被改动,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[touch --reference] + files,目标两种时间一致，MSYS 参照源 atime 变化。检查时先 stat 再读内容
+S177,P0,wc --words,stdout,262,检查 C 和 UTF-8 下的中文词边界，覆盖无效字节和末行,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[wc --words] + measurements,C 下非空白字节串计词，样例为 4 对 3。有效中文输入显式 LC_ALL=C.UTF-8，非法字节先校验
+S177,P0,wc -w,stdout,262,检查 C 和 UTF-8 下的中文词边界，覆盖无效字节和末行,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[wc -w] + measurements,C 下非空白字节串计词，样例为 4 对 3。有效中文输入显式 LC_ALL=C.UTF-8，非法字节先校验
+S177,P1,diff -C,stdout,51,区分上下文格式和补丁内容，检查行号及应用后的文件,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[diff -C] + measurements,上下文头日期格式不同，样例补丁可还原。需要固定标签用 diff -L old -L new
+S177,P1,diff -c,stdout,47,区分上下文格式和补丁内容，检查行号及应用后的文件,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[diff -c] + measurements,上下文头日期格式不同，样例补丁可还原。需要固定标签用 diff -L old -L new
+S177,P1,du --all,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du --all] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du --exclude,stdout,55,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du --exclude] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du --max-depth,stdout,56,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du --max-depth] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du --summarize,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du --summarize] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du -0,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du -0] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du -a,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du -a] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du -c,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du -c] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du -d,stdout,56,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du -d] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,du -s,stdout,53,分开逻辑大小、分配块和单位，核对稀疏文件及硬链接去重,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[du -s] + measurements,按 Windows 分配字节累计再换算，MSYS 小文件取整不同。逻辑大小用 du -b
+S177,P1,ls --human-readable,stdout,146,分离字段值与列宽，检查链接数、大小单位、时间、账户和权限显示,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[ls --human-readable] + measurements,"链接数实测，账户列为 ?，列宽不同。取账户用 stat -c ""%U %G""，不要解析 ls"
+S177,P1,ls -h,stdout,146,分离字段值与列宽，检查链接数、大小单位、时间、账户和权限显示,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[ls -h] + measurements,"链接数实测，账户列为 ?，列宽不同。取账户用 stat -c ""%U %G""，不要解析 ls"
+S177,P1,ls -l,stdout,145,分离字段值与列宽，检查链接数、大小单位、时间、账户和权限显示,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[ls -l] + measurements,"链接数实测，账户列为 ?，列宽不同。取账户用 stat -c ""%U %G""，不要解析 ls"
+S177,P1,stat %a,stdout,234,分开 Windows 属性投影和 Unix mode，交叉检查 ls 与 test,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[stat %a] + measurements,666 或 444 来自只读属性。权限决策查询 Windows DACL，勿按 MSYS 644 推断
+S177,P1,wc --files0-from,stdout,263,检查 NUL 文件列表、每项计数、总计和列宽，分离值与排版,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[wc --files0-from] + measurements,NUL 清单按总字节宽度对齐。用空白分列，避免固定偏移
+S177,P2,awk --version,stdout,2,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[awk --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S177,P2,gawk --version,stdout,2,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gawk --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S177,P2,gunzip --version,stdout,97,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gunzip --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S177,P2,gzip --fast,stdout,98,双向解压并核对数据、头、CRC 与长度，压缩大小另记,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gzip --fast] + measurements,两端双向解压及 CRC 一致。需相同码流时固定压缩实现、版本和参数
+S177,P2,gzip --version,stdout,97,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gzip --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S177,P2,gzip -2,stdout,98,双向解压并核对数据、头、CRC 与长度，压缩大小另记,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gzip -2] + measurements,两端双向解压及 CRC 一致。需相同码流时固定压缩实现、版本和参数
+S177,P2,gzip -3,stdout,98,双向解压并核对数据、头、CRC 与长度，压缩大小另记,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gzip -3] + measurements,两端双向解压及 CRC 一致。需相同码流时固定压缩实现、版本和参数
+S177,P2,nproc --version,stdout,168,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[nproc --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S177,P2,sleep --version,stdout,168,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[sleep --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S177,P2,whoami --version,stdout,168,验证真实实现名称与版本来源，禁止冒用参照版本,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[whoami --version] + measurements,显示内置实现和 Cargo 版本。需要上游版本时直接查询外部程序
+S178,P1,egrep --color,stderr,57,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --color] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --count,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --count] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --exclude,stderr,59,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --exclude] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --exclude-dir,stderr,60,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --exclude-dir] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --extended-regexp,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --extended-regexp] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --file,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --file] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --files-with-matches,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --files-with-matches] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --files-without-match,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --files-without-match] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --fixed-strings,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[egrep --fixed-strings] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -F
+S178,P1,egrep --ignore-case,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --ignore-case] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --include,stderr,61,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --include] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --invert-match,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --invert-match] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --line-number,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --line-number] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --max-count,stderr,70,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --max-count] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --only-matching,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --only-matching] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --recursive,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --recursive] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep --regexp,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep --regexp] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -A,stderr,71,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -A] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -B,stderr,72,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -B] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -E,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -E] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -F,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[egrep -F] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -F
+S178,P1,egrep -G,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[egrep -G] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -G
+S178,P1,egrep -H,stderr,66,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -H] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -L,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -L] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -P,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[egrep -P] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -P
+S178,P1,egrep -R,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -R] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -Z,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -Z] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -c,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -c] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -e,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -e] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -f,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -f] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -h,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -h] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -i,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -i] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -l,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -l] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -n,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -n] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -o,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -o] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -q,stderr,58,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -q] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -s,stderr,73,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -s] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -v,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -v] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -w,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -w] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,egrep -x,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[egrep -x] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -E 并读取退出码
+S178,P1,fgrep --color,stderr,57,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --color] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --count,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --count] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --exclude,stderr,59,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --exclude] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --exclude-dir,stderr,60,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --exclude-dir] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --extended-regexp,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[fgrep --extended-regexp] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -E
+S178,P1,fgrep --file,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --file] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --files-with-matches,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --files-with-matches] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --files-without-match,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --files-without-match] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --fixed-strings,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --fixed-strings] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --ignore-case,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --ignore-case] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --include,stderr,61,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --include] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --invert-match,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --invert-match] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --line-number,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --line-number] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --max-count,stderr,70,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --max-count] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --only-matching,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --only-matching] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --recursive,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --recursive] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep --regexp,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep --regexp] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -A,stderr,71,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -A] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -B,stderr,72,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -B] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -E,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[fgrep -E] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -E
+S178,P1,fgrep -F,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -F] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -G,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[fgrep -G] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -G
+S178,P1,fgrep -H,stderr,66,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -H] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -L,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -L] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -P,stderr,62,核对默认方言与显式匹配器冲突，分开警告、拒绝和退出码,确认保留,unsupported,917fc2a · option-evidence-v2.7.json → records[fgrep -P] + diagnostics,内置与显式方言均拒绝冲突，不输出弃用警告。改用 grep -P
+S178,P1,fgrep -R,stderr,69,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -R] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -Z,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -Z] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -c,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -c] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -e,stderr,63,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -e] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -f,stderr,64,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -f] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -h,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -h] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -i,stderr,67,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -i] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -l,stderr,65,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -l] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -n,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -n] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -o,stderr,68,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -o] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -q,stderr,58,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -q] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -s,stderr,73,分别检查无匹配和缺失文件的退出码、静默范围及包装器警告,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -s] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -v,stderr,58,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -v] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -w,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -w] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,fgrep -x,stderr,74,与显式 grep 方言对照，单列包装器警告，核对真实错误是否仍出现,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[fgrep -x] + diagnostics,仅外部包装器多一条弃用警告。改用 grep -F 并读取退出码
+S178,P1,gunzip --verbose,stderr,107,核对详细模式下的源、目标及输出通道,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[gunzip --verbose] + diagnostics,详细模式给出源和目标，缺压缩率。使用 gzip -l 查看长度与比率
+S178,P1,gzip --verbose,stderr,106,核对详细模式的文件名、压缩率和输出通道,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[gzip --verbose] + diagnostics,详细模式含源、目标和比率，排版不同。脚本按退出码判断
+S178,P1,ln -T,stderr,30,目标为目录时检查拒绝原因、诊断次数与目录未变,确认保留,equivalent,917fc2a · option-evidence-v2.7.json → records[ln -T] + diagnostics,目录拒绝原因措辞不同。确认目标类型并检查退出码
+S178,P1,md5sum -w,stderr,151,区分清单格式警告、校验失败和静默模式,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[md5sum -w] + diagnostics,-w 增加格式警告总计。纯状态用 --status
+S178,P1,mktemp --quiet,stderr,156,用无效模板和不可写目录检查静默开关及无残留,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[mktemp --quiet] + diagnostics,模板错误仍有诊断。-q 只抑制创建失败
+S178,P1,mktemp -q,stderr,156,用无效模板和不可写目录检查静默开关及无残留,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[mktemp -q] + diagnostics,模板错误仍有诊断。-q 只抑制创建失败
+S178,P1,sha256sum -w,stderr,151,区分清单格式警告、校验失败和静默模式,已修复,compatible,917fc2a · option-evidence-v2.7.json → records[sha256sum -w] + diagnostics,-w 增加格式警告总计。纯状态用 --status
+S178,P1,sort -c,stderr,224,检查首个乱序位置、失败状态和静默检查模式,确认保留,partial,917fc2a · option-evidence-v2.7.json → records[sort -c] + diagnostics,只报告首个乱序行号，缺文件名与内容。静默检查用 sort -C
+S179,P1,envsubst --variables,host,79,补固定外部参照，核对变量名、重复、转义和格式白名单,确认保留,compatible,917fc2a · option-evidence-v2.7.json → records[envsubst --variables] + host,变量名列表含重复与反斜线后的引用。替换正文时 GNU Windows 版可输出 CRLF
+S179,P1,envsubst -v,host,79,补固定外部参照，核对变量名、重复、转义和格式白名单,确认保留,compatible,917fc2a · option-evidence-v2.7.json → records[envsubst -v] + host,变量名列表含重复与反斜线后的引用。替换正文时 GNU Windows 版可输出 CRLF
+S179,P1,ln --relative,host,140,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,受阻,unverified,917fc2a · option-evidence-v2.7.json → records[ln --relative] + host,本机 1314 拒绝且无残留。在有符号链接权限的 NTFS 环境复跑 extra 和 matrix，检查链接目标与相对路径
+S179,P1,ln --symbolic,host,141,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,受阻,unverified,917fc2a · option-evidence-v2.7.json → records[ln --symbolic] + host,本机 1314 拒绝且无残留。在有符号链接权限的 NTFS 环境复跑 extra 和 matrix，检查链接目标与相对路径
+S179,P1,ln -r,host,140,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,受阻,unverified,917fc2a · option-evidence-v2.7.json → records[ln -r] + host,本机 1314 拒绝且无残留。在有符号链接权限的 NTFS 环境复跑 extra 和 matrix，检查链接目标与相对路径
+S179,P1,ln -s,host,141,分别证明权限拒绝无残留、有权限时链接目标及相对引用正确,受阻,unverified,917fc2a · option-evidence-v2.7.json → records[ln -s] + host,本机 1314 拒绝且无残留。在有符号链接权限的 NTFS 环境复跑 extra 和 matrix，检查链接目标与相对路径
+S179,P1,stat %W,host,234,按文件系统精度核对创建时间、时区和不可用时的表示,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[stat %W] + host,NTFS 创建时间与独立读数一致。不可用时 %w 为 -、%W 为 0，该分支未实测
+S179,P1,stat %w,host,234,按文件系统精度核对创建时间、时区和不可用时的表示,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[stat %w] + host,NTFS 创建时间与独立读数一致。不可用时 %w 为 -、%W 为 0，该分支未实测
+S179,P1,tail --follow,host,118,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,确认保留,compatible,917fc2a · option-evidence-v2.7.json → records[tail --follow] + lifetime,按名称跟随轮转用 -F 或 --follow=name --retry。-f 和 --follow 保持原句柄
+S179,P1,tail --retry,host,119,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,确认保留,compatible,917fc2a · option-evidence-v2.7.json → records[tail --retry] + lifetime,按名称跟随轮转用 -F 或 --follow=name --retry。-f 和 --follow 保持原句柄
+S179,P1,tail -F,host,118,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,确认保留,compatible,917fc2a · option-evidence-v2.7.json → records[tail -F] + lifetime,按名称跟随轮转用 -F 或 --follow=name --retry。-f 和 --follow 保持原句柄
+S179,P1,tail -f,host,118,追加、截断、重命名、删除重建，逐行核对无丢失重复并清理进程,确认保留,compatible,917fc2a · option-evidence-v2.7.json → records[tail -f] + lifetime,按名称跟随轮转用 -F 或 --follow=name --retry。-f 和 --follow 保持原句柄
+S179,P1,uname --all,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname --all] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname --kernel-name,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname --kernel-name] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname --kernel-release,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname --kernel-release] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname --machine,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname --machine] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname --nodename,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname --nodename] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname -a,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname -a] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname -m,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname -m] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname -n,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname -n] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname -r,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname -r] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname -s,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname -s] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取
+S179,P1,uname -v,host,255,用宿主 API 或已声明的兼容映射逐字段核对，不接受仅非空,确认保留,platform-specific,917fc2a · option-evidence-v2.7.json → records[uname -v] + host,依照 Windows 兼容字段映射。实际系统版本和构建号用系统 API 获取

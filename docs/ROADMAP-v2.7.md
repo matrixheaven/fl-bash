@@ -1,10 +1,10 @@
 # Roadmap 2.7 · 核心收敛、架构治理与开放工具生态
 
-**第一批已完成 · 10 批与共同验收 · S168–S224 · 基线 `405b347`**　[总索引](ROADMAP.md) · [2.6 实测报告](compat/applets-v2.6.md) · [164 条逐项复核表](compat/option-review-v2.7.csv) · [Rust 项目初筛](compat/rust-candidates-v2.7.md) · [旧任务去向](#carry) · [交付条件](#release)
+**前两批已完成 · 10 批与共同验收 · S168–S224 · 基线 `405b347`**　[总索引](ROADMAP.md) · [2.6 实测报告](compat/applets-v2.6.md) · [164 条逐项复核表](compat/option-review-v2.7.csv) · [Rust 项目初筛](compat/rust-candidates-v2.7.md) · [旧任务去向](#carry) · [交付条件](#release)
 
 **继续交付一个可离线使用的 `fsh.exe`，保留现有 71 个工具入口。** 优先把 Windows 上的脚本执行、管道和交互做稳定。已有内置工具继续修正确性和常用行为。需要完整 GNU 方言或第三方运行时，计划让用户只为一个命令指定外部程序，随时恢复。先评估已有 Rust 实现，逐个比较实际收益。自研表现更好或两者相当时保留自研。
 
-2.7 是路线图编号。已勾选项见[第一批验证与迁移](WINDOWS-INTEROP-v2.7.md)。未勾选项、`fsh --tools` 命令、配置与裁剪构建均为设计目标。现有诊断入口仍为 `fsh --doctor --tools`，产品版本以 [Cargo.toml](../Cargo.toml) 和实际运行的 `fsh --version` 为准。本文不执行升级或发布。
+2.7 是路线图编号。已勾选项见[第一批验证与迁移](WINDOWS-INTEROP-v2.7.md)和[第二批复核报告](compat/option-review-v2.7.md)。未勾选项、`fsh --tools` 命令、配置与裁剪构建均为设计目标。现有诊断入口仍为 `fsh --doctor --tools`，产品版本以 [Cargo.toml](../Cargo.toml) 和实际运行的 `fsh --version` 为准。本文不执行升级或发布。
 
 ## 怎么读这份计划
 
@@ -105,7 +105,9 @@ MY_TMP="$TMPD" python -c 'import os; print(os.path.join(os.environ["MY_TMP"], "f
 | [原先未逐项验证的部分](../tests/compat-edge/option-cases.txt) | 708 行中 1 行随 chmod 退役。其余 707 行有 [Windows 快照](compat/option-effects-v2.6.json)，其中 684 行有外部对照，23 行仅本机断言 | [外部对照](compat/option-diffs-v2.6.json)中 543 行在所比字段一致，141 行存在差异。双方都拒绝也可能一致。保留 543 行做防退化 |
 | [历史与扩展用例](compat/applets-v2.6.md) | 原 A 组 108 例，A005、A098 退役后活跃 106 例。B 组 71 例，C 组 12 例，B005、C001 已退役 | 固定编号，另计新增例、平台、参照缺失和跳过原因。与逐参数样例可能重叠，禁止合并成一个通过率 |
 
-[复核表](compat/option-review-v2.7.csv)按 `rc → files → stdout → stderr` 的顺序归入首个命中字段，保留全部实际差异字段。`host` 单列。这样 11 + 14 + 28 + 88 = 141，再加 23，合计 164 条。**优先级表示先查什么，当前没有把任何一条预判为已解决。**
+[复核表](compat/option-review-v2.7.csv)按 `rc → files → stdout → stderr` 的顺序归入首个命中字段，保留全部实际差异字段。`host` 单列。这样 11 + 14 + 28 + 88 = 141，再加 23，合计 164 条。
+
+**第二批已完成复核。** [实测报告](compat/option-review-v2.7.md)与[逐项证据](compat/option-evidence-v2.7.json)记录 17 条修复、143 条确认保留和 4 条权限受阻。原 543 条一致项无退化，当前 684 组外部对照中 560 组一致、124 组仍有差异。受阻项仅验证拒绝分支。
 
 | 任务 | 条数 | 复核范围 | 具体验收 |
 |---|---:|---|---|
@@ -115,12 +117,12 @@ MY_TMP="$TMPD" python -c 'import os; print(os.path.join(os.environ["MY_TMP"], "f
 | S178 | 88 | 仅 stderr 不同 | 分开措辞、额外警告、遗漏错误与静默失效 |
 | S179 | 23 | 无外部对照 | 取得独立证据，缺环境的分支留空 |
 
-- [ ] **S174　建立逐项复核规则。** 用 `命令 参数` 作稳定 ID，CSV 行号指向 `405b347` 的用例表。每行保留旧观察，另填处理状态、结论、证据、迁移或回退。证据至少能定位候选提交、平台、参照版本、正反例与实际字段。处理状态从待复核到已复现，再到已修复、确认保留或受阻。受阻须列所缺条件及下次验证方式。任何新增差异单独登记。目标是零未解释差异、零已知高风险缺陷。
-- [ ] **S175　先查会改变脚本分支的 11 条。** 覆盖 `cp --interactive`、`ln -i`、`mv -i/--interactive` 的 y、n、EOF 和非终端输入。分别记录 `set -e`、`if`、`&&` 与拒绝后现场。对照本机 coreutils 9.0 和项目已有 9.7 约定，不能按单一旧版本修改默认状态。`timeout -s/--signal` 分开记录实际终止、Windows 状态与 MSYS 映射。`mkdir -m/--mode` 查目录残留和权限承诺，两种换行工具的 `--stdout` 查版本与源文件，`ls --color` 查裸参数、终端和重定向。
-- [ ] **S176　拆开 14 条文件差异。** cp 的 13 条按普通复制、覆盖与备份、递归、链接和目标目录复核，`--reflink` 同时有诊断差异。分开记录源与目标的字节、修改时间、文件标识和链接关系，区分默认复制与显式保留属性。测试用固定旧时间消除时钟误差。`touch --reference` 分别查访问时间和修改时间，排除测试读取本身的影响。短写、无权限、同一文件与中断必须另有保护断言。
-- [ ] **S177　判断 28 条输出差异是否改变结果。** wc 3 条优先核对 C 和 UTF-8 下的中文词数、NUL 清单及总计。du 9 条区分逻辑大小、实际分配、去重和单位。ls 3 条与 stat 1 条交叉核实属性、权限映射和显示宽度。diff 2 条验证补丁应用后的文件。7 条版本输出保留真实身份。gzip 3 条用 GNU 双向解压、头、长度和 CRC 验收，另列压缩率。保留 `--rsyncable` 的重新对齐和 `--synchronous` 的文件写入测试，不承诺码流逐字节相同或物理断电恢复。
-- [ ] **S178　逐项判断 88 条诊断差异。** egrep、fgrep 各 40 条。用包装器、显式 `grep -E/-F` 和内置三方对照，单独提取包装器警告，核实匹配器冲突、无匹配、文件缺失及 `-s/-q` 语义。余下 mktemp 2 条，gzip、gunzip、ln、md5sum、sha256sum、sort 各 1 条。核对通道、类别、次数、关键参数与静默要求。仅措辞差异可保留，漏报失败、错误流入 stdout、静默失效须修复。
-- [ ] **S179　补齐 23 条本机断言的证据。** uname 11 条用系统 API 和明确的字段映射回读，不能只验非空。ln 4 条分有权与无权，WinError 1314 只能证明拒绝。tail 4 条从追加扩展到截断、轮转、删除重建，校验每行恰好一次与退出清理。stat 2 条看文件系统出生时间、精度及不可用表示。envsubst 2 条补固定外部参照，检查变量名列表、重复和转义。跨平台无法提供的语义写明替代，未跑的分支保持未验证。
+- [x] **S174　建立逐项复核规则。** 用 `命令 参数` 作稳定 ID，CSV 行号指向 `405b347` 的用例表。每行保留旧观察，另填处理状态、结论、证据、迁移或回退。证据至少能定位候选提交、平台、参照版本、正反例与实际字段。处理状态从待复核到已复现，再到已修复、确认保留或受阻。受阻须列所缺条件及下次验证方式。任何新增差异单独登记。目标是零未解释差异、零已知高风险缺陷。
+- [x] **S175　先查会改变脚本分支的 11 条。** 覆盖 `cp --interactive`、`ln -i`、`mv -i/--interactive` 的 y、n、EOF 和非终端输入。分别记录 `set -e`、`if`、`&&` 与拒绝后现场。对照本机 coreutils 9.0 和项目已有 9.7 约定，不能按单一旧版本修改默认状态。`timeout -s/--signal` 分开记录实际终止、Windows 状态与 MSYS 映射。`mkdir -m/--mode` 查目录残留和权限承诺，两种换行工具的 `--stdout` 查版本与源文件，`ls --color` 查裸参数、终端和重定向。
+- [x] **S176　拆开 14 条文件差异。** cp 的 13 条按普通复制、覆盖与备份、递归、链接和目标目录复核，`--reflink` 同时有诊断差异。分开记录源与目标的字节、修改时间、文件标识和链接关系，区分默认复制与显式保留属性。测试用固定旧时间消除时钟误差。`touch --reference` 分别查访问时间和修改时间，排除测试读取本身的影响。短写、无权限、同一文件与中断必须另有保护断言。
+- [x] **S177　判断 28 条输出差异是否改变结果。** wc 3 条优先核对 C 和 UTF-8 下的中文词数、NUL 清单及总计。du 9 条区分逻辑大小、实际分配、去重和单位。ls 3 条与 stat 1 条交叉核实属性、权限映射和显示宽度。diff 2 条验证补丁应用后的文件。7 条版本输出保留真实身份。gzip 3 条用 GNU 双向解压、头、长度和 CRC 验收，另列压缩率。保留 `--rsyncable` 的重新对齐和 `--synchronous` 的文件写入测试，不承诺码流逐字节相同或物理断电恢复。
+- [x] **S178　逐项判断 88 条诊断差异。** egrep、fgrep 各 40 条。用包装器、显式 `grep -E/-F` 和内置三方对照，单独提取包装器警告，核实匹配器冲突、无匹配、文件缺失及 `-s/-q` 语义。余下 mktemp 2 条，gzip、gunzip、ln、md5sum、sha256sum、sort 各 1 条。核对通道、类别、次数、关键参数与静默要求。仅措辞差异可保留，漏报失败、错误流入 stdout、静默失效须修复。
+- [x] **S179　补齐 23 条本机断言的证据。** uname 11 条用系统 API 和明确的字段映射回读，不能只验非空。ln 4 条分有权与无权，WinError 1314 只能证明拒绝。tail 4 条从追加扩展到截断、轮转、删除重建，校验每行恰好一次与退出清理。stat 2 条看文件系统出生时间、精度及不可用表示。envsubst 2 条补固定外部参照，检查变量名列表、重复和转义。跨平台无法提供的语义写明替代，未跑的分支保持未验证。
 
 ### 结论与能力分开维护
 
@@ -136,10 +138,10 @@ MY_TMP="$TMPD" python -c 'import os; print(os.path.join(os.environ["MY_TMP"], "f
 
 这些结论用于具体样例。原能力索引中的 `full` 仍要求在声明范围内有正例、负例和可观察效果。`help --support` 继续沿用 [Shell 选项](SHELL-OPTIONS.md)的返回约定。复核表不参与执行，也不作为自动切换工具的规则。
 
-**逐项复跑示例**　在 Windows 准备[固定参照](compat/applet-v2.6-refs.json)对应的 Git Bash 和 `target/s56-jq-ref/jq.exe` 后运行。用例表与 [运行器](../tests/compat-edge/option_effects.py)负责构造输入。运行器同时检查旧快照和差异字段，修复也可能触发基线变化。保留原始观察，先复看变化再更新候选预期，禁止批量重录来消除失败。
+**逐项复跑示例**　在 Windows 准备[固定参照](compat/applet-v2.6-refs.json)对应的 Git Bash 和 `target/s56-jq-ref/jq.exe` 后运行。用例表与 [运行器](../tests/compat-edge/option_effects.py)负责构造输入。加 `--reviewed` 使用 2.7 候选预期，不加时检查原始快照和差异字段。保留原始观察，先复看变化再更新候选预期，禁止批量重录来消除失败。
 
 ```powershell
-python -B tests/compat-edge/option_effects.py target/release/flash-sh.exe --id "wc -w" --compare
+python -B tests/compat-edge/option_effects.py target/release/flash-sh.exe --id "wc -w" --reviewed --compare
 ```
 
 <a id="resolver"></a>
@@ -347,7 +349,7 @@ cargo build --release --locked -j 2
 $exe = "target/release/flash-sh.exe"
 $jq = "target/s56-jq-ref/jq.exe"
 python -B tests/compat-edge/applets26.py $exe --jq $jq --pinned
-python -B tests/compat-edge/option_effects.py $exe --compare
+python -B -X utf8 tests/compat-edge/review27.py $exe
 python -B tests/compat-edge/behavior26.py $exe --jq $jq
 python -B tests/windows/interop_v23.py $exe
 python -B tests/completions/query.py $exe

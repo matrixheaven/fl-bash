@@ -4,6 +4,10 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Windows cp now uses a fresh modification time by default. Use -p or --preserve=timestamps to retain source times.
+- Windows du reads allocated size and deduplicates hard links. Long ls output shows link counts, uses ? for unavailable account columns and aligns ordinary file attributes with stat.
+- Align wc --files0-from column widths, checksum -w summaries and mktemp -q template errors. Include the build version in awk, gawk, nproc and whoami version output. See the [Windows compatibility review](docs/compat/option-review-v2.7.md).
+
 - On Windows, try available PowerShell interpreters for implicit .ps1 execution without rerunning a started script. Pin one with FLASH_SH_PWSH.
 - Normalize CRLF consistently in Windows text pipelines. FLASH_SH_PIPE_TEXT=legacy restores prior behavior and strict_line_endings takes precedence.
 - Convert exported PWD, OLDPWD and HOME at the native Windows process boundary. See the [migration notes](docs/WINDOWS-INTEROP-v2.7.md).
