@@ -553,7 +553,7 @@ impl Shell {
                             Err(crate::shell::RedirErr::Flow(f)) => return Err(f),
                         };
                         return Ok(match std::fs::read(path::resolve(&self.cwd, &target)) {
-                            Ok(b) => self.finish_subst(b, 0, io),
+                            Ok(b) => self.finish_subst_input(b, 0, io, false),
                             Err(e) => {
                                 self.errmsg(io, &format!("{}: {}", target, crate::shell::io_err_text(&e)));
                                 self.finish_subst(vec![], 1, io)
@@ -641,16 +641,31 @@ impl Shell {
         Ok((bytes, status))
     }
 
-    fn finish_subst(&mut self, mut buf: Vec<u8>, st: i32, io: &Io) -> String {
+    fn finish_subst(&mut self, buf: Vec<u8>, st: i32, io: &Io) -> String {
+        self.finish_subst_input(buf, st, io, true)
+    }
+
+    fn finish_subst_input(&mut self, mut buf: Vec<u8>, st: i32, io: &Io, pipe: bool) -> String {
         self.status = st;
         self.cmdsubs += 1;
         if buf.contains(&0) {
             self.errmsg(io, "warning: command substitution: ignored null byte in input");
             buf.retain(|&b| b != 0);
         }
+        let text = pipe && buf.contains(&b'\r')
+            && crate::applets::pipe_text::Mode::for_shell(self, &[]) == crate::applets::pipe_text::Mode::Text;
+        if text {
+            let mut out = 0;
+            for i in 0..buf.len() {
+                if buf[i] == b'\r' && buf.get(i+1) == Some(&b'\n') { continue; }
+                buf[out] = buf[i];
+                out += 1;
+            }
+            buf.truncate(out);
+        }
         while buf.last() == Some(&b'\n') {
             buf.pop();
-            if self.opts.strip_data_cr() && buf.last() == Some(&b'\r') { buf.pop(); }
+            if !text && self.opts.strip_data_cr() && buf.last() == Some(&b'\r') { buf.pop(); }
         }
         crate::shell::encode_raw_vec(buf)
     }
@@ -742,7 +757,7 @@ impl Shell {
             argv.extend(args);
             let broken = crate::shell::PIPE_BROKEN.with(|b| b.replace(false));
             let ctx = crate::fast::applet_ctx(self, cmd, &[]);
-            let st_opt = crate::applets::pipe_text::scoped(self.opts.strict_line_endings, ||
+            let st_opt = crate::applets::pipe_text::scoped(crate::applets::pipe_text::Mode::for_shell(self, &[]), ||
                 crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2));
             crate::shell::flush_out();
             crate::shell::PIPE_BROKEN.with(|b| b.set(broken));
@@ -975,7 +990,7 @@ impl Shell {
         argv.extend(args1);
         let broken = crate::shell::PIPE_BROKEN.with(|b| b.replace(false));
         let ctx = crate::fast::applet_ctx(self, cmd1, &[]);
-        let st_opt = crate::applets::pipe_text::scoped(self.opts.strict_line_endings, ||
+        let st_opt = crate::applets::pipe_text::scoped(crate::applets::pipe_text::Mode::for_shell(self, &[]), ||
                 crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2));
         crate::shell::flush_out();
         crate::shell::PIPE_BROKEN.with(|b| b.set(broken));

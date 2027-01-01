@@ -714,6 +714,7 @@ pub fn unregister(pid: u32) {
     crate::jobs::unnote_child(pid);
 }
 
+#[derive(Clone, Copy)]
 pub(crate) enum CommandKind {
     Background,
     External,

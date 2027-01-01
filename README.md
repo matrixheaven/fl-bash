@@ -33,7 +33,8 @@
 - **Windows 优先体验与进程隔离**：
   - 自动双向路径转换（`/c/x` ↔ `C:\x`、路径列表 `/c/a:/d/b` → `C:\a;D:\b`、`~`、`/tmp`、`/dev/null`、`/dev/zero`、`/dev/urandom`、`/dev/stdin`/`/dev/stdout`/`/dev/stderr`，并兼容 `MSYS_NO_PATHCONV=1` / `MSYS2_ARG_CONV_EXCL` 与常见 `/bin/*`、`/usr/bin/*` 命令映射）。
   - Windows Job Object 整树回收：前台命令结束、`--timeout` 超时、Ctrl+C 或父进程退出时自动清理全部遗留子孙进程，防止 `$(...)` / 管道被孤儿进程占管卡死。若前台脚本需要启动并在返回后继续存活的后台服务（如 `.cmd` 内 `start /b`），可设置 `FLASH_SH_KEEP_DESCENDANTS=1`（支持父进程环境、`export` 或单条命令前缀 `FLASH_SH_KEEP_DESCENDANTS=1 ./start.cmd`），或直接使用 Bash 后台语法 `cmd &`。
-  - **Windows 换行处理**。2.3 的 `sed` 和 `awk` 默认行模式将管道中的 CRLF 视为一个换行。用 `shopt -s strict_line_endings` 保留 CR。`sed -i` 原地编辑保留文件原有行尾。
+  - **Windows 文本管道**。当前源码默认将 CRLF 作为一个换行处理，覆盖 sed、awk、grep 系列、cut 字段模式、read、mapfile 和命令替换。用 `export FLASH_SH_PIPE_TEXT=legacy` 恢复旧行为，或用 `shopt -s strict_line_endings` 优先保留 CR。文件与原地编辑沿用原规则。
+  - **Windows 子进程**。原生程序收到 Windows 格式的 PWD 等路径，可用 `MSYS_NO_PATHCONV=1` 关闭转换。直接执行 .ps1 优先使用 PATH 上的 pwsh.exe，兼容脚本可回退到 powershell.exe。用 `FLASH_SH_PWSH` 指定绝对 exe 路径。[迁移示例与限制](docs/WINDOWS-INTEROP-v2.7.md)
   - 预热待命单次执行模式（`--standby`：`FSHR` 就绪握手 + `FSH1` 帧协议，并将命令 stdin 重定向到 `NUL` / `/dev/null`），在保持每条命令独立 OS 进程隔离的前提下显著压低 Windows 冷启动开销。
   - 静态只读分析与 AST 检查（`--check=read-only [--json]` / `--inspect`）：直接复用真实 `flash-sh` 解析器在不执行命令的前提下提供默认拒绝（fail-closed）的只读判定与结构化 JSON 摘要（供上层 Agent 审批层使用，非 OS 沙箱，边界见 [SECURITY.md](./SECURITY.md)）。
 

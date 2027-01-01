@@ -2651,7 +2651,10 @@ fn run_inner(args: Vec<String>, io: &crate::shell::Io, mem: Option<(&[u8], &mut 
         let show_name = o.with_name.unwrap_or(false);
         let mut any_printed = false;
         let mut err_sink = ErrSink(io.fds[2].as_deref());
-        let mut inp = Input::Slice(std::io::Cursor::new(mem_in));
+        let convert = !o.binary_raw && !o.zero && super::pipe_text::text();
+        let data = super::pipe_text::memory(mem_in, convert);
+        o.binary_raw |= convert;
+        let mut inp = Input::Slice(std::io::Cursor::new(data.as_ref()));
         let stdin_label = match files.first().map(String::as_str) {
             None | Some("-") => o.label.as_deref().unwrap_or("(standard input)"),
             Some(f) => f,
@@ -2801,8 +2804,15 @@ fn run_inner(args: Vec<String>, io: &crate::shell::Io, mem: Option<(&[u8], &mut 
                     err = true;
                     continue;
                 }
-                let mut inp = Input::Buf(std::io::BufReader::with_capacity(256 * 1024, fd));
-                grep_stream(&re, &mut inp, stdin_label, true, show_name, &o, &mut any_printed, &mut out, &mut err_sink)
+                let convert = !o.binary_raw && !o.zero && super::pipe_text::grep_pipe(fd);
+                let input = super::pipe_text::Lines::wrap(fd, convert);
+                let mut inp = Input::Buf(std::io::BufReader::with_capacity(256 * 1024, input));
+                // A normalized pipe must not lose another CR during regex matching.
+                let raw = o.binary_raw;
+                o.binary_raw |= convert;
+                let result = grep_stream(&re, &mut inp, stdin_label, true, show_name, &o, &mut any_printed, &mut out, &mut err_sink);
+                o.binary_raw = raw;
+                result
             } else {
                 let p = p_opt.unwrap_or_else(|| rp(&f));
                 let mut file = match open_grep_file(&p) {
@@ -2959,7 +2969,7 @@ fn open_grep_file(p: &std::path::Path) -> Result<std::fs::File, String> {
 }
 
 enum Input<'a> {
-    Buf(std::io::BufReader<&'a std::fs::File>),
+    Buf(std::io::BufReader<super::pipe_text::Lines<&'a std::fs::File>>),
     Slice(std::io::Cursor<&'a [u8]>),
 }
 
@@ -2986,7 +2996,7 @@ impl Input<'_> {
         if let Input::Buf(r) = self {
             use std::io::{Seek, SeekFrom};
             let back = extra + r.buffer().len() as u64;
-            if back != 0 { let _ = r.get_mut().seek(SeekFrom::Current(-(back as i64))); }
+            if back != 0 { let _ = r.get_mut().inner.seek(SeekFrom::Current(-(back as i64))); }
         }
     }
 }
@@ -3258,7 +3268,7 @@ fn scan_regular_file(
             }
         }
     }
-    let mut inp = Input::Buf(std::io::BufReader::with_capacity(256 * 1024, &*file));
+    let mut inp = Input::Buf(std::io::BufReader::with_capacity(256 * 1024, super::pipe_text::Lines::wrap(&*file, false)));
     grep_stream(re, &mut inp, name, false, show_name, o, any_printed, out, err_out)
 }
 

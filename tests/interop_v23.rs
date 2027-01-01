@@ -2,20 +2,21 @@ mod support;
 use std::fs;
 fn check(name: &str, code: &str, expected: &[u8], files: &[(&str, &[u8])]) {
     let root = std::env::temp_dir().join(format!("fsh 中文 {name} {}", std::process::id()));
-    fs::create_dir(&root).unwrap();
-    for (file, data) in files {
-        fs::write(root.join(file), data).unwrap();
-    }
     for mode in support::MODES {
         for sub in [false, true] {
+            fs::create_dir(&root).unwrap();
+            for (file, data) in files {
+                fs::write(root.join(file), data).unwrap();
+            }
             let out = support::script(&root, mode, code, sub);
             assert!(
                 out.status.success() && out.stdout == expected,
-                "{name} {mode} {sub} {out:?}"
+                "{name} {mode} {sub} {:?}, {} bytes, tail {:?}, stderr {:?}",
+                out.status, out.stdout.len(), &out.stdout[out.stdout.len().saturating_sub(64)..], out.stderr
             );
+            fs::remove_dir_all(&root).unwrap();
         }
     }
-    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
@@ -134,5 +135,79 @@ rm data.gz
 "#,
         b"hi/$B/hi\nA\nB\nok\n",
         &[("data", b"\0\xff\r\nZ")],
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_text_consumers() {
+    check(
+        "text27",
+        r#"set -e
+printf 'a,b\r\n' | grep 'b$' | cut -d, -f2
+printf 'a,b\r\n' | cut -d, -f2
+cat data | grep b
+cat data | egrep b | fgrep b
+cat data | (mapfile -t a; printf '<%s>' "$a")
+cat data | (mapfile a; printf '<%s>' "$a")
+printf '<%s>' "$(printf 'a\r\nb\r\n')"
+printf 'a,b\r\n' | cut -b 1-
+cat data | cut -z -d, -f2
+cat data | grep -U b
+cut -d, -f2 < data
+grep b data
+mapfile -t a < data; printf '<%s>' "$a"
+FLASH_SH_PIPE_TEXT=legacy
+printf 'a,b\r\n' | grep 'b$' | cut -d, -f2
+cat data | (mapfile -t a; printf '<%s>' "$a")
+FLASH_SH_MAPFILE_CRLF=1
+cat data | (mapfile -t a; printf '<%s>' "$a")
+cat data | sed 's/b$/ok/'
+unset FLASH_SH_PIPE_TEXT
+shopt -s strict_line_endings
+printf 'a,b\r\n' | grep b | cut -d, -f2
+cat data | (mapfile -t a; printf '<%s>' "$a")
+printf '<%s>' "$(printf 'a\r\nb\r\n')"
+"#,
+        b"b\nb\na,b\na,b\n<a,b><a,b\n><a\nb>a,b\r\nb\r\n\0a,b\r\nb\r\na,b\r\n<a,b\r>b\r\n<a,b\r><a,b>a,ok\nb\r\n<a,b\r><a\r\nb\r>",
+        &[("data", b"a,b\r\n")],
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_pipe_edges() {
+    let mut input = vec![b'x'; 256 * 1024 - 1];
+    input.extend_from_slice(b"\r\n\xff\r\n\nA\rB\r\nR\r\r\nfinal\r");
+    let mut expected = vec![b'x'; 256 * 1024 - 1];
+    expected.extend_from_slice(b"\n\xff\n\nA\rB\nR\r\r\nfinal\r\n");
+    check(
+        "edge27",
+        "cat data | grep -a '^'",
+        &expected,
+        &[("data", &input)],
+    );
+    check(
+        "multistage27",
+        // A filter that appends LF to a bare final CR creates a new CRLF.
+        // Strict downstream input keeps the generated pair byte-for-byte.
+        "cat data | grep -a '^' | (shopt -s strict_line_endings; cut -f1)",
+        &expected,
+        &[("data", &input)],
+    );
+    check(
+        "raw27",
+        r#"set -e
+printf 'a,b\r\r\n' | grep b | cut -d, -f2
+printf 'a,b\r\r\n' | cut -d, -f2 | grep b | (IFS= read -r v; printf '<%s>' "$v")
+printf 'a,b\r\n\0' | grep -z b | cut -z -d, -f2
+printf 'x\r\n\0' | sed -z 's/x/y/'
+printf 'x\r\n\0' | (mapfile -d '' -t a; printf '<%s>' "$a")
+printf '<%s>' "$(< data)"
+printf '<%s>' "$(printf 'a,b\r\nc,d\r\n' | grep , | cut -d, -f2)"
+printf 'a\r\nb\r\n' | gawk '{print length($0)}'
+"#,
+        b"b\r\r\n<b\r>b\r\n\0y\r\n\0<x\r\n><a\r\nb><b\nd>1\n1\n",
+        &[("data", b"a\r\nb\r\n")],
     );
 }

@@ -81,7 +81,7 @@ pub fn run(json: bool) -> io::Result<i32> {
     let pathv = std::env::var("PATH").unwrap_or_default();
     let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
     let names: &[&str] = if path::IS_WIN {
-        &["fsh", "sh", "bash", "bash.exe", "git.exe", "pwsh.exe"]
+        &["fsh", "sh", "bash", "bash.exe", "git.exe", "pwsh.exe", "powershell.exe"]
     } else {
         &["fsh", "sh", "bash", "git", "pwsh"]
     };
@@ -171,7 +171,7 @@ pub fn run(json: bool) -> io::Result<i32> {
             for p in launchers {
                 let _ = writeln!(out, "  {}", p.display());
             }
-            out.push_str(tr("执行 .ps1 文件需要 PowerShell 7。Git 为可选工具。\n", "Optional: PowerShell 7 is needed for .ps1 execution. Git is optional.\n"));
+            out.push_str(tr("PowerShell 仅检查路径，未验证启动。.ps1 优先使用 pwsh.exe，兼容脚本可回退到 powershell.exe。\n", "PowerShell discovery only, launch not verified. .ps1 prefers pwsh.exe, with powershell.exe fallback for compatible scripts.\n"));
         }
     }
     io::stdout().lock().write_all(out.as_bytes())?;

@@ -813,7 +813,9 @@ fn perf_fastpath_correctness_regressions() {
     w.check(&["-c", r#"printf 'b\0a\0c\0' >sz; sort -z sz | head -n 1 | wc -c"#], 0, "6\n");
 
     // cat | grep fusion: literal, regex, -n, missing file, directory, CRLF
-    w.check(&["-c", r#"printf 'alpha\r\nERR_999\r\nomega\n' >cg; cat cg | grep -c ERR_999; cat cg | grep -n ERR_999; cat cg | grep -E -c 'ERR_[0-9]+'"#], 0, "1\n2:ERR_999\r\n1\n");
+    let cg = r#"printf 'alpha\r\nERR_999\r\nomega\n' >cg; cat cg | grep -c ERR_999; cat cg | grep -n ERR_999; cat cg | grep -E -c 'ERR_[0-9]+'"#;
+    w.check(&["-c", cg], 0, if cfg!(windows) { "1\n2:ERR_999\n1\n" } else { "1\n2:ERR_999\r\n1\n" });
+    w.check(&["-c", &format!("FLASH_SH_PIPE_TEXT=legacy; {cg}")], 0, "1\n2:ERR_999\r\n1\n");
     w.check(&["-c", r#"cat missing_cg 2>/dev/null | grep -c x; echo "$?:${PIPESTATUS[*]}""#], 0, "0\n1:1 1\n");
 
     // grep -rn parallel multi-file (>= 20 files) deterministic ordering, line numbers, -c, -l

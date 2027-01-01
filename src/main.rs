@@ -5,6 +5,8 @@ mod ast;
 mod builtins;
 mod check;
 mod doctor;
+#[cfg(windows)]
+mod powershell;
 mod messages;
 mod dirspell;
 mod expand;

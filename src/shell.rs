@@ -1936,13 +1936,6 @@ impl Shell {
                 }
             }
         }
-        if path::IS_WIN {
-            if let Some(h) = seen.get_mut("HOME") {
-                if h.starts_with('/') {
-                    *h = path::to_native(h);
-                }
-            }
-        }
         for (name, entry) in &self.funcs {
             if entry.exported {
                 seen.insert(format!("BASH_FUNC_{}%%", name), format!("() {}", entry.src));
@@ -2819,7 +2812,10 @@ impl Shell {
         if applets::help::requested(name, &argv[1..]) || !crate::fast::is_stateless_applet(name, &argv[1..]) {
             return Ok(None);
         }
-        if self.opts.strict_line_endings && matches!(name.as_str(), "awk" | "gawk" | "sed") { return Ok(None); }
+        if path::IS_WIN && matches!(name.as_str(), "awk" | "gawk" | "sed" | "grep" | "egrep" | "fgrep" | "cut")
+            && applets::pipe_text::Mode::for_shell(self, &[]) != applets::pipe_text::Mode::Text {
+            return Ok(None);
+        }
         let tz = crate::fast::applet_ctx(self, name.as_str(), &[]);
         Ok(Some((argv, tz)))
     }
@@ -2828,8 +2824,13 @@ impl Shell {
     /// Returns `None` if the applet or its arguments require files, external env, or fallback.
     pub fn try_run_in_mem_stage(&self, name: &str, args: &[String], input: &[u8], io: &Io) -> Option<(Vec<u8>, i32)> {
         if crate::applets::help::requested(name, args) { return None; }
-        if self.opts.strip_data_cr() && matches!(name, "awk" | "gawk" | "sed")
-            && input.contains(&b'\r') { return None; }
+        // awk and sed select the record separator when opening the stream.
+        // Non-default modes use the normal dispatch path with the shell's options.
+        if path::IS_WIN && (matches!(name, "awk" | "gawk" | "sed") && input.contains(&b'\r')
+            || matches!(name, "grep" | "egrep" | "fgrep" | "cut")
+                && applets::pipe_text::Mode::for_shell(self, &[]) != applets::pipe_text::Mode::Text) {
+            return None;
+        }
         let ctx = crate::fast::applet_ctx(self, name, &[]);
         match name {
             "tr" => Some(match crate::applets::text::tr_in_mem(args, input, io) {
@@ -2900,7 +2901,8 @@ impl Shell {
                 Ok(Some((argv1, tz1))) => {
                     let mut io_g = io.clone();
                     io_g.fds[0] = Some(Arc::new(fh));
-                    let st = crate::fast::try_run_stateless(&argv1, &self.cwd, tz1.as_deref(), &io_g).unwrap_or(1);
+                    let st = applets::pipe_text::scoped(applets::pipe_text::Mode::FusedCat, ||
+                        crate::fast::try_run_stateless(&argv1, &self.cwd, tz1.as_deref(), &io_g).unwrap_or(1));
                     flush_out();
                     return Some((st, vec![0, st], None));
                 }
@@ -7027,7 +7029,8 @@ impl Shell {
         for (fd, endpoint) in endpoints { stream_io.set_fd(fd, Some(endpoint)); }
         builtins::note_other_reader();
         flush_out();
-        let result = crate::fast::try_run_stateless(&argv, &self.cwd, None, &stream_io).unwrap_or(1);
+        let result = applets::pipe_text::scoped(applets::pipe_text::Mode::for_shell(self, &[]), ||
+            crate::fast::try_run_stateless(&argv, &self.cwd, None, &stream_io).unwrap_or(1));
         // Flush before the last endpoint is closed and the output worker is joined.
         flush_out();
         drop(stream_io);
@@ -7675,6 +7678,7 @@ impl Shell {
         };
         let no_pathconv = path::IS_WIN && path::is_no_pathconv(eff_var("MSYS_NO_PATHCONV").as_deref());
         let arg_conv_excl = if path::IS_WIN { eff_var("MSYS2_ARG_CONV_EXCL") } else { None };
+        let mut msys = false;
         let mut cmd = match resolved {
             Resolved::NotFound => {
                 let name_dec = path::decode_path(name);
@@ -7713,12 +7717,14 @@ impl Shell {
                 let mut c = if path::IS_WIN {
                     let (command, own_script) = native_command(&p, self, temps, clear_env)
                         .map_err(|e| (126, format!("{name}: {e}")))?;
-                    is_self_shell = own_script;
+                    let exe = std::path::Path::new(command.get_program());
+                    is_self_shell = own_script || self_exe().is_ok_and(|me| same_command_path(&me, exe));
+                    msys = !is_self_shell && path::msys_program(exe);
                     command
                 } else {
                     std::process::Command::new(&p)
                 };
-                if is_self_shell {
+                if is_self_shell || msys {
                     c.args(&argv[1..]);
                 } else {
                     for x in &argv[1..] {
@@ -7761,7 +7767,7 @@ impl Shell {
         cmd.env_clear();
         let pass_encoded_env = is_applet || is_self_shell;
         let apply_env = |cmd: &mut std::process::Command, k: &str, v: &str| {
-            if pass_encoded_env {
+            if pass_encoded_env || (msys && !k.eq_ignore_ascii_case("PATH") && !has_raw_tunnel(v)) {
                 cmd.env(k, v);
                 return;
             }
@@ -7796,6 +7802,9 @@ impl Shell {
         }
         if is_applet {
             if self.opts.strict_line_endings { cmd.env("FLASH_SH_STRICT_PIPE", "1"); }
+            if applets::pipe_text::Mode::for_shell(self, temps) == applets::pipe_text::Mode::Legacy {
+                cmd.env("FLASH_SH_PIPE_TEXT", "legacy");
+            }
             cmd.env("FLASH_SH_APPLET", "1");
             cmd.env_remove("FLASH_SH_ENCODED");
         } else if is_self_shell {
@@ -10467,10 +10476,8 @@ fn native_command(
     let mut own_script = false;
     let mut cmd;
     if is_ps1(p) {
-        let pwsh = find("pwsh.exe")
-            .ok_or("PowerShell 7 is required for .ps1 scripts (pwsh.exe not found on PATH)")?;
-        cmd = Command::new(pwsh);
-        cmd.args(["-NoProfile", "-File"]).arg(p);
+        // Defer interpreter selection until the effective child environment is complete.
+        cmd = Command::new(p);
     } else if !p.extension().and_then(|s| s.to_str()).is_some_and(native_extension) {
         if let Some(line) = shebang_line(p) {
             let bad = || format!("invalid shebang in {}", p.display());

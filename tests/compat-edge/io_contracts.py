@@ -219,7 +219,8 @@ def readers(f):
         expected = b"<a\\b\xff" + cr + b"><12><field><row\r>last\0\xfe"
         for tail in ("cat", external):
             script = option + prefix + tail
-            f.check(script, expected, data=data)
+            pipe_expected = expected.replace(b"<row\r>", b"<row" + cr + b">")
+            f.check(script, pipe_expected, data=data)
             f.check("{\n" + script + "\n} <input", expected)
     f.check(r"""read -r x; printf '%s:<%s>' "$?" "$x" """, b"1:<last>", data=b"last")
 

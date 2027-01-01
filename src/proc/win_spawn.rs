@@ -303,6 +303,13 @@ fn unsupported(err: &io::Error) -> bool {
 }
 
 pub(crate) fn spawn(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option<bool>) -> io::Result<Child> {
+    if crate::powershell::script(cmd) {
+        return crate::powershell::launch(cmd, |ps, failed| spawn_one(ps, io, kind, keep_desc, failed));
+    }
+    spawn_one(cmd, io, kind, keep_desc, &mut false)
+}
+
+fn spawn_one(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option<bool>, failed_create: &mut bool) -> io::Result<Child> {
     let mut launch = command::Launch::new(cmd)?;
     let background = super::in_interactive_session()
         && (matches!(kind, CommandKind::Background) || crate::jobs::current().is_some());
@@ -329,7 +336,7 @@ pub(crate) fn spawn(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option
     if background && launch.is_self {
         launch.append_env("FLASH_SH_BACKGROUND_CONSOLE", "1");
     }
-    let mut child = create(&launch, &streams, tree, false, background)?;
+    let mut child = create(&launch, &streams, tree, false, background, failed_create)?;
     child.detached_input = detach_input;
     if detach_input {
         if let Some(job) = crate::jobs::current() {
@@ -348,6 +355,7 @@ fn create(
     tree: Option<CommandTree>,
     mut suspended: bool,
     background: bool,
+    failed_create: &mut bool,
 ) -> io::Result<Child> {
     let handles: Vec<_> = streams.copies.iter().map(AsRawHandle::as_raw_handle).collect();
     let job = tree.as_ref().map(|t| t.job.as_raw_handle());
@@ -402,6 +410,7 @@ fn create(
                 suspended = true;
                 continue;
             }
+            *failed_create = true;
             return Err(e);
         }
         // SAFETY: CreateProcessW transferred both handles to the caller.

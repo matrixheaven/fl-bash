@@ -6997,8 +6997,9 @@ pub fn cut_in_mem(args: &[String], input: &[u8], c_locale: bool) -> Option<(Vec<
         None => &[],
     };
     let max_field = ranges.last().and_then(|r| r.1);
+    let input = super::pipe_text::memory(input, mode == 'f' && !zero);
     let mut out = Vec::with_capacity(input.len());
-    cut_chunk_into(input, mode, delim, &ranges, max_field, odel, only_delim, zero, sep, c_locale, &mut out);
+    cut_chunk_into(&input, mode, delim, &ranges, max_field, odel, only_delim, zero, sep, c_locale, &mut out);
     Some((out, 0))
 }
 
@@ -7173,10 +7174,12 @@ pub fn cut_with_locale(args: &[String], io: &Io, cwd: &Path, c_locale: bool) -> 
 
     for f in &files {
         let in_file = match open_in_file(f, io, cwd, "cut") { Ok(x) => x, Err(()) => { st = 1; continue; } };
+        let input = in_file.as_file();
+        let convert = mode == 'f' && !zero && super::pipe_text::text() && crate::shell::is_pipe(input);
+        let mut raw_rd = super::pipe_text::Lines::wrap(input, convert);
         if mode == 'f' && delim == sep {
             let mut raw = Vec::new();
-            let mut fref = in_file.as_file();
-            if let Err(e) = fref.read_to_end(&mut raw) {
+            if let Err(e) = raw_rd.read_to_end(&mut raw) {
                 crate::applets::err_io(io, "cut", f, &e);
                 st = 1;
                 continue;
@@ -7218,7 +7221,6 @@ pub fn cut_with_locale(args: &[String], io: &Io, cwd: &Path, c_locale: bool) -> 
         }
         // 256 KiB chunked streaming path for `-b`, `-c` (ASCII & UTF-8 span slicing), and `-f`.
         let max_field = ranges.last().and_then(|r| r.1);
-        let mut raw_rd = in_file.as_file();
         let mut chunk_buf = vec![0u8; 256 * 1024];
         let mut scratch = Vec::with_capacity(256 * 1024);
         let mut valid = 0usize;

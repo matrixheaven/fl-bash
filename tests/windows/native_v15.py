@@ -242,10 +242,28 @@ test ! -e work
 
     ps_script(first / "sample.ps1")
     checked(sh("command -v sample"), 1, b"")
+    checked(sh("./missing.ps1"), 127, b"", b"No such file")
+    checked(sh(quoted(first / "sample.ps1"), PATH=""), 126, b"", b"PowerShell 7")
     checked(sh("sample.ps1"), 126, b"", b"PowerShell 7")
-    checked(sh("PATHEXT=.PS1 sample"), 126, b"", b"pwsh.exe not found")
+    checked(sh("PATHEXT=.PS1 sample"), 126, b"", b"pwsh.exe")
+    desktop = SYSTEM / "WindowsPowerShell" / "v1.0"
+    if (desktop / "powershell.exe").is_file():
+        checked(sh("sample.ps1 hello", PATH=f"{first};{desktop}"), 23, b"<hello>\r\n")
+        checked(sh(f"env -i {quoted(first / 'sample.ps1')}"), 126, b"", b"PowerShell 7")
+        for directive in ("#requires -Version 7", "#Requires -PSEdition Core",
+                          "#requires -Unknown", "#!/usr/bin/env pwsh"):
+            (first / "core.ps1").write_text(directive + "\nexit 23", encoding="utf8")
+            checked(sh("core.ps1", PATH=f"{first};{desktop}"), 126, b"", b"No fallback")
     if pwsh:
         native_ps_path = paths + os.pathsep + str(pwsh.parent)
+        broken = root / "broken alias"
+        broken.mkdir()
+        (broken / "pwsh.exe").write_bytes(b"not an executable")
+        checked(sh("sample.ps1 ok", PATH=f"{broken};{native_ps_path}"), 23, b"<ok>\r\n")
+        checked(sh("nohup sample.ps1 ok", PATH=f"{broken};{native_ps_path}"), 23, b"<ok>\r\n")
+        checked(sh("sample.ps1", PATH=native_ps_path, FLASH_SH_PWSH=str(first / "missing.exe")),
+                126, b"", b"missing.exe")
+        checked(sh("sample.ps1", PATH=paths, FLASH_SH_PWSH=str(pwsh)), 23, b"")
         checked(sh("sample.ps1 'hello world' '中文'", PATH=native_ps_path),
                 23, "<hello world>\r\n<中文>\r\n".encode())
         checked(sh(f"env -i PATH={quoted(native_ps_path)} PATHEXT=.PS1 sample sample",
@@ -359,6 +377,8 @@ test ! -e work
     values = ["/c/a:/d/b", "--root=/c/dir", "https://host/c/x", "/[abc]/", "/flag", "//c"]
     checked(sh("argprobe " + " ".join(map(quoted, values))),
             out=probe_out("argprobe", ["C:\\a;D:\\b", "--root=C:\\dir", *values[2:-1], "/c"]))
+    checked(sh("argprobe //host/share/sub --out=//host/share"),
+            out=probe_out("argprobe", [r"\\host\share\sub", r"--out=\\host\share"]))
     checked(sh("MSYS_NO_PATHCONV=1 argprobe " + " ".join(map(quoted, values))),
             out=probe_out("argprobe", values))
     checked(sh("MSYS2_ARG_CONV_EXCL='--root=;/c/a' argprobe " + " ".join(map(quoted, values))),
@@ -384,7 +404,7 @@ test ! -e work
         return "/" + path.drive[0].lower() + path.as_posix()[2:]
 
     def state(path, old):
-        return [str(path), logical(path), logical(old)]
+        return [str(path), str(path), str(old)]
 
     sub = cwd / "folder"
     for command in ["cd folder", "pushd folder >/dev/null", "cd " + quoted(cwd.drive + "folder"),
@@ -392,6 +412,8 @@ test ! -e work
         back = "popd" if command.startswith("pushd") else "cd -"
         rows = checked(sh(command + "; cwdprobe; " + back + " >/dev/null; cwdprobe")).decode().splitlines()
         assert rows == state(sub, cwd) + state(cwd, sub), rows
+    rows = checked(sh("cd folder; MSYS_NO_PATHCONV=1 cwdprobe")).decode().splitlines()
+    assert rows == [str(sub), logical(sub), logical(cwd)], rows
     for failure in ["pushd", "popd", "pushd +1", "cd absent", "readonly PWD; cd folder",
                     "readonly OLDPWD; pushd folder"]:
         rows = checked(sh("pushd -n absent >/dev/null; dirs -lp; echo \"$PWD|$OLDPWD\"; "
@@ -449,7 +471,7 @@ test ! -e work
     if unc_root:
         with tempfile.TemporaryDirectory(prefix="fsh-v15-", dir=unc_root) as shared:
             rows = checked(sh(f"cd {quoted(shared)}; pwd -L; pwd -P; cwdprobe")).decode().splitlines()
-            assert all(Path(v) == Path(shared) for v in rows[:4]) and rows[4] == logical(cwd), rows
+            assert all(Path(v) == Path(shared) for v in rows[:4]) and rows[4] == str(cwd), rows
             remote_file = Path(shared) / "test.txt"
             escaped = quoted(remote_file)
             checked(sh(f"printf unc > {escaped}; cat {escaped}; stat -c %s {escaped}"),

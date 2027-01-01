@@ -1,10 +1,10 @@
 # Roadmap 2.7 · 核心收敛、架构治理与开放工具生态
 
-**规划中 · 10 批与共同验收 · S168–S224 · 基线 `405b347`**　[总索引](ROADMAP.md) · [2.6 实测报告](compat/applets-v2.6.md) · [164 条逐项复核表](compat/option-review-v2.7.csv) · [Rust 项目初筛](compat/rust-candidates-v2.7.md) · [旧任务去向](#carry) · [交付条件](#release)
+**第一批已完成 · 10 批与共同验收 · S168–S224 · 基线 `405b347`**　[总索引](ROADMAP.md) · [2.6 实测报告](compat/applets-v2.6.md) · [164 条逐项复核表](compat/option-review-v2.7.csv) · [Rust 项目初筛](compat/rust-candidates-v2.7.md) · [旧任务去向](#carry) · [交付条件](#release)
 
 **继续交付一个可离线使用的 `fsh.exe`，保留现有 71 个工具入口。** 优先把 Windows 上的脚本执行、管道和交互做稳定。已有内置工具继续修正确性和常用行为。需要完整 GNU 方言或第三方运行时，计划让用户只为一个命令指定外部程序，随时恢复。先评估已有 Rust 实现，逐个比较实际收益。自研表现更好或两者相当时保留自研。
 
-2.7 是路线图编号。下文全部复选框、`fsh --tools` 命令、配置与裁剪构建均为设计目标。现有诊断入口仍为 `fsh --doctor --tools`，产品版本以 [Cargo.toml](../Cargo.toml) 和实际运行的 `fsh --version` 为准。本文不执行升级或发布。
+2.7 是路线图编号。已勾选项见[第一批验证与迁移](WINDOWS-INTEROP-v2.7.md)。未勾选项、`fsh --tools` 命令、配置与裁剪构建均为设计目标。现有诊断入口仍为 `fsh --doctor --tools`，产品版本以 [Cargo.toml](../Cargo.toml) 和实际运行的 `fsh --version` 为准。本文不执行升级或发布。
 
 ## 怎么读这份计划
 
@@ -67,12 +67,12 @@
 
 **要解决的日常问题**　安装了 PowerShell 7，却因 PATH 前面的失效别名无法运行脚本。一行数据经不同工具后多出一个 CR。程序拿到的工作目录无法直接传给原生文件 API。三项都用同一套真实子进程测试，先记录基线，再改默认值。
 
-- [ ] **S168　建立可复现的 Windows 样例。** 扩展 [Rust 互操作测试](../tests/interop_v23.rs)、[Windows 工作流](../tests/windows/interop_v23.py)与[原生工具测试](../tests/windows/native_v15.py)。每例独立工作目录和 HOME，固定 PATH、PATHEXT、区域、编码与配置。跑文件、`-c`、单帧 standby，默认与 `FLASH_SH_NO_INPROC=1` 各一次。记录 argv、cwd、选定环境字段、stdout/stderr 字节、状态、文件树和实际启动次数。禁止记录完整个人环境。
-- [ ] **S169　让 `.ps1` 解释器可用且可诊断。** 在 [native_command 与进程创建处](../src/shell.rs)分开记录候选发现、启动失败和脚本退出。显式指定的绝对解释器路径具有约束力。自动模式先按有效 PATH 依次尝试 `pwsh.exe`，对已确认未创建进程的失效别名（含错误 1920）继续找下一个。可用 WindowsApps 别名照常使用。无可用 7 时，仅对允许兼容的普通脚本尝试有效 PATH 中的 Windows PowerShell 5.1（`powershell.exe`）。空 PATH、`env -i` 和显式限制下不偷偷补搜系统目录。
-- [ ] **S170　保护版本要求和单次执行。** 自动模式遇到 `#requires -Version 7`、Core 约束、明确的 pwsh 入口、无法确认的解释器要求或执行策略拒绝时，不降级。保留 `-NoProfile -File`、参数边界、中文路径和原始退出码，不绕过策略。[安装器](../install.ps1)仍要求 PowerShell 7。启动后返回 1、23、126、127 或中断都不重跑。用写文件哨兵校验一次写入。已定位脚本而无合适解释器返回 126，找不到脚本返回 127。诊断给出候选路径、失败阶段、系统原因和操作建议。`--doctor` 区分“发现”与“验证能启动”，默认不启动未知程序。
-- [ ] **S171　统一 Windows 文本消费者。** 以 [pipe_text.rs](../src/applets/pipe_text.rs) 为起点，在读记录的一侧处理行尾，覆盖 sed、awk/gawk、grep 家族、cut 字段模式、read、mapfile 和命令替换。同步检查 [内存管道](../src/shell.rs)、[进程内分派](../src/fast.rs)和子进程入口。加入跨缓冲区 CRLF、单字节读取、孤立 CR、连续 CR、混合换行、空行、末行无 LF、无效 UTF-8、断管及超长行。连续文本阶段不得每经过一段就再吞一个 CR。
-- [ ] **S172　为换行变化提供迁移期。** 固定默认文本、旧兼容、严格保留三种模式。先提供按会话试用和旧模式回退，保存 2.3 的 grep 与 mapfile 反例。新默认只在字节保护测试及迁移文档齐备后切换。`strict_line_endings` 的保留要求优先，兼容模式下继承 `FLASH_SH_MAPFILE_CRLF=1`。给出模式优先级和脚本级切换示例。普通文件、原地编辑、重定向文件输入及非 Windows 宿主保持原约定。原生外部工具自行解释收到的字节。
-- [ ] **S173　统一原生参数和环境变量。** 对照 [path.rs](../src/path.rs) 当前对 PWD、OLDPWD、HOME 的豁免。Shell 逻辑路径和内置环境保持原样，为依赖旧 PWD 表示的脚本给出关闭转换的示例。只在原生子进程边界转换已导出的单路径值，包括 PWD、OLDPWD、HOME、TMPDIR 和完整路径变量。PATH 转为有序分号列表。保留空项、重复、UNC、中文、空格、盘符、逻辑链接和临时赋值。未导出或已清空的字段不补回。复测 `MSYS_NO_PATHCONV`、`MSYS2_ARG_CONV_EXCL`、`posix_path`、`env`、`exec`、`find -exec`、`xargs`、Python/Node/npm/cmd 嵌套调用，以及 MSYS 和 fsh 自身不被二次转换。
+- [x] **S168　建立可复现的 Windows 样例。** 扩展 [Rust 互操作测试](../tests/interop_v23.rs)、[Windows 工作流](../tests/windows/interop_v23.py)与[原生工具测试](../tests/windows/native_v15.py)。每例独立工作目录和 HOME，固定 PATH、PATHEXT、区域、编码与配置。跑文件、`-c`、单帧 standby，默认与 `FLASH_SH_NO_INPROC=1` 各一次。记录 argv、cwd、选定环境字段、stdout/stderr 字节、状态、文件树和实际启动次数。禁止记录完整个人环境。
+- [x] **S169　让 `.ps1` 解释器可用且可诊断。** 在 [native_command 与进程创建处](../src/shell.rs)分开记录候选发现、启动失败和脚本退出。显式指定的绝对解释器路径具有约束力。自动模式先按有效 PATH 依次尝试 `pwsh.exe`，对已确认未创建进程的失效别名（含错误 1920）继续找下一个。可用 WindowsApps 别名照常使用。无可用 7 时，仅对允许兼容的普通脚本尝试有效 PATH 中的 Windows PowerShell 5.1（`powershell.exe`）。空 PATH、`env -i` 和显式限制下不偷偷补搜系统目录。
+- [x] **S170　保护版本要求和单次执行。** 自动模式遇到 `#requires -Version 7`、Core 约束、明确的 pwsh 入口、无法确认的解释器要求或执行策略拒绝时，不降级。保留 `-NoProfile -File`、参数边界、中文路径和原始退出码，不绕过策略。[安装器](../install.ps1)仍要求 PowerShell 7。启动后返回 1、23、126、127 或中断都不重跑。用写文件哨兵校验一次写入。已定位脚本而无合适解释器返回 126，找不到脚本返回 127。诊断给出候选路径、失败阶段、系统原因和操作建议。`--doctor` 区分“发现”与“验证能启动”，默认不启动未知程序。
+- [x] **S171　统一 Windows 文本消费者。** 以 [pipe_text.rs](../src/applets/pipe_text.rs) 为起点，在读记录的一侧处理行尾，覆盖 sed、awk/gawk、grep 家族、cut 字段模式、read、mapfile 和命令替换。同步检查 [内存管道](../src/shell.rs)、[进程内分派](../src/fast.rs)和子进程入口。加入跨缓冲区 CRLF、单字节读取、孤立 CR、连续 CR、混合换行、空行、末行无 LF、无效 UTF-8、断管及超长行。连续文本阶段不得每经过一段就再吞一个 CR。
+- [x] **S172　为换行变化提供迁移期。** 固定默认文本、旧兼容、严格保留三种模式。先提供按会话试用和旧模式回退，保存 2.3 的 grep 与 mapfile 反例。新默认只在字节保护测试及迁移文档齐备后切换。`strict_line_endings` 的保留要求优先，兼容模式下继承 `FLASH_SH_MAPFILE_CRLF=1`。给出模式优先级和脚本级切换示例。普通文件、原地编辑、重定向文件输入及非 Windows 宿主保持原约定。原生外部工具自行解释收到的字节。
+- [x] **S173　统一原生参数和环境变量。** 对照 [path.rs](../src/path.rs) 当前对 PWD、OLDPWD、HOME 的豁免。Shell 逻辑路径和内置环境保持原样，为依赖旧 PWD 表示的脚本给出关闭转换的示例。只在原生子进程边界转换已导出的单路径值，包括 PWD、OLDPWD、HOME、TMPDIR 和完整路径变量。PATH 转为有序分号列表。保留空项、重复、UNC、中文、空格、盘符、逻辑链接和临时赋值。未导出或已清空的字段不补回。复测 `MSYS_NO_PATHCONV`、`MSYS2_ARG_CONV_EXCL`、`posix_path`、`env`、`exec`、`find -exec`、`xargs`、Python/Node/npm/cmd 嵌套调用，以及 MSYS 和 fsh 自身不被二次转换。
 
 ### 换行与路径验收样本
 

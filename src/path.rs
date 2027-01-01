@@ -533,6 +533,11 @@ fn looks_posix_path(s: &str) -> bool {
         || s.starts_with("/tmp/")
 }
 
+fn unc_path(s: &str) -> bool {
+    s.starts_with("//") && s[2..].split_once('/').is_some_and(|(host, share)| !host.is_empty() && !share.is_empty())
+        && !s.contains([':', '\n', '\r'])
+}
+
 fn convert_path_list_w(s: &str, win: bool, tmp: Option<&str>) -> Option<String> {
     if !win || !s.contains(':') {
         return None;
@@ -575,6 +580,17 @@ pub fn is_no_pathconv(val: Option<&str>) -> bool {
     matches!(val, Some(v) if !v.is_empty() && v != "0")
 }
 
+/// The MSYS user bin directory uses POSIX arguments. Git also ships native
+/// bin/bash.exe and bin/sh.exe launchers in front of its usr/bin runtime.
+pub fn msys_program(exe: &Path) -> bool {
+    if !exe.extension().is_some_and(|s| s.eq_ignore_ascii_case("exe")) { return false; }
+    let Some(dir) = exe.parent() else { return false };
+    if !dir.file_name().is_some_and(|s| s.eq_ignore_ascii_case("bin")) { return false; }
+    if dir.join("msys-2.0.dll").is_file() { return true; }
+    exe.file_name().is_some_and(|s| s.eq_ignore_ascii_case("bash.exe") || s.eq_ignore_ascii_case("sh.exe"))
+        && dir.parent().is_some_and(|p| p.join("usr/bin/msys-2.0.dll").is_file())
+}
+
 /// Convert command arguments for a native Windows program: only args that clearly
 /// are POSIX drive paths, colon-separated POSIX drive path lists (`/c/a:/d/b`), or
 /// `--opt=/c/...` are converted; everything else is passed as is.
@@ -582,6 +598,7 @@ fn convert_arg_w(a: &str, win: bool, tmp: Option<&str>) -> String {
     if !win {
         return a.to_string();
     }
+    if unc_path(a) { return a.replace('/', "\\"); }
     if let Some(list) = convert_path_list_w(a, win, tmp) {
         return list;
     }
@@ -595,6 +612,7 @@ fn convert_arg_w(a: &str, win: bool, tmp: Option<&str>) -> String {
     if a.starts_with('-') {
         if let Some(eq) = a.find('=') {
             let (k, v) = a.split_at(eq + 1);
+            if unc_path(v) { return format!("{}{}", k, v.replace('/', "\\")); }
             if let Some(list) = convert_path_list_w(v, win, tmp) {
                 return format!("{}{}", k, list);
             }
@@ -637,10 +655,7 @@ pub fn convert_env_val_with_env(k: &str, v: &str, no_pathconv: bool, excl: Optio
             entry.1.clone()
         });
     }
-    if k.eq_ignore_ascii_case("PWD")
-        || k.eq_ignore_ascii_case("OLDPWD")
-        || k.eq_ignore_ascii_case("HOME")
-        || k.eq_ignore_ascii_case("SHLVL")
+    if k.eq_ignore_ascii_case("SHLVL")
         || k.eq_ignore_ascii_case("TERM")
         || k.eq_ignore_ascii_case("TZ")
         || k.eq_ignore_ascii_case("LANG")
@@ -649,6 +664,13 @@ pub fn convert_env_val_with_env(k: &str, v: &str, no_pathconv: bool, excl: Optio
         || k.to_ascii_uppercase().starts_with("FLASH_SH_")
     {
         return v.to_string();
+    }
+    if unc_path(v) {
+        return v.replace('/', "\\");
+    }
+    if v.len() == 2 && v.starts_with('/') && v.as_bytes()[1].is_ascii_alphabetic()
+        && ["PWD", "OLDPWD", "HOME", "TMPDIR"].iter().any(|name| k.eq_ignore_ascii_case(name)) {
+        return to_native(v);
     }
     if let Some(list) = convert_path_list_w(v, true, None) {
         return list;
@@ -695,7 +717,8 @@ mod tests {
     #[test]
     fn win_conv() {
         assert_eq!(convert_arg_w("//c", true, Some("T")), "/c");
-        assert_eq!(convert_arg_w("//server/share", true, Some("T")), "//server/share");
+        assert_eq!(convert_arg_w("//server/share", true, Some("T")), r"\\server\share");
+        assert_eq!(convert_arg_w("//server/share", false, None), "//server/share");
         let tmp = r"C:\Users\me\AppData\Local\Temp";
         let t = Some(tmp);
         assert_eq!(posix_to_native_w("/c/Users/x", true, t), r"C:\Users\x");

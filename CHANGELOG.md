@@ -4,6 +4,10 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- On Windows, try available PowerShell interpreters for implicit .ps1 execution without rerunning a started script. Pin one with FLASH_SH_PWSH.
+- Normalize CRLF consistently in Windows text pipelines. FLASH_SH_PIPE_TEXT=legacy restores prior behavior and strict_line_endings takes precedence.
+- Convert exported PWD, OLDPWD and HOME at the native Windows process boundary. See the [migration notes](docs/WINDOWS-INTEROP-v2.7.md).
+
 - Remove the chmod applet and FLASH_SH_CHMOD_COMPAT. Scripts now require an external chmod on PATH or receive exit status 127.
 - Support content-dependent gzip sync points and synchronous output file writes.
 - Align jq number conversion, surrogate handling and multi-file input with the pinned jq 1.7.1 cases.

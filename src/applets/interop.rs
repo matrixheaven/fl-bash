@@ -96,7 +96,7 @@ fn nohup(args: &[String]) -> i32 {
             return code;
         }
     };
-    let mut start = || -> io::Result<_> {
+    let start = |cmd: &mut std::process::Command, failed_create: &mut bool| -> io::Result<_> {
         if io::stdin().is_terminal() {
             cmd.stdin(std::process::Stdio::null());
         }
@@ -154,9 +154,19 @@ fn nohup(args: &[String]) -> i32 {
                     | windows_sys::Win32::System::Threading::CREATE_NO_WINDOW,
             );
         }
-        cmd.status()
+        // Separate a launch failure from errors waiting for a running script.
+        let mut child = cmd.spawn().inspect_err(|_| *failed_create = true)?;
+        child.wait()
     };
-    match start() {
+    #[cfg(windows)]
+    let result = if crate::powershell::script(&cmd) {
+        crate::powershell::launch(&cmd, start)
+    } else {
+        start(&mut cmd, &mut false)
+    };
+    #[cfg(not(windows))]
+    let result = start(&mut cmd, &mut false);
+    match result {
         Ok(st) => crate::proc::status_code(st),
         Err(e) => {
             eprintln!("nohup: {e}");

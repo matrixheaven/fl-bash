@@ -7114,11 +7114,19 @@ fn mapfile(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
             return Ok(1);
         }
     }
-    let normalize = trim && delim == b'\n' && sh.opts.strip_data_cr()
-        && sh.get_str("FLASH_SH_MAPFILE_CRLF").as_deref() == Some("1");
+    let normalize = delim == b'\n' && sh.opts.strip_data_cr() &&
+        ((crate::applets::pipe_text::Mode::for_shell(sh, &[]) == crate::applets::pipe_text::Mode::Text
+            && io.get_fd(fd).is_some_and(|f| crate::shell::is_pipe(f)))
+        || (trim && sh.get_str("FLASH_SH_MAPFILE_CRLF").as_deref() == Some("1")));
     let value = |rec: &[u8]| {
-        let rec = if normalize { rec.strip_suffix(b"\r\n").unwrap_or(rec) } else { rec };
-        let rec = if trim { rec.strip_suffix(&[delim]).unwrap_or(rec) } else { rec };
+        let crlf = normalize && rec.ends_with(b"\r\n");
+        let rec = if crlf { &rec[..rec.len() - 2] }
+            else if trim { rec.strip_suffix(&[delim]).unwrap_or(rec) } else { rec };
+        if crlf && !trim && !rec.contains(&0) {
+            let mut text = crate::shell::encode_raw_bytes(rec);
+            text.push('\n');
+            return text;
+        }
         // Bash stores C strings: a NUL truncates the value, not the input record.
         crate::shell::encode_raw_bytes(rec.split(|&b| b == 0).next().unwrap_or_default())
     };

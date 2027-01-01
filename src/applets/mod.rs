@@ -208,7 +208,10 @@ pub fn env_applet_ctx(name: &str) -> Option<String> {
 pub fn run(args: Vec<String>) -> i32 {
     let strict = std::env::var_os("FLASH_SH_STRICT_PIPE").is_some();
     std::env::remove_var("FLASH_SH_STRICT_PIPE");
-    pipe_text::scoped(strict, || run_inner(args))
+    let mode = if strict { pipe_text::Mode::Strict }
+        else if std::env::var("FLASH_SH_PIPE_TEXT").as_deref() == Ok("legacy") { pipe_text::Mode::Legacy }
+        else { pipe_text::Mode::Text };
+    pipe_text::scoped(mode, || run_inner(args))
 }
 fn run_inner(args: Vec<String>) -> i32 {
     let name = args[0].as_str();

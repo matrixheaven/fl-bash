@@ -313,7 +313,7 @@ pub fn applet_ctx(sh: &Shell, name: &str, temps: &[(String, String)]) -> Option<
 
 /// Try to run `argv` in-process. `None` = fall back to spawning the applet process.
 pub fn try_run(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
-    crate::applets::pipe_text::scoped(sh.opts.strict_line_endings, || try_run_inner(sh, argv, temps, io))
+    crate::applets::pipe_text::scoped(crate::applets::pipe_text::Mode::for_shell(sh, temps), || try_run_inner(sh, argv, temps, io))
 }
 fn try_run_inner(sh: &Shell, argv: &[String], temps: &[(String, String)], io: &Io) -> Option<i32> {
     let args = &argv[1..];
