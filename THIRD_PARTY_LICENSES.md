@@ -12,6 +12,7 @@
 | cpufeatures | 0.3.1 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | crc32fast | 1.5.6 | fsh-tools | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | crypto-common | 0.2.2 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
+| data-encoding | 2.12.0 | fsh-tools | MIT | https://github.com/ia0/data-encoding |
 | digest | 0.11.3 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | ed25519-compact | 2.8.0 | fsh | MIT | https://github.com/jedisct1/rust-ed25519-compact |
 | equivalent | 1.0.3 | fsh | Apache-2.0 OR MIT | https://github.com/indexmap-rs/equivalent |
@@ -35,6 +36,7 @@
 | serde_derive | 1.0.230 | fsh | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | serde_json | 1.0.157 | fsh | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | serde_spanned | 1.1.3 | fsh | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
+| sha1 | 0.11.0 | fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | sha2 | 0.11.1 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | simd-adler32 | 0.3.10 | fsh-tools | MIT | https://github.com/mcountryman/simd-adler32 |
 | syn | 3.0.10 | fsh | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |

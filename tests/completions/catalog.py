@@ -43,9 +43,13 @@ def check(tmp):
                 assert not stopped["candidates"] and stopped["fallback"] == {
                     "paths": "files", "directories": "directories", "never": "none"}[row["files"]], name
         if group == "applets":
-            assert len(set(names)) == len(names) == 71
+            assert len(set(names)) == len(names) == 79
             if tool_list.exists():
-                assert sorted(names) == sorted(tool_list.read_text("utf8").split())
+                legacy = tool_list.read_text("utf8").split()
+                assert len(legacy) == 71
+                groups = json.loads(tool_list.with_name("components.json").read_text("utf8"))
+                delivered = [n for g in groups for n in (legacy if g["commands"] == "tools.txt" else g["commands"])]
+                assert sorted(names) == sorted(delivered)
         print(group, len(names), "entries,", len(rows), "records")
     for good, item, wrong in [
         ("git checkout --ou", "--ours", "git status --ou"),

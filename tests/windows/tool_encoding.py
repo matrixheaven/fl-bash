@@ -104,8 +104,12 @@ def cases(exe, tools, root, env, language, all_tools):
         )
         with index.open(encoding="utf-8", newline="") as stream:
             names = {row["entry"] for row in csv.DictReader(stream)}
-        installed = {p.stem for p in tools.glob("*.exe") if p.stem != "fsh-tools"}
-        assert names == installed and len(names) == 71, names ^ installed
+        installed = {p.stem for p in tools.glob("*.exe") if not p.stem.startswith("fsh-")}
+        assert len(names) == 71 and names <= installed, names - installed
+        listing = tools.parent / "commands.txt"
+        if listing.exists():
+            names = set(listing.read_text("ascii").split())
+        assert names == installed, names ^ installed
         for name in sorted(names):
             _, page = help_page(name, "--help")
             checks.append((shell + [name + " --help"], 0, page))
@@ -233,7 +237,7 @@ if __name__ == "__main__":
         parser.add_argument(
             "--all-tools",
             action="store_true",
-            help="check all 71 help pages in both languages",
+            help="check all installed help pages in both languages",
         )
         args = parser.parse_args()
         shell = args.shell.resolve(strict=True)

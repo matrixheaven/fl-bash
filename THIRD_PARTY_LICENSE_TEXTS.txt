@@ -1,5 +1,5 @@
 Third-party licenses for fsh, fsh-tools
-45 registry packages, including build and target-specific dependencies.
+47 registry packages, including build and target-specific dependencies.
 
 Upstream sources by crate, version and consuming project
 adler2 2.0.1 [fsh-tools] https://github.com/oyvindln/adler2
@@ -9,6 +9,7 @@ cfg-if 1.0.5 [fsh, fsh-tools] https://github.com/rust-lang/cfg-if
 cpufeatures 0.3.1 [fsh, fsh-tools] https://github.com/RustCrypto/utils
 crc32fast 1.5.6 [fsh-tools] https://github.com/srijs/rust-crc32fast
 crypto-common 0.2.2 [fsh, fsh-tools] https://github.com/RustCrypto/traits
+data-encoding 2.12.0 [fsh-tools] https://github.com/ia0/data-encoding
 digest 0.11.3 [fsh, fsh-tools] https://github.com/RustCrypto/traits
 ed25519-compact 2.8.0 [fsh] https://github.com/jedisct1/rust-ed25519-compact
 equivalent 1.0.3 [fsh] https://github.com/indexmap-rs/equivalent
@@ -32,6 +33,7 @@ serde_core 1.0.230 [fsh] https://github.com/serde-rs/serde
 serde_derive 1.0.230 [fsh] https://github.com/serde-rs/serde
 serde_json 1.0.157 [fsh] https://github.com/serde-rs/json
 serde_spanned 1.1.3 [fsh] https://github.com/toml-rs/toml
+sha1 0.11.0 [fsh-tools] https://github.com/RustCrypto/hashes
 sha2 0.11.1 [fsh, fsh-tools] https://github.com/RustCrypto/hashes
 simd-adler32 0.3.10 [fsh-tools] https://github.com/mcountryman/simd-adler32
 syn 3.0.10 [fsh] https://github.com/dtolnay/syn
@@ -240,6 +242,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+==============================================================================
+Used by: data-encoding 2.12.0
+------------------------------------------------------------------------------
+The MIT License (MIT)
+
+Copyright (c) 2015 Julien Cretin
+Copyright (c) 2017 Google Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ==============================================================================
 Used by: digest 0.11.3
@@ -471,7 +499,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-Used by: md-5 0.11.0, sha2 0.11.1
+Used by: md-5 0.11.0, sha1 0.11.0, sha2 0.11.1
 ------------------------------------------------------------------------------
 Copyright (c) 2016-2026 The RustCrypto Project Developers
 Copyright (c) 2016 Artyom Pavlov

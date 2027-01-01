@@ -516,6 +516,7 @@ impl Checker {
             // Pure inspection commands with no file-writing flags
             "cat" | "head" | "tail" | "wc" | "ls" | "stat" | "paste" | "comm" | "join" | "tac"
             | "rev" | "seq" | "basename" | "dirname" | "realpath" | "readlink" | "md5sum"
+            | "base32" | "cksum" | "sha1sum" | "sha512sum" | "unexpand" | "csplit" | "numfmt" | "truncate"
             | "sha256sum" | "du" | "nproc" | "uname" | "whoami" | "id" | "cmp" | "diff"
             | "od" | "grep" | "egrep" | "fgrep" => {}
             // Inspection commands that in some implementations accept -o / --output

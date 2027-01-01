@@ -190,11 +190,27 @@ fn compatible(image: &Path) -> bool {
 }
 
 pub(crate) fn tool(file: &Path) -> bool {
-    let image = file.with_file_name(if cfg!(windows) {
-        "fsh-tools.exe"
-    } else {
-        "fsh-tools"
-    });
+    let stem = file
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_ascii_lowercase();
+    let payload = match stem.as_str() {
+        "base32" | "cksum" | "sha1sum" | "sha512sum" => "fsh-checks",
+        "numfmt" | "unexpand" | "csplit" => "fsh-text",
+        "truncate" => {
+            #[cfg(windows)]
+            return local(file).is_some() && compatible(file);
+            #[cfg(not(windows))]
+            return file.parent().and_then(Path::parent).is_some_and(|d| {
+                d.join("commands.txt").is_file() && d.join("fsh").is_file()
+            });
+        }
+        _ => "fsh-tools",
+    };
+    let image = file
+        .with_file_name(payload)
+        .with_extension(std::env::consts::EXE_EXTENSION);
     if local(&image).is_none() || !crate::runtime::files::same_file_id(file, &image, false, false) {
         return false;
     }

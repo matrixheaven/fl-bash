@@ -5,7 +5,7 @@
 
 **简体中文** | [English](./README.en.md)
 
-面向 Windows 的 Rust Bash 兼容 Shell，支持交互、脚本、CLI 和单帧 standby。核心单文件运行，71 个外部工具可按需安装。切换 awk 或 jq 只需调整 PATH。
+面向 Windows 的 Rust Bash 兼容 Shell，支持交互、脚本、CLI 和单帧 standby。核心单文件运行，可选装 79 个外部命令，默认安装原有 71 项。切换 awk 或 jq 只需调整 PATH。
 
 | 你要找什么 | 对应版本和入口 |
 |---|---|
@@ -35,7 +35,7 @@ Copy-Item target/release/flash-sh.exe target/release/fsh.exe
 
 ### Windows 安装包
 
-按[构建与迁移说明](docs/SETUP.md)生成 setup.exe。默认全选，也可以只装 Shell。安装包会注册到 Windows「已安装的应用」，安装目录内还有独立的 uninstall.exe。早期版本需单独迁移。
+按[构建与迁移说明](docs/SETUP.md)生成 setup.exe。默认选中原有 71 项。可加选编码校验、文本处理和 truncate，也可以只装 Shell。升级会保留上次选择。安装包会注册到 Windows「已安装的应用」，安装目录内还有独立的 uninstall.exe。早期版本需单独迁移。
 
 Shell 内建用 `help cd` 查询。外部命令按 PATH 顺序查找，用 `type -a awk` 检查来源，执行 `awk --help` 查看实际实现。将自己的工具目录放在 fsh 的 bin 前即可优先使用。空 PATH 下不再自动提供外部工具。
 

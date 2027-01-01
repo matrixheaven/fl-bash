@@ -1,6 +1,8 @@
 Unicode true
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+; NSIS sums temporary extraction sizes. Show the unique tool bytes instead.
+SpaceTexts none
 !include MUI2.nsh
 !include FileFunc.nsh
 !include LogicLib.nsh
@@ -22,31 +24,58 @@ InstallDirRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\fsh" 
 Var selected
 Var mode
 Var params
-Var want
+Var list
+Var prevDir
+Var total
+Var bundle
+!include Sections.nsh
 !define MUI_COMPONENTSPAGE_NODESC
 !define MUI_COMPONENTSPAGE_TEXT_TOP "$(pick)"
-!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
+!define MUI_PAGE_CUSTOMFUNCTION_PRE RestoreSelection
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShowSize
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 !insertmacro MUI_LANGUAGE "SimpChinese"
-LangString pick ${LANG_ENGLISH} "Select optional commands or choose Shell only. Commands share one image via NTFS hard links. Reopen your terminal after setup."
-LangString pick ${LANG_SIMPCHINESE} "勾选需要的工具，选择「仅 Shell」可全部取消。工具通过 NTFS 硬链接共用一个程序。安装后请重新打开终端。"
+LangString pick ${LANG_ENGLISH} "fsh-tools ${FSH_VERSION}   Setup $bundle B   Offline (0 B)$\r$\nSelected tools $total B. Shared files counted once. * = also on PATH."
+LangString pick ${LANG_SIMPCHINESE} "fsh-tools ${FSH_VERSION}   安装包 $bundle 字节   离线（下载 0 字节）$\r$\n工具共 $total 字节，共享文件计一次。* 表示 PATH 已有同名命令。"
+LangString group_fsh_tools ${LANG_ENGLISH} "Original tools"
+LangString group_fsh_tools ${LANG_SIMPCHINESE} "原有工具"
+LangString group_fsh_checks ${LANG_ENGLISH} "Encoding and checksums"
+LangString group_fsh_checks ${LANG_SIMPCHINESE} "编码与校验"
+LangString group_fsh_text ${LANG_ENGLISH} "Text and splitting"
+LangString group_fsh_text ${LANG_SIMPCHINESE} "数值、制表与切分"
+LangString group_truncate ${LANG_ENGLISH} "File size (truncate)"
+LangString group_truncate ${LANG_SIMPCHINESE} "调整文件长度 (truncate)"
+LangString standard ${LANG_ENGLISH} "Original tools"
+LangString standard ${LANG_SIMPCHINESE} "原有工具"
 LangString allTools ${LANG_ENGLISH} "Shell and all tools"
 LangString allTools ${LANG_SIMPCHINESE} "Shell 和全部工具"
 LangString shellOnly ${LANG_ENGLISH} "Shell only"
 LangString shellOnly ${LANG_SIMPCHINESE} "仅 Shell"
 LangString fail ${LANG_ENGLISH} "Close running programs and check the installation directory."
 LangString fail ${LANG_SIMPCHINESE} "未能完成操作。请关闭正在使用的程序并检查安装目录。"
-InstType "$(allTools)"
+InstType "$(standard)"
 InstType "$(shellOnly)"
+InstType "$(allTools)"
 
 Section "fsh.exe"
-  SectionIn 1 2 RO
-  StrCpy $selected ","
+  SectionIn 1 2 3 RO
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  ClearErrors
+  FileOpen $list "$PLUGINSDIR\selected.txt" w
+  ${If} ${Errors}
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
   StrCpy $mode "user"
+  StrCpy $selected "page"
+  IfSilent 0 +2
+    StrCpy $selected "auto"
   ${GetParameters} $params
   ClearErrors
   ${GetOptions} $params "/PORTABLE" $0
@@ -54,25 +83,24 @@ Section "fsh.exe"
     StrCpy $mode "portable"
   ${EndIf}
   ClearErrors
-  ${GetOptions} $params "/TOOLS=" $want
+  ${GetOptions} $params "/TOOLS=" $0
   ${IfNot} ${Errors}
-    ${If} $want == ""
-      SetErrorLevel 1
-      Abort
+    StrCpy $selected "=$0"
+    ${If} $0 == "none"
+    ${OrIf} $0 == "all"
+      StrCpy $selected $0
     ${EndIf}
-    ${If} $want != "none"
-      StrCpy $selected ",$want,"
-    ${EndIf}
-  ${Else}
-    StrCpy $want ""
   ${EndIf}
 SectionEnd
 
-!macro Tool tool
-Section "${tool}"
-  SectionIn 1
-  ${If} $want == ""
-    StrCpy $selected "$selected${tool},"
+!macro Tool tool preset
+Section "${tool}" sec_${tool}
+  SectionIn ${preset}
+  ClearErrors
+  FileWrite $list "${tool}$\r$\n"
+  ${If} ${Errors}
+    SetErrorLevel 1
+    Abort
   ${EndIf}
 SectionEnd
 !macroend
@@ -81,6 +109,7 @@ SectionEnd
 !macro Run action
   File Install.exe
   File tools.txt
+  File payloads.txt
   nsExec::ExecToStack '"$PLUGINSDIR\Install.exe" ${action} "$INSTDIR" "$selected" "$mode"'
   Pop $0
   Pop $1
@@ -92,16 +121,63 @@ SectionEnd
   ${EndIf}
 !macroend
 
-Section -Install
+!macro RestoreTool tool
+  SearchPath $0 "${tool}.exe"
+  ${If} $0 != ""
+    SectionSetText ${sec_${tool}} "${tool} *"
+  ${EndIf}
+  ${If} ${FileExists} "$INSTDIR\.fsh-install"
+    ReadINIStr $0 "$PLUGINSDIR\previous.ini" tools "${tool}"
+    ${If} $0 == "1"
+      !insertmacro SelectSection ${sec_${tool}}
+    ${Else}
+      !insertmacro UnselectSection ${sec_${tool}}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+Function RestoreSelection
+  ${If} $prevDir == $INSTDIR
+    Return
+  ${EndIf}
+  SetCurInstType 0
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
+  ${If} ${FileExists} "$INSTDIR\.fsh-install"
+    !insertmacro Run preview
+  ${EndIf}
+  StrCpy $prevDir $INSTDIR
+  !include restore.nsh
+  FileOpen $0 "$EXEPATH" r
+  FileSeek $0 0 END $bundle
+  FileClose $0
+FunctionEnd
+
+!macro CountTool tool bytes
+  ${If} $1 == 0
+  ${AndIf} ${SectionIsSelected} ${sec_${tool}}
+    IntOp $total $total + ${bytes}
+    StrCpy $1 1
+  ${EndIf}
+!macroend
+Function ShowSize
+  StrCpy $total 0
+  !include sizes.nsh
+  GetDlgItem $0 $mui.ComponentsPage 1006
+  SendMessage $0 ${WM_SETTEXT} 0 "STR:$(pick)"
+FunctionEnd
+Function .onSelChange
+  Call ShowSize
+FunctionEnd
+
+Section -Install
+  FileClose $list
   File fsh.exe
   File LICENSE
   File NOTICE
   File THIRD_PARTY_LICENSE_TEXTS.txt
-  ${If} $selected != ","
-    File fsh-tools.exe
-  ${EndIf}
+  File SOURCES.txt
+  !include extract.nsh
   WriteUninstaller "$PLUGINSDIR\uninstall.exe"
   !insertmacro Run install
 SectionEnd

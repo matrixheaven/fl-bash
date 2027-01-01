@@ -27,6 +27,9 @@ fn known() -> Vec<PathBuf> {
 
 fn hint(name: &str) -> &'static str {
     match name {
+        "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate" => tr(
+            "重新运行 setup.exe 勾选此命令，或将自己的程序目录加入 PATH。",
+            "Select this command in setup.exe or add your own program directory to PATH."),
         "df" if cfg!(windows) => "PowerShell  Get-PSDrive -PSProvider FileSystem",
         "ps" if cfg!(windows) => "PowerShell  Get-Process",
         "free" if cfg!(windows) => "PowerShell  Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,TotalVisibleMemorySize",

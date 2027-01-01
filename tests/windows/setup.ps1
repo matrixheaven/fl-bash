@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([string]$MakeNSIS = "makensis.exe")
+param([string]$MakeNSIS = "makensis.exe", [string]$PreviousSetup)
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
@@ -27,6 +27,23 @@ $initial = '%USERPROFILE%\my tools;C:\other'
 New-ItemProperty "$key\Environment" -Name Path -Value $initial -PropertyType ExpandString | Out-Null
 $oldPath = $env:PATH
 try {
+    # Exercise the actual helper with a valid 950-character list and a
+    # 951-character list. The UI passes a file, independent of this legacy limit.
+    $boundary = "$stage\boundary"
+    New-Item -ItemType Directory $boundary | Out-Null
+    Copy-Item "$stage\Install.exe" $boundary
+    $fixture = @(0..94 | ForEach-Object { 't{0:d8}' -f $_ })
+    foreach ($length in 950,951) {
+        $fixture[-1] += 'x'
+        $value = $fixture -join ','
+        Assert-Result ($value.Length -eq $length) 'invalid boundary fixture'
+        $fixture | ForEach-Object { "$_|fsh-tools|unused" } | Set-Content "$boundary\payloads.txt" -Encoding ascii
+        $probe = Start-Process "$boundary\Install.exe" -ArgumentList ('install "' + $boundary + '\root" =' + $value + ' portable') -WindowStyle Hidden -Wait -PassThru -RedirectStandardOutput "$boundary\result"
+        $message = Get-Content "$boundary\result" -Raw
+        # At exactly 950 the validated list reaches staging (no fsh.exe in this fixture).
+        Assert-Result ($probe.ExitCode -eq 1 -and (($length -eq 950 -and $message.Contains('fsh.exe')) -or
+            ($length -eq 951 -and $message.Contains('Invalid selection')))) "selection boundary $length $message"
+    }
     Invoke-Setup
     foreach ($file in 'NOTICE','THIRD_PARTY_LICENSE_TEXTS.txt') {
         Assert-Result ((Get-FileHash "$dir\$file").Hash -eq (Get-FileHash "$repo\$file").Hash) "incorrect installed $file"
@@ -71,14 +88,42 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     try { Invoke-Setup '/TOOLS=none' 1 } finally { $stream.Dispose() }
     Assert-Result ((Get-FileHash "$dir\fsh.exe").Hash -eq $before.Hash -and
         (& "$repo\packaging\Get-Selection.ps1" $dir) -eq $choice) 'rollback after locked file'
+    Invoke-Setup
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -eq $choice) 'lost upgrade selection'
+    foreach ($failure in 'full','interrupt') {
+        $env:FSH_SETUP_TEST = $failure
+        try { Invoke-Setup '/TOOLS=all' 1 } finally { Remove-Item Env:\FSH_SETUP_TEST }
+        Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -eq $choice -and
+            (Test-Path "$dir\bin\sed.exe") -and !(Test-Path "$dir\bin\truncate.exe") -and
+            (Read-TestPath) -ceq "$initial;$dir;$dir\bin") "failed rollback $failure"
+    }
+    Invoke-Setup '/TOOLS=all'
+    $delivered = @(Get-Content "$stage\payloads.txt" | ForEach-Object { $_.Split('|')[0] })
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq (($delivered | Sort-Object) -join ',')) 'export all'
+    foreach ($tool in $delivered) {
+        $help = & "$dir\bin\$tool.exe" --help
+        Assert-Result ($help[0] -like "Usage: $tool*") "missing help $tool"
+        Assert-Result (Select-String -SimpleMatch "$tool | " -Path "$dir\SOURCES.txt" -Quiet) "missing source $tool"
+    }
+    Invoke-Setup '/TOOLS=gawk'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 2 -and !(Test-Path "$dir\bin\awk.exe")) 'alias only'
+    Invoke-Setup '/TOOLS=sha1sum,base32,truncate'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
+        (Get-Item "$dir\bin\base32.exe").LinkType -eq 'HardLink') 'shared vs standalone'
+    Invoke-Setup '/TOOLS=base32'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 2) 'shared dependency lost'
+    Invoke-Setup '/TOOLS=truncate'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 1) 'last link retained'
     Invoke-Setup '/TOOLS=unknown' 1
+    Invoke-Setup ('/TOOLS=' + ('x'*950)) 1
+    Invoke-Setup ('/TOOLS=' + ('x'*951)) 1
     Invoke-Setup '/TOOLS=awk,awk' 1
     Invoke-Setup '/TOOLS=none'
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -eq 'none') 'export core only'
     Invoke-Setup "/TOOLS=$choice"
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 3) 'import selection'
     Set-Content "$dir\bin\jq.exe" 'foreign'
-    Invoke-Setup '' 1
+    Invoke-Setup '/TOOLS=jq' 1
     Assert-Result ((Get-Content "$dir\bin\jq.exe") -eq 'foreign') 'overwrote foreign file'
     Invoke-Setup '/TOOLS=none'
     Assert-Result ((Read-TestPath) -ceq "$initial;$dir") 'stale tool directory'
@@ -101,7 +146,21 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Invoke-Setup '/TOOLS=awk'
     Invoke-Uninstall
     Assert-Result ((Test-Path "$dir\bin") -and $null -eq (Read-TestPath)) 'preexisting bin or missing PATH'
-    Write-Output "Passed $($names.Count) commands, nested execution, setup, changes and uninstall"
+    if ($PreviousSetup) {
+        $dir = "$stage\legacy"
+        $p = Start-Process -FilePath $PreviousSetup -ArgumentList "/S /PORTABLE /TOOLS=gawk,sed /D=$dir" -WindowStyle Hidden -Wait -PassThru
+        Assert-Result ($p.ExitCode -eq 0) "previous setup failed"
+        Invoke-Setup '/PORTABLE'
+        Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -eq 'gawk,sed') 'previous version selection lost'
+        Invoke-Setup '/PORTABLE /TOOLS=all'
+        Invoke-Uninstall
+        Assert-Result (!(Test-Path $dir)) 'portable leftovers'
+        $p = Start-Process -FilePath $PreviousSetup -ArgumentList "/S /PORTABLE /TOOLS=gawk,sed /D=$dir" -WindowStyle Hidden -Wait -PassThru
+        Assert-Result ($p.ExitCode -eq 0) 'downgrade failed'
+        Invoke-Uninstall
+        Write-Output "Portable upgrade and clean downgrade passed"
+    }
+    Write-Output "Passed $($names.Count) defaults, $($delivered.Count) delivered, nested execution, setup, changes and uninstall"
 } finally {
     $env:PATH = $oldPath
     foreach ($sub in @('\Environment','\Apps','')) {

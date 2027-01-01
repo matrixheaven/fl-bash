@@ -2,13 +2,15 @@
 
 运行本地构建的 `target\release\setup.exe`。默认目录为 `%LOCALAPPDATA%\Programs\fsh`。请使用支持硬链接的本地 NTFS 卷。安装与卸载需要 Windows .NET Framework 4.x。运行 Shell 无需 Rust、Python 或 Git Bash。
 
-默认全选。取消单个勾选可去掉该入口，选择「仅 Shell」可跳过整个工具镜像。重跑安装器时请重新确认选择，默认仍为全选。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
+首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 79 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
 
 ~~~text
 fsh/
   fsh.exe
   uninstall.exe
   .fsh-install
+  commands.txt
+  SOURCES.txt
   bin/
     fsh-tools.exe
     awk.exe
@@ -16,7 +18,16 @@ fsh/
     ...
 ~~~
 
-工具入口是同一镜像的硬链接。选一个和全选占用相同的程序数据空间。不要原地覆盖某个工具。将自己的程序放在单独目录并调整 PATH。awk system()、sed e、find -exec、xargs 等操作需要上一级的配套 fsh.exe。
+安装包包含全部离线文件，选择影响最终安装体积。组件页上方分别显示安装包字节数、联网下载量（0）和选中工具的程序字节数。每组第一个入口增加整份程序，组内其他入口只增加硬链接和清单记录。取消最后一个入口会移除该组程序。临时解压和升级备份需要额外空间。实际分配还受文件系统簇和压缩影响。
+
+| 选择 | 入口 | 文件 |
+|---|---|---|
+| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/b49e49e25e0e247cce8b64b2c9c38e7a3037ce20/tools.txt) | fsh-tools.exe |
+| 编码与校验 | base32、cksum、sha1sum、sha512sum | fsh-checks.exe |
+| 数值、制表与切分 | numfmt、unexpand、csplit | fsh-text.exe |
+| 调整文件长度 | truncate | 独立 truncate.exe |
+
+不要原地覆盖某个工具。将自己的程序放在单独目录并调整 PATH。awk system()、sed e、find -exec、xargs 等操作需要上一级的配套 fsh.exe。
 
 ~~~powershell
 Get-Command fsh -All
@@ -36,7 +47,7 @@ awk --help
 
 ## 工具来源和许可
 
-安装目录中的 `NOTICE` 列出 fsh、fsh-tools 和原项目。新版 `THIRD_PARTY_LICENSE_TEXTS.txt` 可按 crate 名查看版本、使用方、上游地址、版权和许可正文，包含构建和其他平台依赖。旧安装包可对照相应源码版本的 [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)。[候选项目和性能复测](compat/tools-windows-v2.7.md)另列，候选不随安装包分发。
+`commands.txt` 每行列一个已选入口。`SOURCES.txt` 记录整个安装包的提供者、源码提交、许可、入口与程序文件、SHA-256 和使用的库。可用 `Select-String -Path .\SOURCES.txt -Pattern "^base32 "` 查询。安装目录中的 `NOTICE` 列出 fsh、fsh-tools 和原项目。新版 `THIRD_PARTY_LICENSE_TEXTS.txt` 可按 crate 名查看版本、使用方、上游地址、版权和许可正文，包含构建和其他平台依赖。旧安装包可对照相应源码版本的 [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md)。[候选项目和性能复测](compat/tools-windows-v2.7.md)另列，候选不随安装包分发。
 
 ## 中文显示
 
@@ -48,10 +59,11 @@ fsh 和配套工具向 Windows 控制台输出中文时使用 Unicode，无需�
 
 关闭运行中的 Shell 和工具，从 Windows 设置 → 应用 → 已安装的应用 → fsh → 卸载，或直接运行安装目录中的 `uninstall.exe`。保留 `.fsh-install` 直到卸载完成。卸载会核对文件摘要，保留用户编辑或新增的文件及已有 PATH 项。历史、启动配置和补全包独立保留。文件占用时请关闭相关进程再重试。
 
-静默安装用大写 `/S`，目录参数放在最后。便携模式不写应用注册项和用户 PATH，直接运行目录中的卸载器即可。两种模式请使用不同目录。
+省略 `/TOOLS=` 时沿用已有选择。`all` 全选，`none` 只装 Shell，逗号列表是完整替换，最多 950 个字符。图形选择页通过临时文件传递，避免把每个名称拼进 NSIS 字符串。静默安装用大写 `/S`，目录参数放在最后。便携模式不写应用注册项和用户 PATH，直接运行目录中的卸载器即可。两种模式请使用不同目录。
 
 ~~~powershell
-Start-Process .\setup.exe -Wait -ArgumentList '/S /TOOLS=awk,sed,jq'
+Start-Process .\setup.exe -Wait -ArgumentList '/S /TOOLS=awk,sed,jq,base32,truncate'
+Start-Process .\setup.exe -Wait -ArgumentList '/S /TOOLS=all'
 Start-Process .\setup.exe -Wait -ArgumentList '/S /PORTABLE /TOOLS=none /D=C:\Sandbox\fsh'
 Start-Process C:\Sandbox\fsh\uninstall.exe -Wait -ArgumentList '/S'
 ~~~
@@ -74,7 +86,7 @@ $setup = Start-Process .\setup.exe -ArgumentList "/S /PORTABLE /TOOLS=$choice /D
 if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 ~~~
 
-便携模式由调用方设置当前进程的 PATH。普通安装去掉 `/PORTABLE` 并使用独立目录。升级和降级须保持原来的模式。老版不认识新增命令时，请根据老版清单重新选择。工具名和补全包是两份独立清单，后者见[离线恢复](../completions/PACKAGES.md)。若卸载器受损，保留清单和用户文件，先在备份目录用同构建安装器验证修复。不要直接删除整个 bin。
+便携模式由调用方设置当前进程的 PATH。普通安装去掉 `/PORTABLE` 并使用独立目录。升级和降级须保持原来的模式。降至旧版前先导出选择并备份用户文件。旧安装器不认识新清单，请先用当前目录的 `uninstall.exe` 卸载，再用已备份的旧安装器复装，只传旧版支持的名称。如果原来仅选择新增工具，旧版用 `/TOOLS=none`。请勿用旧安装器覆盖新清单。工具名和补全包是两份独立清单，后者见[离线恢复](../completions/PACKAGES.md)。若卸载器受损，保留清单和用户文件，先在备份目录用同构建安装器验证修复。不要直接删除整个 bin。
 
 ## 开发与复跑
 
@@ -82,7 +94,7 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout 9f7007bac7488f0bf9917184bb31d5c73534344a
+git -C ../fsh-tools checkout b49e49e25e0e247cce8b64b2c9c38e7a3037ce20
 python -B -X utf8 packaging/licenses.py --check
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
@@ -93,6 +105,11 @@ cargo test --locked -j 2 --bin flash-sh --test compat_regressions --test applets
 python ../fsh-tools/build.py --test
 python tests/jq/run.py target/release/flash-sh.exe --expected-only
 python tests/windows/interop_v23.py target/release/flash-sh.exe
+# 含可选工具的独立测试目录，不影响上面的 71 项基线
+python ../fsh-tools/build.py --all-tools --stage-shell target/release/flash-sh.exe
+python ../fsh-tools/tests/optional28.py "C:/Program Files/Git/usr/bin"
+python -B tests/windows/components28.py
+python -B tests/windows/tool_encoding.py ../fsh-tools/target/test-all/fsh.exe --bin ../fsh-tools/target/test-all/bin --all-tools
 # 独立 ConPTY 中分别使用 CP936 和 CP65001，核对中英文帮助、交互输出、错误及重定向
 python -B -X utf8 tests/windows/tool_encoding.py ../fsh-tools/target/test-install/fsh.exe --all-tools
 ~~~

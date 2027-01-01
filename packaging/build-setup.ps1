@@ -46,29 +46,33 @@ if (!$SkipBuild) {
     cargo build --manifest-path "$root\Cargo.toml" --locked --release -j 2
     python -X utf8 "$Tools\build.py"
 }
-foreach ($image in @("$root\target\release\flash-sh.exe", "$Tools\target\fsh-tools.exe")) {
+python -X utf8 "$PSScriptRoot\licenses.py" --tools $Tools --check
+$images = @(Get-Content "$Tools\components.json" -Raw | ConvertFrom-Json | ForEach-Object {
+    if ($_.payload -cnotmatch '^[a-z][a-z0-9-]*$') { throw 'Invalid payload name' }
+    "$Tools\target\$($_.payload).exe"
+})
+foreach ($image in @("$root\target\release\flash-sh.exe") + $images) {
     $meta = (Get-Item -LiteralPath $image).VersionInfo
     if ($meta.ProductVersion -cne $version -or $meta.FileVersionRaw.ToString() -ne $numeric) {
         throw "Rebuild $image before packaging. Expected $version / $numeric"
     }
 }
 Copy-Item "$root\target\release\flash-sh.exe" "$stage\fsh.exe"
-Copy-Item "$Tools\target\fsh-tools.exe","$Tools\tools.txt","$PSScriptRoot\setup.nsi" $stage
+Copy-Item -LiteralPath $images -Destination $stage
+Copy-Item "$Tools\tools.txt","$PSScriptRoot\setup.nsi" $stage
 Copy-Item "$root\LICENSE","$root\NOTICE","$root\THIRD_PARTY_LICENSE_TEXTS.txt" $stage
-$names = Get-Content "$stage\tools.txt"
-if (!$names -or ($names -cnotmatch '^[a-z0-9]+$') -or ($names -join ',').Length -gt 950) {
-    throw 'Invalid tools.txt'
-}
-$names | ForEach-Object { "!insertmacro Tool $_" } | Set-Content "$stage\commands.nsh" -Encoding ascii
 (Get-Content "$PSScriptRoot\Install.cs" -Raw).Replace('APPID',"$SandboxId") |
     Set-Content "$stage\Install.cs" -Encoding utf8BOM
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize @compiler "/out:$stage\Install.exe" "$stage\Install.cs"
 if ($SigningThumbprint) {
     # Sign private staging copies only, before NSIS embeds them. Keep both
     # Cargo outputs and any existing installer intact if a signing step fails.
-    foreach ($file in 'fsh.exe','fsh-tools.exe','Install.exe') {
+    foreach ($file in @('fsh.exe','Install.exe') + ($images | ForEach-Object { Split-Path $_ -Leaf })) {
         & $SignTool sign /fd SHA256 /sha1 $SigningThumbprint "$stage\$file"
     }
+}
+python -X utf8 "$PSScriptRoot\components.py" $Tools $stage $version
+if ($SigningThumbprint) {
     $candidate = "$stage\setup.exe"
     & $MakeNSIS /V2 /INPUTCHARSET UTF8 @defines "/DOUT=$candidate" "$stage\setup.nsi"
     & $SignTool sign /fd SHA256 /sha1 $SigningThumbprint $candidate

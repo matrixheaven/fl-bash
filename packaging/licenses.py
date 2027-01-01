@@ -52,6 +52,7 @@ def render(root, projects, check):
         filename = {
             "simd-adler32": "LICENSE.md",
             "ed25519-compact": "LICENSE",
+            "data-encoding": "LICENSE",
             "miniz_oxide": "LICENSE-MIT.md",
         }.get(name, "LICENSE-MIT")
         text = (folder / filename).read_text("utf8").strip()

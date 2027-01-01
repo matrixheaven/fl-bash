@@ -636,7 +636,7 @@
   {
     "schema": 1,
     "command": "md5sum",
-    "aliases": ["sha256sum"],
+    "aliases": ["sha256sum", "sha1sum", "sha512sum"],
     "files": "paths",
     "options": [
       "-b",
@@ -1141,5 +1141,11 @@
       {"name": "-h", "description": "显示帮助"}
     ]
   },
-  {"schema": 1, "command": "yes", "files": "never", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]}
+  {"schema": 1, "command": "yes", "files": "never", "options": [{"name": "--help", "description": "显示帮助"}, {"name": "-h", "description": "显示帮助"}]},
+  {"schema": 1, "command": "base32", "options": ["-d", "-i", "-w", "--wrap", "--decode", "--ignore-garbage", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "cksum", "options": ["-a", "--algorithm", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "numfmt", "files": "never", "options": ["--to", "--from", "--round", "--invalid", "--field", "-d", "--delimiter", "-h", "--help"]},
+  {"schema": 1, "command": "unexpand", "options": ["-a", "-t", "--all", "--tabs", "--first-only", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "csplit", "options": ["-f", "-n", "-k", "-s", "-q", "--prefix", "--digits", "--keep-files", "--quiet", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "truncate", "options": ["-c", "-s", "--no-create", "--size", "-h", "--help"], "files": "paths"}
 ]

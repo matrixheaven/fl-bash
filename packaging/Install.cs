@@ -48,13 +48,12 @@ class Install {
         if (root.Length <= 3 || root.Contains(";")) throw new IOException("Invalid directory");
         string bin = Path.Combine(root, "bin"), state = Path.Combine(root, State);
         string source = AppDomain.CurrentDomain.BaseDirectory;
-        string[] known = File.ReadAllLines(Path.Combine(source, "tools.txt"));
-        string[] selected = remove ? new string[0] : args[2].Split(new[]{','}, StringSplitOptions.RemoveEmptyEntries);
-        if (selected.Except(known).Any() || selected.Distinct().Count() != selected.Length) throw new IOException("Unknown command");
-        string[] core = { "fsh.exe", "uninstall.exe", "LICENSE", "NOTICE", "THIRD_PARTY_LICENSE_TEXTS.txt" };
-        string image = @"bin\fsh-tools.exe";
-        var allowed = new HashSet<string>(core.Concat(known.Select(n => @"bin\" + n + ".exe")));
-        allowed.Add(image);
+        var rows = File.ReadAllLines(Path.Combine(source,"payloads.txt")).Select(line => line.Split('|')).ToArray();
+        var payload = rows.ToDictionary(r => r[0], r => r[1]);
+        var digest = rows.ToDictionary(r => r[0], r => r[2]);
+        string[] known = payload.Keys.ToArray();
+        string[] core = { "fsh.exe", "uninstall.exe", "LICENSE", "NOTICE", "THIRD_PARTY_LICENSE_TEXTS.txt", "SOURCES.txt", "commands.txt" };
+        var allowed = new HashSet<string>(core.Concat(known.Concat(payload.Values).Select(n => @"bin\" + n + ".exe")));
         var old = new Dictionary<string,string>();
         CheckDirectory(root);
         CheckDirectory(bin);
@@ -71,6 +70,23 @@ class Install {
                 old.Add(fields[0], fields[1]);
             }
         }
+        var previous = known.Where(n => old.ContainsKey(@"bin\" + n + ".exe")).ToArray();
+        if (args[0] == "preview") {
+            File.WriteAllLines(Path.Combine(source,"previous.ini"),
+                new[]{"[tools]"}.Concat(previous.Select(n => n+"=1")));
+            return;
+        }
+        string[] selected;
+        if (remove || args[2] == "none") selected = new string[0];
+        else if (args[2] == "auto") selected = managed ? previous : File.ReadAllLines(Path.Combine(source,"tools.txt"));
+        else if (args[2] == "page") selected = File.ReadAllLines(Path.Combine(source,"selected.txt"));
+        else if (args[2] == "all") selected = known;
+        else {
+            if (args[2].Length > 951 || !args[2].StartsWith("=")) throw new IOException("Invalid selection");
+            selected = args[2].Substring(1).Split(',');
+        }
+        if (selected.Except(known).Any() || selected.Distinct().Count() != selected.Length) throw new IOException("Unknown command");
+        var images = selected.Select(n => payload[n]).Distinct().ToArray();
         bool portable = remove ? flags.Contains("portable") : args[3] == "portable";
         if (managed && portable != flags.Contains("portable")) throw new IOException("Installation mode mismatch");
         string location = (string)Registry.GetValue(@"HKEY_CURRENT_USER\" + Apps, "InstallLocation", null);
@@ -79,7 +95,7 @@ class Install {
         var next = new List<string>();
         if (!remove) {
             next.AddRange(core);
-            if (selected.Length > 0) next.Add(image);
+            next.AddRange(images.Except(selected).Select(n => @"bin\" + n + ".exe"));
             next.AddRange(selected.Select(n => @"bin\" + n + ".exe"));
         }
         var owned = new List<string>();
@@ -102,13 +118,24 @@ class Install {
         bool success = false;
         try {
             if (!remove) {
-                foreach (string name in core) File.Copy(Path.Combine(source,name), Path.Combine(stage,name));
+                foreach (string name in core)
+                    if (name != "commands.txt") File.Copy(Path.Combine(source,name), Path.Combine(stage,name));
+                File.WriteAllLines(Path.Combine(stage,"commands.txt"),selected);
                 if (selected.Length > 0) {
-                    string payload = Path.Combine(stage,image);
-                    File.Copy(Path.Combine(source,"fsh-tools.exe"), payload);
-                    foreach (string name in selected)
-                        if (!CreateHardLink(Path.Combine(stage,"bin",name+".exe"),payload,IntPtr.Zero))
-                            throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                    foreach (string image in images) {
+                        string dest = Path.Combine(stage,"bin",image+".exe");
+                        File.Copy(Path.Combine(source,image+".exe"),dest);
+                        string actual = Hash(dest).Replace("-","").ToLowerInvariant();
+                        foreach (string name in selected.Where(n => payload[n] == image)) {
+                            if (actual != digest[name]) throw new IOException("Unexpected digest: " + image);
+                            if (name != image && !CreateHardLink(Path.Combine(stage,"bin",name+".exe"),dest,IntPtr.Zero))
+                                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                        }
+                    }
+#if SANDBOX
+                    if (Environment.GetEnvironmentVariable("FSH_SETUP_TEST") == "full")
+                        throw new IOException("Insufficient space", unchecked((int)0x80070070));
+#endif
                     Directory.CreateDirectory(bin);
                 }
             }
@@ -144,6 +171,10 @@ class Install {
                 foreach (string name in next) {
                     File.Move(Path.Combine(stage,name),Path.Combine(root,name));
                     added.Add(name);
+#if SANDBOX
+                    if (Environment.GetEnvironmentVariable("FSH_SETUP_TEST") == "interrupt")
+                        throw new OperationCanceledException();
+#endif
                 }
                 if (!portable) {
                     string updated = string.Join(";",paths);

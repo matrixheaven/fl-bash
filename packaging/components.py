@@ -1,0 +1,153 @@
+"""Validate the offline bill of materials and generate the NSIS component table."""
+
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def validate_asset(row, base):
+    """Only reviewed inputs can be listed, including non-Cargo redistribution."""
+    required = (
+        "owner",
+        "url",
+        "revision",
+        "license",
+        "notice",
+        "changes",
+        "source",
+        "path",
+        "sha256",
+        "distribution",
+    )
+    if not all(isinstance(row.get(k), str) and row[k].strip() for k in required):
+        raise ValueError("missing attribution or source terms")
+    if row["kind"] not in {"port", "data", "binary", "native"}:
+        raise ValueError("unknown asset class")
+    for key in ("notice", "path"):
+        p = (base / row[key]).resolve(strict=True)
+        if not p.is_relative_to(base.resolve()) or not p.is_file():
+            raise ValueError("unexpected asset location")
+    if not (base / row["notice"]).read_text("utf8").strip():
+        raise ValueError("empty notice")
+    if sha(base / row["path"]) != row["sha256"]:
+        raise ValueError("asset digest mismatch")
+
+
+def inventory(tools):
+    groups = json.loads((tools / "components.json").read_text("utf8"))
+    names = set()
+    images = set()
+    for g in groups:
+        image = g["payload"]
+        if not re.fullmatch("[a-z][a-z0-9-]*", image) or image in images:
+            raise ValueError("invalid payload")
+        images.add(image)
+        if g["commands"] == "tools.txt":
+            g["commands"] = (tools / "tools.txt").read_text("ascii").split()
+        if g["kind"] == "standalone":
+            if g["commands"] != [image]:
+                raise ValueError("standalone name mismatch")
+        elif g["kind"] != "shared" or "-" not in image:
+            raise ValueError("invalid shared image")
+        if not g["commands"] or not g["dependencies"] or not g["source"]:
+            raise ValueError("incomplete component")
+        for file in g["source"].split(" + "):
+            if not (tools / file).exists():
+                raise ValueError("missing source " + file)
+        for name in g["commands"]:
+            if name in names or not re.fullmatch("[a-z][a-z0-9]*", name):
+                raise ValueError("duplicate or invalid command")
+            names.add(name)
+    return groups
+
+
+def generate(tools, stage, version):
+    groups = inventory(tools)
+    registry = json.loads((tools / "sources.json").read_text("utf8"))
+    if registry["version"] != version or not all(
+        registry[k]
+        for k in ("source", "owner", "changes", "distribution", "native", "crates")
+    ):
+        raise ValueError("unversioned source")
+    for asset in registry["assets"]:
+        validate_asset(asset, tools)
+        # Do not silently add a new redistributable without an install rule.
+        raise ValueError("supply a deployment rule for " + asset["path"])
+    for notice in ["NOTICE", "LICENSE", "THIRD_PARTY_LICENSE_TEXTS.txt"]:
+        if not (stage / notice).read_text("utf8").strip():
+            raise ValueError("empty " + notice)
+    revision = subprocess.check_output(
+        ["git", "-C", str(tools), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if subprocess.check_output(["git", "-C", str(tools), "status", "--porcelain"]):
+        revision += " (working tree)"
+    sources = [
+        f"fsh-tools {version} / {revision}",
+        registry["owner"],
+        registry["source"],
+        registry["changes"],
+        registry["distribution"],
+        *registry["native"],
+        "Crate versions, URLs and notices: THIRD_PARTY_LICENSE_TEXTS.txt",
+        "Command | payload | layout | bytes per payload | SHA256 | source | direct dependencies",
+    ]
+    notices = (stage / "THIRD_PARTY_LICENSE_TEXTS.txt").read_text("utf8")
+    for crate, (locked, url, users) in registry["crates"].items():
+        if not url or f"{crate} {locked} [" not in notices:
+            raise ValueError(f"incorrect crate version or missing source: {crate}")
+        sources.insert(-1, f"{users} | {crate} {locked} | MIT | unmodified | {url}")
+    commands, sections, sizes, restore, extract = [], [], [], [], []
+    seal = json.loads((tools / "target/payloads.json").read_text("utf8"))
+    for g in groups:
+        image = g["payload"]
+        file = stage / (image + ".exe")
+        if sha(tools / "target" / file.name) != seal[file.name]:
+            raise ValueError("rebuild changed payload " + image)
+        digest = sha(file)
+        size = file.stat().st_size
+        label = image.replace("-", "_")
+        sections.append(f'SectionGroup "$(group_{label})   {size:,} B"')
+        sizes.append("StrCpy $1 0")
+        for name in g["commands"]:
+            commands.append(f"{name}|{image}|{digest}")
+            sources.append(
+                " | ".join(
+                    [
+                        name,
+                        file.name,
+                        g["kind"],
+                        str(size),
+                        digest,
+                        g["source"],
+                        ", ".join(g["dependencies"]),
+                    ]
+                )
+            )
+            preset = "1 3" if g["default"] else "3"
+            sections.append(f'!insertmacro Tool {name} "{preset}"')
+            sizes.append(f"!insertmacro CountTool {name} {size}")
+            restore.append(f"!insertmacro RestoreTool {name}")
+        sections.append("SectionGroupEnd")
+        extract.append(f'File "{file.name}"')
+    for file, lines in [
+        ("payloads.txt", commands),
+        ("SOURCES.txt", sources),
+        ("commands.nsh", sections),
+        ("sizes.nsh", sizes),
+        ("restore.nsh", restore),
+        ("extract.nsh", extract),
+    ]:
+        (stage / file).write_text(
+            "\n".join(lines) + "\n", encoding="utf8", newline="\n"
+        )
+
+
+if __name__ == "__main__":
+    generate(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])

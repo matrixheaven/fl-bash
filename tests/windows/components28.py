@@ -1,0 +1,202 @@
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S232)."""
+
+import hashlib
+import time
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess as sp
+import sys
+import tempfile
+from conpty import Console
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "packaging"))
+from components import inventory, validate_asset
+
+TOOLS = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT.parent / "fsh-tools"
+TREE = TOOLS / "target/test-all"
+BIN = TREE / "bin"
+EXE = TREE / "fsh.exe"
+
+
+def sources(tmp):
+    asset = tmp / "data"
+    asset.write_bytes(b"fixture")
+    notice = tmp / "license"
+    notice.write_bytes(b"test only")
+    row = dict(
+        owner="Example",
+        url="https://example.org",
+        revision="1",
+        license="MIT",
+        notice="license",
+        changes="none",
+        source="included",
+        path="data",
+        sha256=hashlib.sha256(asset.read_bytes()).hexdigest(),
+        distribution="test",
+    )
+    for kind in ["port", "native", "binary", "data"]:
+        row["kind"] = kind
+        validate_asset(row, tmp)
+        for key, bad in [
+            ("notice", ""),
+            ("sha256", "0" * 64),
+            ("source", ""),
+            ("revision", ""),
+        ]:
+            try:
+                validate_asset(dict(row, **{key: bad}), tmp)
+            except ValueError:
+                continue
+            raise AssertionError(key)
+    print("4 input classes, 16 negative attribution checks")
+
+
+def field(s):
+    b = s.encode()
+    return struct.pack("<I", len(b)) + b
+
+
+def exercise(tmp):
+    groups = inventory(TOOLS)
+    commands = (TREE / "commands.txt").read_text("ascii").split()
+    assert len(commands) == len(set(commands))
+    assert commands == [n for g in groups for n in g["commands"]]
+    names = [n for g in groups if not g["default"] for n in g["commands"]]
+    expected = set()
+    for g in groups:
+        image = BIN / (g["payload"] + ".exe")
+        expected.add(image)
+        for n in g["commands"]:
+            p = BIN / (n + ".exe")
+            assert p.samefile(image)
+            expected.add(p)
+    assert set(BIN.glob("*.exe")) == expected
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k.upper() in {"SYSTEMROOT", "COMSPEC", "WINDIR", "TEMP", "TMP", "PATHEXT"}
+    }
+    env.update(HOME=str(tmp), LC_ALL="C", PATH=str(BIN))
+    for name in names:
+        result = sp.check_output(
+            [EXE, "--doctor", "--find", name], cwd=tmp, env=env
+        ).splitlines()[0]
+        assert b"fsh-tools" in result and os.fsencode(str(BIN)) in result, result
+        assert (
+            sp.run(
+                [EXE, "-c", name + " --help"],
+                cwd=tmp,
+                env=dict(env, PATH=""),
+                capture_output=True,
+            ).returncode
+            == 127
+        )
+    other = tmp / "外部 bin"
+    other.mkdir()
+    shutil.copyfile(BIN / "truncate.exe", other / "base32.exe")
+    first = dict(env, PATH=str(other) + ";" + str(BIN))
+    output = sp.check_output([EXE, "-c", "type -a base32"], env=first, cwd=tmp)
+    assert "外部 bin".encode() in output.splitlines()[0], output
+    assert (
+        b"fsh-tools"
+        not in sp.check_output(
+            [EXE, "--doctor", "--find", "base32"], env=first, cwd=tmp
+        ).splitlines()[0]
+    )
+    code = """set -e
+printf 'a\\0b' | base32 | base32 -d > '中文 file'
+cksum '中文 file'
+sha1sum '中文 file' > list
+sha1sum -c list
+sha512sum '中文 file'
+numfmt --to=iec-i 1536
+printf '        ok\\r\\n' | unexpand
+printf 'a\\nb\\n' | csplit - 2
+truncate -s +2 xx01
+"""
+    entry = tmp / "entry.sh"
+    entry.write_text(code, encoding="utf8")
+    expected_out = None
+    for sub in ("0", "1"):
+        for mode in ("file", "-c", "--standby"):
+            d = tmp / (mode + sub)
+            d.mkdir()
+            env["FLASH_SH_NO_INPROC"] = sub
+            data = b""
+            if mode == "file":
+                args = [entry]
+            elif mode == "-c":
+                args = [mode, code]
+            else:
+                args = [mode]
+                data = (
+                    b"FSH1"
+                    + struct.pack("<Q", 10000)
+                    + field(str(d))
+                    + field(code)
+                    + struct.pack("<I", len(env))
+                )
+                data += b"".join(field(k) + field(v) for k, v in env.items())
+            p = sp.run(
+                [EXE, *args],
+                cwd=d,
+                env=env,
+                input=data,
+                capture_output=True,
+                timeout=15,
+            )
+            assert not p.returncode and not p.stderr, (
+                mode,
+                p.returncode,
+                p.stderr,
+                p.stdout,
+            )
+            assert (d / "中文 file").read_bytes() == b"a\0b" and (
+                d / "xx01"
+            ).read_bytes() == b"b\n\0\0"
+            current = (
+                p.stdout.removeprefix(b"FSHR"),
+                {x.name: x.read_bytes() for x in d.iterdir()},
+            )
+            if expected_out is None:
+                expected_out = current
+            assert current == expected_out, (mode, current, expected_out)
+    # Close the read end before launch so even small writes deterministically fail.
+    rd, wr = os.pipe()
+    os.close(rd)
+    with os.fdopen(wr, "wb") as sink:
+        for n in names:
+            proc = sp.run(
+                [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, timeout=5
+            )
+            assert proc.returncode == 141, (n, proc.returncode)
+    with Console.open([str(BIN / "csplit.exe"), "-", "/missing/"], tmp, env) as tty:
+        deadline = time.monotonic() + 5
+        while not (tmp / "xx00").exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert (tmp / "xx00").exists()
+        tty.keys(b"\x03")
+        exitcode = tty.exit_code()
+        assert exitcode == 130, (
+            exitcode,
+            tty.raw_output()[-160:],
+            (tmp / "xx00").exists(),
+        )
+        assert not (tmp / "xx00").exists()
+    print("Broken pipes and ConPTY Ctrl+C cleanup passed")
+    print(
+        len(commands),
+        "commands, PATH precedence, doctor, empty PATH and six shell runs passed",
+    )
+
+
+if __name__ == "__main__":
+    if not __debug__:
+        raise SystemExit("Run without -O")
+    with tempfile.TemporaryDirectory(prefix="fsh 组件 ") as d:
+        sources(Path(d))
+        exercise(Path(d))
