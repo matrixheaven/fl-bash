@@ -11,7 +11,7 @@
 |---|---|
 | 历史源码标签 | [v2.0.0](https://github.com/matrixheaven/fsh/tree/v2.0.0) 使用[旧版布局](docs/RELEASE_CANDIDATE.md) |
 | 当前源码 | fsh 与 fsh-tools `2.7.0`，供本机构建安装，尚未发布到 GitHub Releases。[安装、选装工具与卸载](docs/SETUP.md) · [升级前检查和回退](docs/PRODUCT-v2.7.md) |
-| 开发进度 | [Roadmap 2.7](docs/ROADMAP-v2.7.md) · [各版计划](docs/ROADMAP.md) · [更新日志](CHANGELOG.md) |
+| 开发进度 | [Roadmap 2.8](docs/ROADMAP-v2.8.md) · [2.7 验收](docs/ROADMAP-v2.7.md) · [各版计划](docs/ROADMAP.md) · [更新日志](CHANGELOG.md) |
 | 工具和补全 | [fsh-tools](https://github.com/matrixheaven/fsh-tools) 提供可执行程序。[内置规则](completions/README.md)随核心提供，独立 [catalog-2](https://github.com/matrixheaven/fsh-completions) 有 200 个可选补全包 |
 
 在 PowerShell 查看实际使用的程序。同一个版本号可能对应多个构建。

@@ -1,6 +1,6 @@
 # Roadmap 2.7 · 核心收敛、架构治理与开放工具生态
 
-**S168–S224 · 第五至十批已交付实现与评估，暂缓正式发布**　[总索引](ROADMAP.md) · [第四批报告](ARCHITECTURE-v2.7.md)
+**S168–S224 · 第五至十批已交付实现与评估，暂缓正式发布**　[总索引](ROADMAP.md) · [后续可选工具计划](ROADMAP-v2.8.md) · [第四批报告](ARCHITECTURE-v2.7.md)
 
 **Shell 单文件，工具独立安装。** [fsh](https://github.com/matrixheaven/fsh) 负责解释和执行脚本，[fsh-tools](https://github.com/matrixheaven/fsh-tools) 维护可选程序，[fsh-completions](https://github.com/matrixheaven/fsh-completions) 继续分发补全规则。
 
