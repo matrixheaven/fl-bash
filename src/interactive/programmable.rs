@@ -309,7 +309,6 @@ impl Spec {
                 "builtin" | "command" => {
                     hits.extend(crate::builtins::BUILTINS.split(' ').filter(|n| sh.is_builtin_enabled(n)).map(str::to_owned));
                     if action == "command" {
-                        hits.extend(crate::applets::names().split_ascii_whitespace().map(str::to_owned));
                         hits.extend(sh.funcs.keys().cloned());
                         hits.extend(sh.aliases_for_parser().into_iter().flat_map(|a| a.into_keys()));
                         if prefix.contains('/') || crate::path::IS_WIN && prefix.contains('\\') {

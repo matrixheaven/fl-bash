@@ -7,7 +7,7 @@ use super::{
     project::{digest, local},
     rules::Rule,
 };
-use crate::applets::jq::{parse_rule, J};
+use crate::runtime::json::{parse_rule, J};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},

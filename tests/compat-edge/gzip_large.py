@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as d:
     path = Path(d, "large.gz")
     with path.open("wb") as out:
         p = subprocess.Popen([exe, "-c", "gzip -1nc"], stdin=subprocess.PIPE,
-                             stdout=out, cwd=d, env=dict(os.environ, PATH=""))
+                             stdout=out, cwd=d, env=dict(os.environ, PATH=os.environ["FSH_TEST_BIN"]))
         block = bytes(1024 * 1024)
         for _ in range(4096):
             p.stdin.write(block)
@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as d:
         for _ in range(4096):
             assert f.read(len(block)) == block
         assert f.read() == b"END"
-    p = subprocess.Popen([exe, "gzip", "-l", path], env=dict(os.environ, FLASH_SH_APPLET="1"),
+    p = subprocess.Popen([Path(os.environ["FSH_TEST_BIN"]) / ("gzip.exe" if os.name=="nt" else "gzip"), "-l", path],
                          stdout=subprocess.PIPE)
     if os.name == "nt":
         import ctypes

@@ -524,7 +524,7 @@ pub(crate) fn start_sig_thread() {
     });
 }
 
-/// Called once by the main shell process (not by applets).
+/// Called once by the main shell process.
 pub fn init() {
     #[cfg(unix)]
     unsafe {
@@ -596,37 +596,6 @@ pub(crate) fn close_interactive() {
     }
 }
 
-/// A long-running in-process applet can yield to a foreground interrupt.
-pub(crate) fn sleep(duration: std::time::Duration, _io: &crate::shell::Io) -> bool {
-    if !interactive_foreground() && crate::jobs::current().is_none() {
-        std::thread::sleep(duration);
-        return true;
-    }
-    let start = std::time::Instant::now();
-    loop {
-        #[cfg(windows)]
-        crate::jobs::console_stop(_io);
-        crate::jobs::pause_checkpoint();
-        if interactive_interrupt() || crate::jobs::cancelled().is_some() {
-            return false;
-        }
-        let remaining = duration.saturating_sub(start.elapsed());
-        if remaining.is_zero() {
-            return true;
-        }
-        #[cfg(windows)]
-        {
-            use windows_sys::Win32::System::Threading::WaitForSingleObject;
-            let event = sig_event_handle();
-            if !event.is_null() && interactive_foreground() {
-                let ms = remaining.as_millis().clamp(1, 50) as u32;
-                unsafe { WaitForSingleObject(event, ms) };
-                continue;
-            }
-        }
-        std::thread::sleep(remaining.min(std::time::Duration::from_millis(25)));
-    }
-}
 
 /// Windows: put flash-sh into a Job Object with KILL_ON_JOB_CLOSE, once, before the first child
 /// process is created (children inherit the job, so terminating it kills the whole tree, and if
@@ -672,33 +641,7 @@ pub fn configure(_cmd: &mut Command) {
     }
 }
 
-/// The native Windows launcher consumes a complete environment from Command::get_envs.
-/// Shell and `env` already build one explicitly. Snapshot inherited variables for the
-/// other applets before they apply their own overrides/removals.
-pub(crate) fn inherited_command(exe: std::path::PathBuf) -> Command {
-    let mut cmd = Command::new(exe);
-    if cfg!(windows) {
-        cmd.env_clear().envs(std::env::vars_os());
-    }
-    cmd
-}
 
-/// `env` and `find -exec` / `xargs` inherit the applet's standard streams.
-pub(crate) fn status(cmd: &mut Command) -> io::Result<std::process::ExitStatus> {
-    #[cfg(not(windows))]
-    return cmd.status();
-    #[cfg(windows)]
-    {
-        let mut child = crate::shell::spawn_with_io(
-            cmd,
-            &crate::shell::Io::from_std(),
-            CommandKind::External,
-        )?;
-        let result = child.wait();
-        unregister(child.id());
-        result
-    }
-}
 
 pub fn register(c: &Child) {
     CHILDREN.lock().unwrap().push(c.id());
@@ -916,17 +859,7 @@ pub fn start_timeout(secs: f64) {
     });
 }
 
-/// `timeout` started as an applet process (from xargs, find -exec, env ...): nothing to set up;
-/// the child gets its own process group / Job Object in timeout::run.
-pub fn init_applet_tree() {}
 
-/// Applet processes: restore default SIGPIPE so `yes | head` terminates quietly.
-pub fn applet_init() {
-    #[cfg(unix)]
-    unsafe {
-        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
-    }
-}
 
 /// Exit status of a finished child, bash style (128+signal on Unix).
 pub fn status_code(st: std::process::ExitStatus) -> i32 {

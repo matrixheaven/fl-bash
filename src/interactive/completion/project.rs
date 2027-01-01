@@ -1,6 +1,6 @@
 //! Only the built-in routing table may request local project data.
 use super::rules::{Decision, Policy};
-use crate::applets::jq::{parse_fixture, J};
+use crate::runtime::json::{parse_fixture, J};
 use sha2::{Digest, Sha256};
 use std::{
     collections::VecDeque,

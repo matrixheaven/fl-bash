@@ -27,8 +27,6 @@ flash-sh - 兼容 Bash 语法的 Shell
   --inspect          静态分析脚本并输出 JSON
   --standby          处理一帧标准输入请求后退出
   --doctor [--json]  检查本机环境
-  --doctor --tools   查看迁移工具及来源
-  --applets          列出内置工具。进入 fsh 后用 help grep 或 grep --help 查看示例
   --completions -h   查看补全查询、规则编写和扩展安装命令
   -h, --help         显示本页
   --version          显示版本

@@ -6,7 +6,7 @@ use super::{
     rules::{self, Policy, Rule},
     Context,
 };
-use crate::applets::jq::{parse_rule, J};
+use crate::runtime::json::{parse_rule, J};
 use std::{
     collections::{BTreeMap, VecDeque},
     fs,

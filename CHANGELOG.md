@@ -4,6 +4,9 @@ All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in 
 
 ## [Unreleased]
 
+- Shell 与 [fsh-tools](https://github.com/matrixheaven/fsh-tools) 分离。原 71 个工具作为可选的外部命令按 PATH 顺序查找。移除 `--applets`、`--doctor --tools` 和工具回退逻辑。依赖空 PATH 的脚本需显式传入 bin。
+- 新增 Windows [setup.exe 与 uninstall.exe](docs/SETUP.md)，默认全选，可只安装 Shell。旧版安装独立保留。
+
 - Windows cp now uses a fresh modification time by default. Use -p or --preserve=timestamps to retain source times.
 - Windows du reads allocated size and deduplicates hard links. Long ls output shows link counts, uses ? for unavailable account columns and aligns ordinary file attributes with stat.
 - Align wc --files0-from column widths, checksum -w summaries and mktemp -q template errors. Include the build version in awk, gawk, nproc and whoami version output. See the [Windows compatibility review](docs/compat/option-review-v2.7.md).

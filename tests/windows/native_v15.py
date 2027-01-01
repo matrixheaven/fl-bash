@@ -97,11 +97,11 @@ def run_suite(exe, root, base, probe, pwsh, unc_root):
     def sh(code, **overrides):
         return invoke(installed, ["-c", code], cwd, dict(env, **overrides))
 
-    # W10 runs with an empty PATH, including child applets, xargs and find.
+    # W10 runs with an isolated PATH, including selected tools, xargs and find.
     tools = checked(sh("command -V " + " ".join(CORE))).decode().splitlines()
     assert len(tools) == len(CORE), tools
     for name, line in zip(CORE, tools, strict=True):
-        assert line.startswith(name + " is ") and ("applet" in line or "builtin" in line), line
+        assert line.startswith(name + " is ") and ("/bin/" in line.lower() or "builtin" in line), line
     checked(sh(r"""
 set -e -o pipefail
 mkdir -p work/results
@@ -177,7 +177,7 @@ test ! -e work
     (first / "plain").write_bytes(b"#!/usr/bin/env -S fsh -e\r\nprintf 'script:<%s>\\n' \"$@\"\n")
     (first / "native-script").write_bytes(b"#!/usr/bin/env -S native 'prefix value'\n")
     (first / "missing-script").write_bytes(b"#!/usr/bin/no-v15-interpreter\n")
-    paths = os.pathsep.join(map(str, (install_dir, first, second)))
+    paths = os.pathsep.join(map(str, (install_dir, first, second, os.environ["FSH_TEST_BIN"])))
     env["PATH"] = paths
     env["PATHEXT"] = ".EXE;.CMD;.BAT"
     version = checked(invoke(exe, ["--version"], cwd, env))
@@ -260,7 +260,7 @@ test ! -e work
         broken.mkdir()
         (broken / "pwsh.exe").write_bytes(b"not an executable")
         checked(sh("sample.ps1 ok", PATH=f"{broken};{native_ps_path}"), 23, b"<ok>\r\n")
-        checked(sh("nohup sample.ps1 ok", PATH=f"{broken};{native_ps_path}"), 23, b"<ok>\r\n")
+        checked(sh("nohup sample.ps1 ok", PATH=f"{broken};{native_ps_path};{os.environ['FSH_TEST_BIN']}"), 23, b"<ok>\r\n")
         checked(sh("sample.ps1", PATH=native_ps_path, FLASH_SH_PWSH=str(first / "missing.exe")),
                 126, b"", b"missing.exe")
         checked(sh("sample.ps1", PATH=paths, FLASH_SH_PWSH=str(pwsh)), 23, b"")
@@ -279,14 +279,19 @@ test ! -e work
     assert hits[0] == "bash" and hits[1].endswith("/first bin/bash.exe"), hits
     assert hits[2] == hits[-1] and hits[2].endswith("/native bin/fsh.exe"), hits
     assert hits[3:] == ["bash is " + hits[2], "bash is " + hits[1], hits[2]], hits
-    for name, kind, output in [("echo", "builtin", b"data\n"), ("cat", "applet", b"abc")]:
+    for name, kind, output in [("echo", "builtin", b"data\n"), ("cat", "file", probe_out("cat", ["data"]))]:
         for src in (first, second):
             shutil.copyfile(probe, src / (name + ".exe"))
         (first / (name + ".cmd")).write_bytes(b"@echo batch\r\n")
         ps_script(first / (name + ".ps1"))
         prefix = f"{name}() {{ printf 'function\\n'; }}; "
         rows = checked(sh(prefix + f"type -a {name}; command -v {name}; {name}")).decode().splitlines()
-        assert "function" in rows[0] and kind in rows[-5], rows
+        assert "function" in rows[0], rows
+        if kind == "builtin":
+            assert "builtin" in rows[-5], rows
+        else:
+            assert rows[-3].lower().endswith("/bin/cat.exe"), rows
+            del rows[-3]
         assert rows[-4].lower().endswith(f"/first bin/{name}.exe"), rows
         assert rows[-3].lower().endswith(f"/second bin/{name}.exe"), rows
         assert rows[-2:] == [name, "function"], rows
@@ -299,6 +304,11 @@ test ! -e work
         if pwsh:
             checked(sh(prefix + quoted(first / (name + ".ps1")) + " ps", PATH=native_ps_path),
                     23, b"<ps>\r\n")
+    # Restore the packaged reader before the remaining file-content checks.
+    for src in (first, second):
+        (src / "cat.exe").unlink()
+    for suffix in (".cmd", ".ps1"):
+        (first / ("cat" + suffix)).unlink()
     for suffix, result, status in [("exe", probe_out("echo", ["data"]), 0),
                                    ("cmd", b"batch\r\n", 0), ("ps1", b"<data>\r\n", 23)]:
         if suffix == "ps1" and not pwsh:
@@ -495,7 +505,7 @@ def main():
     pwsh = args.pwsh or shutil.which("pwsh.exe")
     pwsh = Path(pwsh).resolve(strict=True) if pwsh else None
     base = {k: os.environ[k] for k in ("SystemRoot", "WINDIR", "TEMP", "TMP", "COMSPEC") if k in os.environ}
-    base.update(PATH="", PATHEXT=".EXE;.CMD;.BAT", FLASH_SH_JQ="builtin", TERM="dumb")
+    base.update(PATH=os.environ["FSH_TEST_BIN"], PATHEXT=".EXE;.CMD;.BAT", TERM="dumb")
     results = []
     with tempfile.TemporaryDirectory(prefix="fsh-v15-") as directory:
         root = Path(directory)

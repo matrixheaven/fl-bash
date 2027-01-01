@@ -9,7 +9,7 @@ pub fn script(root: &Path, mode: &str, code: &str, subprocess: bool) -> Output {
     cmd.current_dir(root).env_clear();
     let mut env = vec![
         ("HOME", root.to_str().unwrap().to_owned()),
-        ("PATH", String::new()),
+        ("PATH", std::env::var("FSH_TEST_BIN").unwrap_or_default()),
     ];
     for key in ["SystemRoot", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATHEXT"] {
         if let Ok(value) = std::env::var(key) {

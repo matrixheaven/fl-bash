@@ -3,7 +3,7 @@ use super::{Io, Shell, BUILTINS, usage_opt};
 
 fn chinese_topic(name: &str) -> Option<&'static str> {
     Some(match name {
-        "help" => "列出内建命令和工具，或按名称查询。-s 只看用法。找不到主题时返回 1。\n用 help --support set|shopt NAME 查询支持程度。\n用 help grep 或 grep --help 查看工具示例。ls -h 等命令保留原有含义。",
+        "help" => "列出内建命令，或按名称查询。-s 只看用法。找不到主题时返回 1。\n用 help --support set|shopt NAME 查询支持程度。\n用 grep --help 查看工具示例。ls -h 等命令保留原有含义。",
         "cd" => "切换目录。不带参数时进入 HOME，cd - 返回 OLDPWD。\n-L 按逻辑路径切换，-P 解析实际路径。",
         "pwd" => "打印当前工作目录。-L 显示逻辑路径，-P 显示实际路径。",
         "pushd" => "将目录压栈或旋转目录栈。省略参数时交换栈顶两项。-n 只修改栈，不切换目录。",
@@ -22,7 +22,7 @@ fn chinese_topic(name: &str) -> Option<&'static str> {
         "disown" => "将作业移出当前 Shell 的管理范围。默认选择当前作业，-a 选择全部，-r 选择运行中的作业。",
         "kill" => "向作业或进程发送信号，默认 TERM。-l 列出或转换信号。Windows 支持程度取决于目标进程。",
         "read" => "将字段读入变量（默认 REPLY）或数组（-a）。-r 保留反斜杠，-d 设置分隔符。\n-n 达到数量或分隔符时停止，-N 忽略分隔符。-t 设置超时，-u 选择描述符。\n终端上 -s 隐藏输入，-p 显示提示。Windows 下 -e 开启编辑，-E 支持可编程补全，-i 设置初始文本。",
-        "type" => "查看命令解析结果。-a 列出全部匹配，-f 跳过函数，-t 只显示类型。\n内置工具按文件处理。-p 显示文件或工具，-P 搜索外部文件。",
+        "type" => "查看命令解析结果。-a 列出全部匹配，-f 跳过函数，-t 只显示类型。\n-p 显示文件，-P 搜索外部文件。",
         "bind" => "设置按键绑定。-m 选择键位表，-l 列出动作，-p 或 -P 显示绑定，-q 查询动作，-f 加载文件，-r 解除绑定。",
         "compgen" => "打印候选或用 -V 存入数组。无匹配时返回 1。\n-F 调用函数并传入 compgen、前缀和空的前一个词。函数通过 COMPREPLY 返回结果。",
         "complete" => "注册 Tab 补全。-p 显示规则，-r 移除规则。未给名称时作用于所有规则。\n-D 设置默认规则，-E 用于空行，-I 用于首词。示例  complete -W 'start stop status' service",
@@ -34,8 +34,8 @@ fn chinese_topic(name: &str) -> Option<&'static str> {
 fn topic(name: &str) -> Option<(&'static str, &'static str)> {
     Some(match name {
         "help" => ("[-s] [--] [name ...]",
-            "List builtins and applets, or show help for exact topic names.\n\
-             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1.\nUse help grep or grep --help for examples. Some tools reserve -h, such as ls -h for human-readable sizes."),
+            "List builtins, or show help for exact topic names.\n\
+             Use help --support set|shopt NAME for full, partial, recognized or rejected.\nUse -s for syntax only. A missing topic returns status 1.\nUse grep --help for examples. Some tools reserve -h, such as ls -h for human-readable sizes."),
         "cd" => ("[-L|-P] [--] [dir]",
             "Change directory. Use HOME with no argument or cd - for OLDPWD.\n\
              -L follows the logical path. -P resolves the physical path."),
@@ -91,9 +91,9 @@ fn topic(name: &str) -> Option<(&'static str, &'static str)> {
              -t sets a timeout and -u selects a descriptor. On a terminal -s hides input and -p prompts.\n\
              Windows line editing uses -e or -E (programmable completion), with -i for initial text."),
         "type" => ("[-afptP] name ...",
-            "Describe command resolution. -a lists aliases, keywords, functions, builtins, active applets and files.\n\
-             -f skips functions. -t prints the kind (applets count as files).\n\
-             -p prints file or applet matches. -P searches for external files."),
+            "Describe command resolution. -a lists aliases, keywords, functions, builtins, and files.\n\
+             -f skips functions. -t prints the kind.\n\
+             -p prints file matches. -P searches for external files."),
         "bind" => ("[-m keymap] [-l|-p|-P|-q function|-r keyseq|-f file|binding]",
             "Select a keymap with -m. List actions (-l), show bindings (-p or -P), or query one action (-q).\n\
              Load a file with -f or unbind a key with -r. Example: bind '\"\\C-g\": beginning-of-line'"),
@@ -169,8 +169,6 @@ pub(super) fn run(sh: &Shell, mut args: &[String], io: &Io) -> i32 {
     if args.is_empty() {
         io.out(concat!("flash-sh ", env!("CARGO_PKG_VERSION"), ": builtins: "));
         io.out(BUILTINS);
-        io.out("\napplets: ");
-        io.out(crate::applets::names());
         io.out("\n");
         return 0;
     }
@@ -182,8 +180,6 @@ pub(super) fn run(sh: &Shell, mut args: &[String], io: &Io) -> i32 {
                 io.out(if crate::messages::shell(sh, &[]) { chinese_topic(name).unwrap_or(detail) } else { detail });
                 io.out("\n");
             }
-        } else if let Some(code) = crate::applets::help::show(name, short, io, crate::messages::shell(sh, &[])) {
-            if code != 0 { return code; }
         } else {
             sh.errf(io, format_args!("help: no help topics match '{}'", name));
             status = 1;

@@ -96,17 +96,6 @@ pub fn fix_new_file(f: &std::fs::File) {
     let _ = f;
 }
 
-/// Same for a file created by path.
-pub fn fix_new_path(p: &std::path::Path, dir: bool) {
-    #[cfg(unix)]
-    if let Some(m) = override_mask() {
-        use std::os::unix::fs::PermissionsExt;
-        let base = if dir { 0o777 } else { 0o666 };
-        let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(base & !m));
-    }
-    #[cfg(not(unix))]
-    let _ = (p, dir);
-}
 
 /// A child process started from this thread runs with the thread's mask.
 pub fn apply_to_command(c: &mut std::process::Command) {

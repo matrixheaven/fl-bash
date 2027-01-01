@@ -19,12 +19,12 @@ fn chinese(locale: Option<&str>) -> bool {
 }
 
 pub fn shell(sh: &Shell, temps: &[(String, String)]) -> bool {
-    chinese(crate::fast::shell_locale_cat(sh, "LC_MESSAGES", temps).as_deref())
+    chinese(crate::runtime::shell_locale_cat(sh, "LC_MESSAGES", temps).as_deref())
 }
 
 pub fn zh() -> bool {
     static STARTUP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *STARTUP.get_or_init(|| chinese(crate::applets::env_locale_cat("LC_MESSAGES").as_deref()))
+    *STARTUP.get_or_init(|| chinese(crate::runtime::env_locale_cat("LC_MESSAGES").as_deref()))
 }
 
 pub fn tr<'a>(cn: &'a str, en: &'a str) -> &'a str {

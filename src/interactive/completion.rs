@@ -294,7 +294,6 @@ fn generic(sh: &Shell, context: &Context, text: &str, cursor: usize, command_lin
     if command && !value.contains(['/', ':']) {
         for name in crate::builtins::BUILTINS
             .split_ascii_whitespace()
-            .chain(crate::applets::names().split_ascii_whitespace())
             .chain(sh.funcs.keys().map(String::as_str))
         {
             add(&mut hits, name.into(), false);
@@ -403,8 +402,7 @@ fn generic(sh: &Shell, context: &Context, text: &str, cursor: usize, command_lin
 fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy, cache: Option<&project::Cache>) -> rules::Decision {
     let offset = rules::command_index(ctx);
     let name = ctx.words.get(offset).map(String::as_str).unwrap_or("");
-    let shadowed = ctx.index > offset && (offset == 0 && sh.funcs.contains_key(name)
-        || crate::applets::has(name) && !matches!(sh.resolve_command(name), crate::shell::Resolved::Applet));
+    let shadowed = ctx.index > offset && offset == 0 && sh.funcs.contains_key(name);
     let local = if !shadowed && ctx.index > offset && !sh.rare.as_ref().is_some_and(|r| r.no_user_providers) {
         cache.map(|c| c.local_rules.lookup(&rules::name(name), policy)).unwrap_or_default()
     } else { Vec::new() };

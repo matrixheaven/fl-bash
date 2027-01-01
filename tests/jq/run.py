@@ -205,7 +205,7 @@ OPT_UNSUPPORTED = [
 ]
 
 def run_flash(fsh, args, stdin):
-    env = dict(os.environ, FLASH_SH_JQ="builtin", LC_ALL="C.UTF-8")
+    env = dict(os.environ, PATH=os.environ["FSH_TEST_BIN"], LC_ALL="C.UTF-8")
     p = subprocess.run([fsh, "-c", 'jq "$@"', "jq"] + args, input=stdin.encode(), capture_output=True, env=env, timeout=20)
     return p.stdout.decode("utf-8", "replace"), p.returncode, p.stderr.decode("utf-8", "replace")
 

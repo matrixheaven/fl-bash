@@ -666,9 +666,6 @@ fn echo(sh: &Shell, args: &[String], io: &Io) -> i32 {
     echo_impl(Some(sh), args, sh.opts.xpg_echo, io)
 }
 
-pub fn echo_direct(args: &[String], io: &Io) -> i32 {
-    echo_impl(None, args, false, io)
-}
 
 pub fn echo_bytes(args: &[String], init_esc: bool) -> Vec<u8> {
     let mut newline = true;
@@ -1570,7 +1567,7 @@ fn printf_is_comma_dec(sh: &Shell) -> bool {
             if !v.unset {
                 if let Value::Str(s) = &v.val {
                     if !s.is_empty() {
-                        return crate::applets::text::is_comma_decimal_locale(Some(s.as_str()));
+                        return crate::runtime::locale::is_comma_decimal_locale(Some(s.as_str()));
                     }
                 }
             }
@@ -1587,11 +1584,11 @@ fn printf_is_c_locale(sh: &Shell) -> bool {
             if !v.unset {
                 if let Value::Str(s) = &v.val {
                     if !s.is_empty() {
-                        return crate::applets::text::is_c_locale_val(Some(s.as_str()));
+                        return crate::runtime::locale::is_c_locale_val(Some(s.as_str()));
                     }
                 } else if let Some(s) = v.scalar() {
                     if !s.is_empty() {
-                        return crate::applets::text::is_c_locale_val(Some(s.as_str()));
+                        return crate::runtime::locale::is_c_locale_val(Some(s.as_str()));
                     }
                 }
             }
@@ -1744,11 +1741,6 @@ fn parse_uint_arg(a: &str, sh: &Shell, c_locale: &mut Option<bool>, errs: &mut V
     (val, !out_of_range)
 }
 
-/// Parse a C hexadecimal floating-point prefix (`[+-]?0[xX]([0-9a-fA-F]+(\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)([pP][+-]?\d+)?`).
-/// Returns `(value, bytes_consumed)`.
-pub fn parse_hex_float_prefix(s: &str) -> Option<(f64, usize)> {
-    parse_hex_float_prefix_dec(s, b'.')
-}
 
 fn parse_hex_float_prefix_dec(s: &str, dec_byte: u8) -> Option<(f64, usize)> {
     let b = s.as_bytes();
@@ -2103,11 +2095,6 @@ pub fn c_hex_float(v: f64, prec: Option<usize>, upper: bool, alt: bool) -> Strin
     c_hex_float_inner(v, prec, upper, alt, cfg!(all(target_os = "linux", target_arch = "x86_64")))
 }
 
-#[cold]
-#[inline(never)]
-pub fn c_hex_float_f64(v: f64, prec: Option<usize>, upper: bool, alt: bool) -> String {
-    c_hex_float_inner(v, prec, upper, alt, false)
-}
 
 #[cold]
 #[inline(never)]
@@ -2758,9 +2745,9 @@ fn format_printf_bytes(sh: &mut Shell, fmt: &str, args: &[String]) -> (Vec<u8>, 
                             }
                         };
                         let tz_str = sh.get_str("TZ");
-                        let (off, tz_name, _) = crate::applets::sys_ops::resolve_tz_at(tz_str.as_deref(), false, t);
+                        let (off, tz_name, _) = crate::runtime::dates::resolve_tz_at(tz_str.as_deref(), false, t);
                         let tf_eff = if tf.is_empty() { "%X" } else { tf.as_str() };
-                        let mut body = crate::applets::sys_ops::format_date(tf_eff, t, 0, off, &tz_name);
+                        let mut body = crate::runtime::dates::format_date(tf_eff, t, 0, off, &tz_name);
                         if let Some(p) = prec {
                             body = body.chars().take(p).collect();
                         }
@@ -3324,7 +3311,7 @@ fn sorted_vars(sh: &Shell) -> Vec<(&String, &Var)> {
         names.retain(|(n, _)| !frame.contains_key(*n));
         names.extend(frame);
     }
-    crate::applets::sort_cold(&mut names, |a, b| a.0.cmp(b.0));
+    crate::runtime::sort_cold(&mut names, |a, b| a.0.cmp(b.0));
     names
 }
 
@@ -3423,7 +3410,7 @@ pub fn declare(sh: &mut Shell, cmd: &str, args: Vec<DeclArg<'_>>, io: &Io) -> R<
         }
         // list functions
         let mut names: Vec<String> = sh.funcs.keys().cloned().collect();
-        crate::applets::sort_strs(&mut names);
+        crate::runtime::sort_strs(&mut names);
         let mut st = 0;
         let mut out = String::new();
         use std::fmt::Write as _;
@@ -3471,7 +3458,7 @@ pub fn declare(sh: &mut Shell, cmd: &str, args: Vec<DeclArg<'_>>, io: &Io) -> R<
             // Print ONLY variables in the current function's local frame (never globals/env).
             if let Some(Some(frame)) = sh.locals.last() {
                 let mut vars: Vec<(&String, &Var)> = frame.iter().collect();
-                crate::applets::sort_cold(&mut vars, |a, b| a.0.cmp(b.0));
+                crate::runtime::sort_cold(&mut vars, |a, b| a.0.cmp(b.0));
                 for (k, v) in vars {
                     if export && !v.exported { continue; }
                     if readonly && !v.readonly { continue; }
@@ -3945,7 +3932,7 @@ pub fn bashopts_string(sh: &Shell) -> String {
             names.push(name);
         }
     }
-    crate::applets::sort_cold(&mut names, |a, b| a.cmp(b));
+    crate::runtime::sort_cold(&mut names, |a, b| a.cmp(b));
     names.join(":")
 }
 
@@ -4163,7 +4150,7 @@ pub fn shopt(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
             let v = shopt_is_enabled(&sh.opts, n);
             list.push((n, v));
         }
-        crate::applets::sort_cold(&mut list, |a, b| a.0.cmp(b.0));
+        crate::runtime::sort_cold(&mut list, |a, b| a.0.cmp(b.0));
         if !quiet {
             for (n, v) in list {
                 if on.is_none_or(|want| want == v) {
@@ -4628,7 +4615,7 @@ pub fn test_binary(sh: &Shell, op: &str, l: &str, r: &str) -> Option<bool> {
             } else {
                 let pl = path::resolve(&sh.cwd, l);
                 let pr = path::resolve(&sh.cwd, r);
-                crate::applets::fs_ops::same_file_id(&pl, &pr, true, true)
+                crate::runtime::files::same_file_id(&pl, &pr, true, true)
             }
         }
         _ => return None,
@@ -4794,7 +4781,7 @@ fn test_prim(sh: &Shell, io: &Io, p: &mut TestP) -> bool {
 /// lines stay in the pipe and are taken in one go when the peeked copy is used up; a file's offset
 /// stays at the end of the block. The difference (`Window::os_at` vs `Window::start`) is settled -
 /// the pipe bytes really taken, the file offset moved back - before anything else can read the
-/// file: another command or applet, a child process, a thread, another fd's `read`, or the window
+/// file: another command, a child process, a thread, another fd's `read`, or the window
 /// being dropped. A file shared with anything that may run at the same time (an inherited fd, one
 /// handed to a child process, a background job, or to two pipeline stages) never defers.
 ///
@@ -4808,7 +4795,7 @@ enum SrcKind {
 }
 
 /// Bumped whenever something other than `read` may read (or move the offset of) any open file:
-/// a child process, an in-process applet, a builtin outside a short list. A window from before
+/// a child process, a builtin outside a short list. A window from before
 /// the bump is not used.
 static READ_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Bumped when a file is opened for writing (a file window could go stale).
@@ -7115,7 +7102,7 @@ fn mapfile(sh: &mut Shell, args: &[String], io: &mut Io) -> R<i32> {
         }
     }
     let normalize = delim == b'\n' && sh.opts.strip_data_cr() &&
-        ((crate::applets::pipe_text::Mode::for_shell(sh, &[]) == crate::applets::pipe_text::Mode::Text
+        ((crate::runtime::pipe_text::Mode::for_shell(sh, &[]) == crate::runtime::pipe_text::Mode::Text
             && io.get_fd(fd).is_some_and(|f| crate::shell::is_pipe(f)))
         || (trim && sh.get_str("FLASH_SH_MAPFILE_CRLF").as_deref() == Some("1")));
     let value = |rec: &[u8]| {
@@ -7363,7 +7350,6 @@ fn describe_cmd_ex(sh: &Shell, n: &str, skip_funcs: bool, check_aliases: bool) -
         return Some(("builtin".into(), n.into()));
     }
     match sh.resolve_command(n) {
-        crate::shell::Resolved::Applet => Some(("applet".into(), n.into())),
         crate::shell::Resolved::Path(p) => Some(("file".into(), path::to_posix(&p))),
         crate::shell::Resolved::SelfShell => std::env::current_exe().ok().map(|p| ("file".to_string(), path::to_posix(&p))),
         crate::shell::Resolved::NotFound => None,
@@ -7468,7 +7454,7 @@ fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
                     io.out("hash: hash table empty\n");
                 }
             } else {
-                crate::applets::sort_cold(&mut entries, |a, b| a.0.cmp(&b.0));
+                crate::runtime::sort_cold(&mut entries, |a, b| a.0.cmp(&b.0));
                 for (k, v) in entries {
                     if list {
                         io.outf(format_args!("builtin hash -p {} {}\n", v, k));
@@ -7486,8 +7472,6 @@ fn hash_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         }
         if let Some(p) = sh.all_path_hits(n).into_iter().next() {
             sh.record_command(n, p);
-        } else if crate::applets::has(n) {
-            // Built-in applet with no PATH executable (e.g. Windows without coreutils on PATH)
         } else {
             sh.err_kv2(io, "hash", &(n), "not found");
             st = 1;
@@ -7530,7 +7514,7 @@ fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i32 {
     let mut out = String::new();
     let emit = |out: &mut String, a: &str, kind: &str, p: &str, tflag: bool, pflag: bool, allow_which_fallback: bool| {
         if name == "which" || pflag {
-            if kind == "file" || kind == "applet" {
+            if kind == "file" {
                 out.push_str(p);
                 out.push('\n');
             } else if allow_which_fallback && name == "which" {
@@ -7538,7 +7522,7 @@ fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i32 {
                 out.push('\n');
             }
         } else if tflag {
-            out.push_str(if kind == "applet" { "file" } else { kind });
+            out.push_str(kind);
             out.push('\n');
         } else {
             out.push_str(a);
@@ -7552,14 +7536,13 @@ fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i32 {
                 "keyword" => " is a shell keyword\n",
                 "function" => " is a function\n",
                 "builtin" => " is a shell builtin\n",
-                "applet" => " is a flash-sh applet (built-in coreutils)\n",
                 _ => " is ",
             });
             if kind == "function" {
                 if let Some(entry) = sh.funcs.get(a) {
                     out.push_str(&format_func_entry(a, entry));
                 }
-            } else if !matches!(kind, "keyword" | "builtin" | "applet") {
+            } else if !matches!(kind, "keyword" | "builtin") {
                 out.push_str(p);
                 out.push('\n');
             }
@@ -7612,7 +7595,6 @@ fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io) -> i32 {
             let has_sep = path::is_explicit(&path::decode_path(a));
             if !has_sep {
                 match sh.resolve_command(a) {
-                    crate::shell::Resolved::Applet => all.push(("applet".into(), a.clone())),
                     crate::shell::Resolved::SelfShell => {
                         if let Ok(p) = std::env::current_exe() {
                             all.push(("file".into(), path::to_posix(&p)));
@@ -7862,7 +7844,7 @@ fn trap(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
         } else {
             src_map.iter().filter(|(k, _)| want.contains(k)).collect()
         };
-        crate::applets::sort_cold(&mut v, |a, b| trap_sort_key(a.0).cmp(&trap_sort_key(b.0)));
+        crate::runtime::sort_cold(&mut v, |a, b| trap_sort_key(a.0).cmp(&trap_sort_key(b.0)));
         let mut out = String::new();
         for (sig, cmd) in v {
             use std::fmt::Write as _;
@@ -8559,7 +8541,7 @@ fn alias_builtin(sh: &mut Shell, args: &[String], io: &Io) -> i32 {
     if rest.is_empty() || print_all {
         if let Some(r) = sh.rare.as_deref() {
             let mut pairs: Vec<(&String, &String)> = r.aliases.iter().collect();
-            crate::applets::sort_cold(&mut pairs, |a, b| a.0.cmp(b.0));
+            crate::runtime::sort_cold(&mut pairs, |a, b| a.0.cmp(b.0));
             for (k, v) in pairs {
                 io.outf(format_args!("alias {}={}\n", k, quote_alias_val(v)));
             }

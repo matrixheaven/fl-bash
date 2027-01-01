@@ -513,12 +513,12 @@ impl Checker {
                     }
                 }
             }
-            // Pure inspection applets with no file-writing flags
+            // Pure inspection commands with no file-writing flags
             "cat" | "head" | "tail" | "wc" | "ls" | "stat" | "paste" | "comm" | "join" | "tac"
             | "rev" | "seq" | "basename" | "dirname" | "realpath" | "readlink" | "md5sum"
             | "sha256sum" | "du" | "nproc" | "uname" | "whoami" | "id" | "cmp" | "diff"
             | "od" | "grep" | "egrep" | "fgrep" => {}
-            // Inspection applets that in some implementations accept -o / --output
+            // Inspection commands that in some implementations accept -o / --output
             "base64" | "tr" | "fold" | "nl" | "cut" => {
                 if has_output_flag(args) {
                     self.deny(format!("{} output flag (-o/--output) is not allowed in read-only mode", head));

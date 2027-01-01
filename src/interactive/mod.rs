@@ -30,8 +30,6 @@ pub(crate) use terminal::{win::write_vt, write_console};
 #[cfg(windows)]
 pub(crate) use output::route as route_console_output;
 #[cfg(windows)]
-pub(crate) use terminal::take_console_suspend;
-#[cfg(windows)]
 pub(crate) use terminal::edited_read;
 
 #[derive(Default)]

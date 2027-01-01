@@ -1885,7 +1885,7 @@ fn s03_named_help_and_diagnostics() {
     assert!(list.status.success() && list.stderr.is_empty());
     let text = String::from_utf8(list.stdout).unwrap();
     assert!(text.starts_with(concat!("flash-sh ", env!("CARGO_PKG_VERSION"), ": builtins: ")));
-    assert!(text.contains(" cd pwd ") && text.contains("\napplets: "));
+    assert!(text.contains(" cd pwd ") && !text.contains("\napplets: "));
     let syntax = "cd: cd [-L|-P] [--] [dir]\n";
     w.check(&["-c", "help -s cd"], 0, syntax);
     let missing = w.check(&["-c", "help -s nosuchname"], 1, "");
@@ -2040,8 +2040,9 @@ PATH=$PWD
 shopt -s expand_aliases
 echo(){ :; }
 alias echo=demo
-all=$(type -a echo cat)
-[[ $all == "echo is aliased to "*'echo is a function'*'echo is a shell builtin'*"echo is $PWD/echo"*'cat is a flash-sh applet'* ]]
+all=$(type -a echo)
+! type cat 2>/dev/null
+[[ $all == "echo is aliased to "*'echo is a function'*'echo is a shell builtin'*"echo is $PWD/echo"* ]]
 type -t echo
 unalias echo
 type -t echo
@@ -2232,7 +2233,7 @@ fn hashall_execution_and_subshell_isolation() {
         }
     }
     let out = w.check(&["-c", r#"
-PATH="$PWD/early:$PWD/late"
+PATH="$PWD/early:$PWD/late:$PATH"
 command -v probe >/dev/null
 hash -t probe 2>/dev/null || echo cold
 probe
@@ -6446,51 +6447,20 @@ fn r14_env_respects_effective_env_list_flags() {
     let w = Work::new();
     w.write("sample.txt", "from_applet\n");
 
-    // Setting FLASH_SH_NO_APPLETS=1 in `env -i` must bypass builtin `cat` applet (empty PATH -> 127)
-    w.check_env(
-        &["-c", "env -i PATH= FLASH_SH_NO_APPLETS=1 cat sample.txt"],
-        &[("PATH", "")],
-        127,
-        "",
-    );
-
-    // Keeping inherited FLASH_SH_NO_APPLETS=1 in `env` with empty PATH also bypasses builtin `cat` (127)
-    w.check_env(
-        &["-c", "env cat sample.txt"],
-        &[("PATH", ""), ("FLASH_SH_NO_APPLETS", "1")],
-        127,
-        "",
-    );
-
-    // Unsetting FLASH_SH_NO_APPLETS via `-u` or `-i` must re-enable builtin `cat` applet even when inherited
-    w.check_env(
-        &["-c", "env -u FLASH_SH_NO_APPLETS cat sample.txt"],
-        &[("PATH", ""), ("FLASH_SH_NO_APPLETS", "1")],
-        0,
-        "from_applet\n",
-    );
-    w.check_env(
-        &["-c", "env -i PATH= cat sample.txt"],
-        &[("PATH", ""), ("FLASH_SH_NO_APPLETS", "1")],
-        0,
-        "from_applet\n",
-    );
-
-    // Setting FLASH_SH_SELF_SH=0 in `env -i` must disable self-shell `sh` (empty PATH -> 127)
-    w.check_env(
-        &["-c", "env -i PATH= FLASH_SH_SELF_SH=0 sh -c 'echo ok'"],
-        &[("PATH", "")],
-        127,
-        "",
-    );
-
-    // Setting FLASH_SH_SELF_SH=1 in `env` must enable self-shell `sh` even when inherited FLASH_SH_SELF_SH=0
-    w.check_env(
-        &["-c", "env -i PATH= FLASH_SH_SELF_SH=1 sh -c 'echo ok'"],
-        &[("PATH", ""), ("FLASH_SH_SELF_SH", "0")],
-        0,
-        "ok\n",
-    );
+    // env itself is on the caller's PATH. Its child sees the requested PATH only.
+    for script in [
+        "env -i PATH= FLASH_SH_NO_APPLETS=1 cat sample.txt",
+        "env PATH= cat sample.txt",
+        "env -u FLASH_SH_NO_APPLETS PATH= cat sample.txt",
+        "env -i PATH= cat sample.txt",
+        "env -i PATH= FLASH_SH_SELF_SH=0 sh -c 'echo ok'",
+    ] {
+        w.check_env(&["-c", script], &[("FLASH_SH_NO_APPLETS", "1")], 127, "");
+    }
+    w.check_env(&["-c", "env -u FLASH_SH_NO_APPLETS cat sample.txt"],
+        &[("FLASH_SH_NO_APPLETS", "1")], 0, "from_applet\n");
+    w.check_env(&["-c", "env -i PATH= FLASH_SH_SELF_SH=1 sh -c 'echo ok'"],
+        &[("FLASH_SH_SELF_SH", "0")], 0, "ok\n");
 }
 
 #[test]
@@ -8265,6 +8235,7 @@ fn v119_goal_r1_compat_and_perf_regressions() {
     let out_ps = Command::new(env!("CARGO_BIN_EXE_flash-sh"))
         .args(["-c", "cat <(printf 'a\\nb\\n'); sort <(printf 'z\\na\\n')"])
         .env_clear()
+        .env("PATH", std::env::var_os("FSH_TEST_BIN").unwrap_or_default())
         .current_dir(&w.0)
         .output()
         .unwrap();
@@ -10939,14 +10910,14 @@ date -u -d '2024-01-01 +年' +%F 2>d4; echo "d4=$? msg=$(grep -c 'invalid date' 
             String::from_utf8_lossy(&out.stdout).into_owned()
         };
 
-        // Default: awk applet listed before PATH awk; jq PATH listed first (path_first)
+        // Both names use PATH even with old applet switches.
         let s1 = run_env(
             r#"
 ta_awk=$(type -a awk)
-echo "awk_first=$(printf '%s\n' "$ta_awk" | head -n1)"
+echo "awk_first=$(printf '%s\n' "$ta_awk" | head -n1 | grep -c fakebin/awk)"
 echo "awk_has_path=$(printf '%s\n' "$ta_awk" | grep -c fakebin/awk)"
 wa_awk=$(which -a awk)
-echo "wawk_first=$(printf '%s\n' "$wa_awk" | head -n1)"
+echo "wawk_first=$(printf '%s\n' "$wa_awk" | head -n1 | grep -c fakebin/awk)"
 echo "wawk_has_path=$(printf '%s\n' "$wa_awk" | grep -c fakebin/awk)"
 ta_jq=$(type -a jq)
 echo "jq_def_first_is_path=$(printf '%s\n' "$ta_jq" | head -n1 | grep -c fakebin/jq)"
@@ -10956,9 +10927,9 @@ echo "jq_def_first_is_path=$(printf '%s\n' "$ta_jq" | head -n1 | grep -c fakebin
         assert_eq!(
             s1,
             concat!(
-                "awk_first=awk is a flash-sh applet (built-in coreutils)\n",
+                "awk_first=1\n",
                 "awk_has_path=1\n",
-                "wawk_first=awk\n",
+                "wawk_first=1\n",
                 "wawk_has_path=1\n",
                 "jq_def_first_is_path=1\n",
             )
@@ -10982,16 +10953,16 @@ echo "bash_has_path=$(printf '%s\n' "$ta_bash" | grep -c fakebin/bash)"
         );
         assert_eq!(s3, "1\n");
 
-        // FLASH_SH_JQ=builtin: jq applet listed before PATH jq
+        // FLASH_SH_JQ=builtin no longer overrides PATH.
         let s4 = run_env(
             r#"
 ta_jq=$(type -a jq)
-echo "jq_bi_first=$(printf '%s\n' "$ta_jq" | head -n1)"
+echo "jq_bi_first=$(printf '%s\n' "$ta_jq" | head -n1 | grep -c fakebin/jq)"
 echo "jq_bi_has_path=$(printf '%s\n' "$ta_jq" | grep -c fakebin/jq)"
 "#,
             &[("FLASH_SH_JQ", Some("builtin"))],
         );
-        assert_eq!(s4, "jq_bi_first=jq is a flash-sh applet (built-in coreutils)\njq_bi_has_path=1\n");
+        assert_eq!(s4, "jq_bi_first=1\njq_bi_has_path=1\n");
 
         // FLASH_SH_NO_APPLETS=1: PATH awk listed first (no applet)
         let s5 = run_env(
@@ -11726,7 +11697,7 @@ fn applet_help_dispatch_and_short_flags() {
             .env_remove("FLASH_SH_APPLET")
             .env_remove("FLASH_SH_NO_INPROC")
             .env("FLASH_SH_JQ", "builtin")
-            .env("PATH", "")
+            .env("PATH", std::env::var_os("FSH_TEST_BIN").expect("stage the selected tools"))
             .current_dir(&w.0);
         if child {
             cmd.env("FLASH_SH_NO_INPROC", "1");
@@ -11735,13 +11706,11 @@ fn applet_help_dispatch_and_short_flags() {
         assert!(out.status.success() && out.stderr.is_empty(), "{script}: {}", String::from_utf8_lossy(&out.stderr));
         String::from_utf8(out.stdout).unwrap()
     };
-    let list = run("help", false);
-    let names = list.split_once("\napplets: ").unwrap().1.split_whitespace();
-    for name in names {
-        let full = run(&format!("help {name}"), false);
+    assert!(!run("help", false).contains("applets:"));
+    let names = "awk base64 basename cat cmp comm cp cut cygpath date diff dirname dos2unix du egrep env envsubst expand expr fgrep find fold gawk grep gunzip gzip head hostname install join jq ln ls md5sum mkdir mktemp mv nl nohup nproc od paste printenv readlink realpath rev rm rmdir sed seq sha256sum shuf sleep sort split stat tac tail tee timeout touch tr uname uniq unix2dos unixpath wc whoami winpath xargs yes";
+    for name in names.split_whitespace() {
+        let full = run(&format!("{name} --help"), false);
         assert!(full.starts_with(&format!("Usage: {name}")) && full.contains("\n示例\n"), "{name}");
-        assert_eq!(run(&format!("help -s {name}"), false),
-            format!("{name}: {}\n", full.lines().next().unwrap().strip_prefix("Usage: ").unwrap()));
         for child in [false, true] {
             let limit = if name == "yes" { " | head -n 20" } else { "" };
             assert_eq!(run(&format!("{name} --help{limit}"), child), full, "{name} child={child}");
@@ -11779,7 +11748,7 @@ fn locale_selects_human_help_without_running_subcommands() {
     for args in [
         &["--help"][..], &["--doctor", "-h"], &["--completions", "-h"],
         &["--completions", "install", "--help"], &["--completions", "catalog", "refresh", "-h"],
-        &["-c", "help help; help cd; help -s grep; cp -h; sort --help | head -n 1"],
+        &["-c", "help help; help cd; grep --help | head -n 1; cp -h; sort --help | head -n 1"],
     ] {
         let en = run(args, "C.UTF-8", "zh-CN", "zh");
         let cn = run(args, "", "zh-Hant-TW", "en_US");
@@ -11787,10 +11756,41 @@ fn locale_selects_human_help_without_running_subcommands() {
         assert_eq!(run(args, "", "", "fr_FR.UTF-8"), en);
         assert_eq!(run(args, "zh_CN.UTF-8", "en", "ja_JP"), cn);
     }
-    let out = run(&["-c", "LC_ALL=zh_CN help -s grep; LC_ALL=zh_CN cp -h | head -n 1; help -s grep"], "en", "", "");
-    assert_eq!(out, "grep: grep [选项] 模式 [文件...]\nUsage: cp [选项] 源... 目标\ngrep: grep [OPTIONS] PATTERN [FILE...]\n");
+    let out = run(&["-c", "LC_ALL=zh_CN grep --help | head -n 1; LC_ALL=zh_CN cp -h | head -n 1; grep --help | head -n 1"], "en", "", "");
+    assert_eq!(out, "Usage: grep [选项] 模式 [文件...]\nUsage: cp [选项] 源... 目标\nUsage: grep [OPTIONS] PATTERN [FILE...]\n");
     let query = ["--completions", "query", "--line", "cargo bu", "--json"];
     assert!(run(&query, "zh", "", "").contains("构建项目"));
     assert!(run(&query, "de_DE", "", "").contains("Build the project"));
     assert_eq!(fs::read_dir(&w.0).unwrap().count(), 0);
+}
+
+#[test]
+fn s182_path_selects_exactly_one_external_program() {
+    let w = Work::new();
+    for (dir, status) in [("my 工具", 127), ("other", 0)] {
+        fs::create_dir(w.0.join(dir)).unwrap();
+        let name = format!("{dir}/awk");
+        w.write(&name, &format!("#!/bin/sh\necho hit >> calls\necho '{dir}'\nexit {status}\n"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(w.0.join(&name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    let path = std::env::join_paths([w.0.join("my 工具"), w.0.join("other")]).unwrap();
+    let env = [("PATH", path.to_str().unwrap()), ("FLASH_SH_SELF_SH", "1")];
+    w.check_env(&["-c", "awk"], &env, 127, "my 工具\n");
+    assert_eq!(fs::read_to_string(w.0.join("calls")).unwrap(), "hit\n");
+    w.check_env(&["-c", r#"
+echo "$(awk)"
+echo input | awk
+PATH="$PWD/other" awk
+awk(){ echo function; }
+awk
+command awk
+exec awk
+echo unreachable
+"#], &env, 127, "my 工具\nmy 工具\nother\nfunction\nmy 工具\nmy 工具\n");
+    assert_eq!(fs::read_to_string(w.0.join("calls")).unwrap(), "hit\n".repeat(6));
+    w.check_env(&["-c", "echo core; awk"], &[("PATH",""), ("FLASH_SH_TOOLS",path.to_str().unwrap())], 127, "core\n");
 }

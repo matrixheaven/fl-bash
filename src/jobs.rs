@@ -1,7 +1,7 @@
 //! Background jobs (r4): real PIDs, `kill` with signals / job specs, `wait -n`, `jobs`, `disown`.
 //!
 //! flash-sh runs subshells on threads, so a background job is one of two things:
-//! * **Child** – `cmd args &` where `cmd` is an external program or an applet: it is started
+//! * **Child** – `cmd args &` where `cmd` is an external program: it is started
 //!   directly as a process and `$!` is that process's real PID (like bash).
 //! * **Thread** – anything else (`{ ...; } &`, `( ... ) &`, pipelines, functions): it runs on a
 //!   thread and gets a shell-side id. Every process the thread starts is recorded in its
@@ -90,7 +90,6 @@ pub fn can_pause_script(ao: &AndOr, sh: &crate::shell::Shell) -> bool {
             Command::Simple(simple) => simple.assigns.is_empty() && simple.redirs.is_empty() &&
                 simple.words.first().and_then(Word::as_plain).is_some_and(|name| {
                     !sh.funcs.contains_key(&name) && match name.as_str() {
-                        "sleep" => crate::fast::enabled() && matches!(sh.resolve_command(&name), crate::shell::Resolved::Applet),
                         ":" | "read" | "printf" | "echo" => sh.is_builtin_enabled(&name),
                         _ => false,
                     }
@@ -104,14 +103,6 @@ pub fn can_pause_script(ao: &AndOr, sh: &crate::shell::Shell) -> bool {
     pipeline(&ao.first, sh) && ao.rest.iter().all(|(_, p)| pipeline(p, sh))
 }
 
-#[cfg(windows)]
-pub(crate) fn console_stop(io: &crate::shell::Io) {
-    if let Some(job) = current().filter(|job| job.cooperative && is_foreground()) {
-        if crate::interactive::take_console_suspend(io) {
-            let _ = job.pause.compare_exchange(0, TSTP, Ordering::AcqRel, Ordering::Acquire);
-        }
-    }
-}
 
 /// Called when a child process is reaped so its PID is not later signalled after OS PID reuse.
 pub fn unnote_child(pid: u32) {

@@ -1,6 +1,8 @@
 # Windows 工具差异复核 · S174–S179
 
-[逐项表](option-review-v2.7.csv) · [实际字段](option-evidence-v2.7.json) · [复跑脚本](../../tests/compat-edge/review27.py) · [返回路线图](../ROADMAP-v2.7.md#audit)
+> 拆分前的历史报告。旧审计脚本已归档。如需复现，请使用 `git worktree add --detach ../fsh-audit ee2f4ae` 后在该目录构建并运行。
+
+[逐项表](option-review-v2.7.csv) · [实际字段](option-evidence-v2.7.json) · [复跑脚本](https://github.com/matrixheaven/fsh/blob/ee2f4ae/tests/compat-edge/review27.py) · [返回路线图](../ROADMAP-v2.7.md#audit)
 
 2027-01-01，Windows 11 x64，NTFS。先用 `ec66c31` 对照 2.6 留存的 707 组观察和各自差异字段，全部复现。再用源码提交 `917fc2a` 的 Release 同机复跑。大小 5,137,920 字节，SHA-256 见实际字段文件。未更改产品版本、发布包或本机安装。
 
@@ -8,7 +10,7 @@
 
 以 `cp -b` 为例，在 CSV 查同名 ID，原用例表行号对应提交 `405b347`。对照[原始快照](option-effects-v2.6.json)、[原差异](option-diffs-v2.6.json)与 JSON 的 `records["cp -b"]`。后者给出命令、十六进制 stdin、当前差异字段、fsh 与参照。普通记录数组依次为状态、stdout、stderr、文件变化。文件项含内容、链接数以及适用时的修改和访问时间。此例新目标时间为 new，旧目标的字节与旧时间保留在 b~。失败保护见 files 与 Rust 测试 `cp_short_and_interrupted_writes`。
 
-沿用[2.6 固定参照](applet-v2.6-refs.json)和[隔离夹具](../../tests/compat-edge/option_effects.py)。长输出用摘要，压缩流记头字段、解压校验与长度。隐藏临时路径和外部 ls 账户名，版本号的实际值另存 measurements。host 的 ref 为空，独立证据见 host、lifetime。额外验证组仅存本次观测，复跑时对时钟、PID 等动态量检查关系。CSV 只作核对，不提供可执行命令。
+沿用[2.6 固定参照](applet-v2.6-refs.json)和[隔离夹具](https://github.com/matrixheaven/fsh/blob/ee2f4ae/tests/compat-edge/option_effects.py)。长输出用摘要，压缩流记头字段、解压校验与长度。隐藏临时路径和外部 ls 账户名，版本号的实际值另存 measurements。host 的 ref 为空，独立证据见 host、lifetime。额外验证组仅存本次观测，复跑时对时钟、PID 等动态量检查关系。CSV 只作核对，不提供可执行命令。
 
 ## 计数与结论
 

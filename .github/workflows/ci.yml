@@ -25,6 +25,14 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: matrixheaven/fsh-tools
+          ref: 62348c9dd1a522bf5e45ddf347cbe1c7aa731739
+          path: target/fsh-tools
+          persist-credentials: false
 
       - name: Toolchain info
         run: |
@@ -49,6 +57,12 @@ jobs:
           ls -lh target/release/flash-sh
           ./target/release/flash-sh --version
 
+      - name: Stage optional commands for regression tests
+        run: |
+          python3 target/fsh-tools/build.py --shell . --stage-shell target/release/flash-sh
+          echo "FSH_TEST_BIN=$PWD/target/fsh-tools/target/test-install/bin" >> "$GITHUB_ENV"
+          echo "$PWD/target/fsh-tools/target/test-install/bin" >> "$GITHUB_PATH"
+
       - name: Stage Linux candidate
         run: python3 tests/release/candidate.py release-candidate/linux --from-binary target/release/flash-sh --target x86_64-unknown-linux-gnu
 
@@ -68,7 +82,7 @@ jobs:
           python3 tests/completions/depth.py release-candidate/linux/flash-sh
           python3 tests/completions/catalog.py release-candidate/linux/flash-sh
 
-      - name: Built-in jq test suite (181 cases)
+      - name: Packaged jq test suite (181 cases)
         run: python3 tests/jq/run.py release-candidate/linux/flash-sh --expected-only
 
       - name: Process isolation & timeout tests
@@ -151,6 +165,14 @@ jobs:
       GIT_BASH: C:\Program Files\Git\bin\bash.exe
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: matrixheaven/fsh-tools
+          ref: 62348c9dd1a522bf5e45ddf347cbe1c7aa731739
+          path: target/fsh-tools
+          persist-credentials: false
 
       - name: Toolchain info
         run: |
@@ -176,6 +198,14 @@ jobs:
           "msvc exe bytes: $($exe.Length)"
           & $exe.FullName --version
           "### Windows Build (MSVC)`n- Size: $($exe.Length) bytes`n- Build time: $([int]$t.TotalSeconds) s" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Stage optional commands for regression tests
+        run: |
+          python target/fsh-tools/build.py --shell . --stage-shell target/release/flash-sh.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $bin = (Resolve-Path target/fsh-tools/target/test-install/bin).Path
+          Add-Content $env:GITHUB_ENV "FSH_TEST_BIN=$bin"
+          Add-Content $env:GITHUB_PATH $bin
 
       - name: Stage and audit Windows candidate (MSVC)
         run: |
@@ -225,7 +255,7 @@ jobs:
           cargo test --release --locked 2>&1 | Out-Host
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Built-in jq test suite (181 cases)
+      - name: Packaged jq test suite (181 cases)
         env:
           PYTHONUTF8: "1"
         run: |

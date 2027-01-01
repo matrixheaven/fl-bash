@@ -1,5 +1,5 @@
 //! flash-sh: a small Windows-first Bash-compatible shell.
-mod applets;
+mod runtime;
 mod arith;
 mod ast;
 mod builtins;
@@ -10,7 +10,7 @@ mod powershell;
 mod messages;
 mod dirspell;
 mod expand;
-mod fast;
+
 mod interactive;
 mod jobs;
 mod parser;
@@ -18,7 +18,7 @@ mod path;
 mod pattern;
 mod proc;
 mod shell;
-mod timeout;
+
 mod translation;
 mod umask;
 
@@ -54,9 +54,7 @@ options:
   --inspect          statically inspect script AST and print JSON summary without executing
   --doctor [--json]  report the native environment without launching programs
   --json             emit JSON output for --check=read-only
-  --applets          list built-in commands (coreutils/grep/sed/find/xargs)
                      In fsh, use help NAME or NAME --help. Use help -s NAME for syntax.
-  --doctor --tools   list migration tools and their sources
   --completions -h   manage, inspect and author completion rules
   --standby          process one framed request on stdin
   -h, --help         show this help
@@ -80,8 +78,7 @@ fn main() {
         }
     }
     proc::hide_own_console_if_noninteractive();
-    let applet = std::env::var_os("FLASH_SH_APPLET").is_some();
-    let inherited_encoded = applet || std::env::var_os("FLASH_SH_ENCODED").is_some();
+    let inherited_encoded = std::env::var_os("FLASH_SH_ENCODED").is_some();
     let inherited_extra_fds = std::env::var("FLASH_SH_EXTRA_FDS").ok();
     std::env::remove_var("FLASH_SH_ENCODED");
     std::env::remove_var("FLASH_SH_EXTRA_FDS");
@@ -93,22 +90,6 @@ fn main() {
         eprintln!("flash-sh: rbash: {}", builtins::option_error("restricted"));
         std::process::exit(2);
     }
-    // Multi-call mode: FLASH_SH_APPLET passes the name as the first argument.
-    if applet || (base != "flash-sh" && applets::has(base)) {
-        std::env::remove_var("FLASH_SH_APPLET");
-        shell::INHERITED_ENCODED.store(inherited_encoded, std::sync::atomic::Ordering::Relaxed);
-        proc::applet_init();
-        let mut argv: Vec<_> = args.collect();
-        if !applet {
-            argv.insert(0, base.to_owned());
-        } else if argv.is_empty() {
-            eprintln!("flash-sh: applet name missing");
-            std::process::exit(2);
-        }
-        let code = applets::run(argv);
-        shell::flush_out();
-        std::process::exit(code);
-    }
 
     let mut args = args.peekable();
     let mut arg = args.next();
@@ -117,8 +98,7 @@ fn main() {
     }
     if args.len() == 1 && matches!(args.peek().map(String::as_str), Some("--help" | "-h")) {
         let detail = match arg.as_deref() {
-            Some("--doctor") => Some(messages::tr("检查本机环境。--json 输出结构化报告，--tools 列出工具来源。", "Inspect the local environment. --json prints a structured report. --tools lists tool sources.")),
-            Some("--applets") => Some(messages::tr("列出内置工具。用 fsh -c 'help grep' 查看用法和示例。", "List bundled tools. Use fsh -c 'help grep' for usage and examples.")),
+            Some("--doctor") => Some(messages::tr("检查本机环境。--json 输出结构化报告。", "Inspect the local environment. --json prints a structured report.")),
             Some("--standby") => Some(messages::tr("从标准输入读取一帧请求，执行后退出。供自动化客户端使用。", "Read one framed request from stdin, execute it and exit. Intended for automation clients.")),
             Some("--inspect") => Some(messages::tr("静态分析脚本并输出 JSON，不执行脚本。示例  fsh --inspect script.sh", "Inspect a script and print JSON without executing it. Example  fsh --inspect script.sh")),
             Some("--check" | "--check=read-only") => Some(messages::tr("静态检查脚本是否只读。0 通过，1 拒绝，2 出错。示例  fsh --check=read-only script.sh", "Check for read-only operations without execution. Exit 0 for allowed, 1 for denied, 2 on error. Example  fsh --check=read-only script.sh")),
@@ -129,18 +109,10 @@ fn main() {
     }
     if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
         let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {
-            (Some("--doctor"), Some("--tools"), None) => {
-                if let Err(e) = doctor::tools() {
-                    if e.kind() == std::io::ErrorKind::BrokenPipe { std::process::exit(141); }
-                    eprintln!("flash-sh: --doctor --tools: {e}");
-                    std::process::exit(1);
-                }
-                return;
-            }
             (Some("--doctor"), None, None) => false,
             (Some("--doctor"), Some("--json"), None) | (Some("--doctor=json"), None, None) => true,
             _ => {
-                eprintln!("Usage: fsh --doctor [--json|--tools]");
+                eprintln!("Usage: fsh --doctor [--json]");
                 std::process::exit(2);
             }
         };
@@ -220,10 +192,6 @@ fn main() {
             }
             "--help" | "-h" if a == "--help" || args.len() == 0 => {
                 print!("{}", messages::tr(include_str!("help.zh.txt"), HELP));
-                return;
-            }
-            "--applets" => {
-                println!("{}", applets::names());
                 return;
             }
             "--" | "-" => {

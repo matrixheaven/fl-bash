@@ -198,7 +198,7 @@ fn collate(locale: &str, a: char, b: char) -> std::cmp::Ordering {
 
 #[cfg(unix)]
 fn collate(locale: &str, a: char, b: char) -> std::cmp::Ordering {
-    use crate::applets::text::CollateLocale;
+    use crate::runtime::locale::CollateLocale;
     thread_local! {
         static LAST: std::cell::RefCell<(String, Option<CollateLocale>)> = Default::default();
     }

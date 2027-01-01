@@ -3,7 +3,7 @@ name = "flash-sh"
 version = "2.3.0"
 edition = "2021"
 license = "MIT"
-repository = "https://github.com/matrixheaven/fl-bash"
+repository = "https://github.com/matrixheaven/fsh"
 readme = "README.md"
 description = "A small, self-contained, Windows-first Bash-compatible shell for interactive use, scripts, and tool execution"
 keywords = ["bash", "shell", "windows", "cli", "agent"]
@@ -15,12 +15,10 @@ path = "src/main.rs"
 
 [dependencies]
 unicode-width = { version = "0.2", default-features = false }
-flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 memchr = "2"
 unicode-segmentation = "1"
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case", "unicode-perl"] }
 rustc-hash = "2"
-md-5 = { version = "0.11", default-features = false }
 sha2 = { version = "0.11", default-features = false }
 toml = { version = "1.1", default-features = false, features = ["parse", "std", "serde"] }
 ed25519-compact = { version = "2.8.0", default-features = false, features = ["opt_size"] }
@@ -44,9 +42,6 @@ strip = true
 panic = "abort"
 
 [profile.release.package.sha2]
-opt-level = 3
-
-[profile.release.package.md-5]
 opt-level = 3
 
 [profile.dev]

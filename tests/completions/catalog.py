@@ -19,7 +19,7 @@ def query(line, path=None):
 
 
 def check(tmp):
-    applets = subprocess.check_output([EXE, "--applets"], env=ENV).decode().split()
+    tool_list = ROOT.parent / "fsh-tools/tools.txt"
     for group in ("applets", "shell", "external"):
         path = ROOT / "completions" / (group + ".json")
         rows = json.loads(path.read_text(encoding="utf8"))
@@ -43,7 +43,9 @@ def check(tmp):
                 assert not stopped["candidates"] and stopped["fallback"] == {
                     "paths": "files", "directories": "directories", "never": "none"}[row["files"]], name
         if group == "applets":
-            assert sorted(names) == sorted(applets) and len(names) == 71
+            assert len(set(names)) == len(names) == 71
+            if tool_list.exists():
+                assert sorted(names) == sorted(tool_list.read_text("utf8").split())
         print(group, len(names), "entries,", len(rows), "records")
     for good, item, wrong in [
         ("git checkout --ou", "--ours", "git status --ou"),

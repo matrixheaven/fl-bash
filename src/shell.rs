@@ -1,6 +1,6 @@
 //! Shell state and the executor (walks the AST and runs it).
 use crate::ast::*;
-use crate::{applets, builtins, path, proc};
+use crate::{runtime, builtins, path, proc};
 use std::collections::BTreeMap;
 
 /// Hash map with a fast non-cryptographic hasher (variable names are short and not attacker-chosen).
@@ -35,7 +35,7 @@ pub type Fd = Arc<File>;
 pub static SCRIPT_FILE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Set when this process was launched by a parent `flash-sh` (via `Resolved::SelfShell`,
-/// `Resolved::Applet`, or `env`), meaning inherited CLI args and OS env vars are already
+/// or `env`), meaning inherited CLI args and OS env vars are already
 /// encoded in flash-sh's raw-byte tunnel format and must not be double-escaped.
 pub static INHERITED_ENCODED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -467,7 +467,7 @@ impl Io {
 //
 // Builtins (echo, printf, ...) used to make one write() system call per call. Writes to a *pipe*
 // are now collected per thread, up to 16 KiB or 50 ms, and flushed before anything that could
-// observe the order: starting a process, an in-process applet, a pipeline, $(...), read, wait,
+// observe the order: starting a process, a pipeline, $(...), read, wait,
 // and the end of the thread / script. Regular files and consoles are still written directly,
 // so `echo x > f; [ -s f ]` and interactive output behave exactly as before.
 
@@ -718,7 +718,7 @@ impl AMap {
         let mut v: Vec<(u32, u64, &String, &String)> =
             self.m.iter().map(|(k, (q, val))| (bash_hash_bucket(k), *q, k, val)).collect();
         // Insertion sequence uniquely breaks bucket ties; no stable sort or second Vec needed.
-        crate::applets::sort_cold(&mut v, |a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
+        crate::runtime::sort_cold(&mut v, |a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
         v.into_iter().map(|(_, _, k, val)| (k, val))
     }
     pub fn keys(&self) -> impl Iterator<Item = &String> {
@@ -1045,7 +1045,6 @@ pub struct Shell {
 
 
 pub enum Resolved {
-    Applet,
     Path(PathBuf),
     /// `sh` / `bash`: this flash-sh itself, started again (see `self_shell`)
     SelfShell,
@@ -1199,22 +1198,6 @@ impl Shell {
             let mut var = Var::new(v);
             var.exported = true;
             sh.globals.insert(k, var);
-        }
-        // Explicit, trusted fallback directories only. Preserve an empty PATH
-        // without adding an implicit current-directory entry.
-        if let Some(extra) = sh.get_str("FLASH_SH_TOOLS") {
-            let mut paths = sh.get_str("PATH").unwrap_or_default();
-            for dir in split_path_list(&extra) {
-                let native = path::to_native(&dir);
-                let p = std::path::Path::new(&native);
-                if p.is_absolute() && p.is_dir() && !split_path_list(&paths).contains(&dir) {
-                    if !paths.is_empty() { paths.push(if path::IS_WIN { ';' } else { ':' }); }
-                    paths.push_str(&dir);
-                }
-            }
-            let mut var = Var::new(paths);
-            var.exported = true;
-            sh.globals.insert("PATH".into(), var);
         }
         let no_auto_home = sh.globals.remove("FLASH_SH_NO_HOME").is_some();
         if path::IS_WIN {
@@ -1907,16 +1890,6 @@ impl Shell {
         self.globals.get(k).filter(|v| v.exported).and_then(|v| v.scalar())
     }
 
-    pub fn is_c_locale(&self, temps: &[(String, String)]) -> bool {
-        for k in ["LC_ALL", "LC_CTYPE", "LANG"] {
-            if let Some(v) = self.get_exported(k, temps) {
-                if !v.is_empty() {
-                    return crate::applets::text::is_c_locale_val(Some(v.as_str()));
-                }
-            }
-        }
-        false
-    }
 
     pub fn export_env(&self) -> Vec<(String, String)> {
         let mut seen: HashMap<String, String> = HashMap::default();
@@ -2500,7 +2473,7 @@ impl Shell {
     fn run_background(&mut self, ao: &Arc<AndOr>, io: &Io) -> i32 {
         let text = crate::jobs::andor_src(ao) + " &";
         let cooperative = self.opts.interactive && crate::jobs::can_pause_script(ao, self);
-        // `cmd args &` with an external program / applet: start the process right here so $! is
+        // `cmd args &` with an external program: start the process right here so $! is
         // its real PID (kill -0 $!, wait $!, ps all see the same number as in bash).
         if !cooperative {
             if let Some(r) = self.try_bg_process(ao, io, &text) {
@@ -2759,270 +2732,15 @@ impl Shell {
         self.pipestatus_zero = v == [0];
     }
 
-    /// True if a `Word` can be expanded without mutating shell state, running commands, or
-    /// triggering `nounset` errors. Used to skip `subshell_clone()` for pure applet pipeline stages.
-    fn is_pure_pipeline_word(&self, w: &Word) -> bool {
-        fn pure_part(p: &WordPart, nounset: bool) -> bool {
-            match p {
-                WordPart::Lit(_) | WordPart::SQ(_) | WordPart::ExtQuote(..) | WordPart::Tilde(_) => true,
-                WordPart::Translated(_) => false,
-                WordPart::DQ(parts) => parts.iter().all(|x| pure_part(x, nounset)),
-                WordPart::Param(pe) => {
-                    !nounset
-                        && !matches!(pe.name.as_str(), "RANDOM" | "BASH_SUBSHELL" | "BASHPID")
-                        && matches!(pe.op, ParamOp::Plain | ParamOp::Length)
-                        && matches!(pe.sub, Subscript::None | Subscript::At | Subscript::Star)
-                }
-                WordPart::CmdSub(_) | WordPart::ProcSub(_, _) | WordPart::Arith(_) | WordPart::CurrentCmdSub(..) => false,
-            }
-        }
-        w.parts.iter().all(|p| pure_part(p, self.opts.nounset))
-    }
-
-    /// Try to prepare a pipeline stage as a stateless in-process applet (avoids deep-cloning
-    /// `Shell` env/funcs/aliases/traps). Returns `Ok(Some((argv, tz)))` if eligible,
-    /// `Ok(None)` to use full subshell execution, or `Err(status)` if word expansion failed
-    /// (e.g. `failglob`, preventing duplicate error messages on fallback).
-    fn try_prepare_fast_stage(&mut self, cmd: &Command, io: &Io) -> Result<Option<(Vec<String>, Option<String>)>, i32> {
-        if !crate::fast::enabled() || self.opts.xtrace {
-            return Ok(None);
-        }
-        let Command::Simple(sc) = cmd else { return Ok(None) };
-        if !sc.redirs.is_empty() || !sc.assigns.is_empty() || sc.words.is_empty() {
-            return Ok(None);
-        }
-        if !sc.words.iter().all(|w| self.is_pure_pipeline_word(w)) {
-            return Ok(None);
-        }
-        let argv = match self.expand_words(&sc.words, io) {
-            Ok(v) => v,
-            Err(Flow::Exit(s)) | Err(Flow::Return(s)) | Err(Flow::CmdAbort(s)) | Err(Flow::ArithAbort(s)) | Err(Flow::IntArith(s)) => return Err(s),
-            Err(_) => return Err(1),
-        };
-        let Some(name) = argv.first() else { return Ok(None) };
-        if self.funcs.contains_key(name) || self.is_builtin_enabled(name) {
-            return Ok(None);
-        }
-        if !applets::has(name) || !matches!(self.resolve_command(name), Resolved::Applet) {
-            return Ok(None);
-        }
-        if dev_special_enabled() && argv[1..].iter().any(|a| dev_kind(a).is_some()) {
-            return Ok(None);
-        }
-        if applets::help::requested(name, &argv[1..]) || !crate::fast::is_stateless_applet(name, &argv[1..]) {
-            return Ok(None);
-        }
-        if path::IS_WIN && matches!(name.as_str(), "awk" | "gawk" | "sed" | "grep" | "egrep" | "fgrep" | "cut")
-            && applets::pipe_text::Mode::for_shell(self, &[]) != applets::pipe_text::Mode::Text {
-            return Ok(None);
-        }
-        let tz = crate::fast::applet_ctx(self, name.as_str(), &[]);
-        Ok(Some((argv, tz)))
-    }
-
-    /// Run a single pure in-memory pipeline stage (`&[u8]` -> `Vec<u8>`) without OS pipes or threads.
-    /// Returns `None` if the applet or its arguments require files, external env, or fallback.
-    pub fn try_run_in_mem_stage(&self, name: &str, args: &[String], input: &[u8], io: &Io) -> Option<(Vec<u8>, i32)> {
-        if crate::applets::help::requested(name, args) { return None; }
-        // awk and sed select the record separator when opening the stream.
-        // Non-default modes use the normal dispatch path with the shell's options.
-        if path::IS_WIN && (matches!(name, "awk" | "gawk" | "sed") && input.contains(&b'\r')
-            || matches!(name, "grep" | "egrep" | "fgrep" | "cut")
-                && applets::pipe_text::Mode::for_shell(self, &[]) != applets::pipe_text::Mode::Text) {
-            return None;
-        }
-        let ctx = crate::fast::applet_ctx(self, name, &[]);
-        match name {
-            "tr" => Some(match crate::applets::text::tr_in_mem(args, input, io) {
-                Ok(out) => (out, 0),
-                Err(st) => (Vec::new(), st),
-            }),
-            "wc" => crate::applets::text::wc_in_mem(args, input, ctx.as_deref()),
-            "cut" => crate::applets::text::cut_in_mem(args, input, ctx.as_deref() == Some("C")),
-            "base64" => crate::applets::text::base64_in_mem(args, input, io),
-            "head" => crate::applets::text::head_in_mem(args, input),
-            "tail" => crate::applets::text::tail_in_mem(args, input),
-            "sed" => crate::applets::sed::run_in_mem(args, input, ctx.as_deref() == Some("C"), io, self.cwd.clone()),
-            "awk" | "gawk" => crate::applets::awk::run_in_mem(args, input, io, self.cwd.clone()),
-            "jq" => crate::applets::jq::run_in_mem(args, input, io, self.cwd.clone()),
-            "grep" | "egrep" | "fgrep" => {
-                let mut a: Vec<String> = Vec::with_capacity(args.len() + 1);
-                match name {
-                    "egrep" => a.push("-E".into()),
-                    "fgrep" => a.push("-F".into()),
-                    _ => {}
-                }
-                a.extend_from_slice(args);
-                crate::applets::grep::run_in_mem(a, input, io, self.cwd.clone())
-            }
-            _ => None,
-        }
-    }
-
-    /// Zero-pipe fusion for common 2..=8 stage stateless pipelines when `!lastpipe && !pipefail`.
-    #[inline(never)]
-    fn try_fuse_pipeline(&mut self, cmds: &[Arc<Command>], io: &Io) -> Option<(i32, Vec<i32>, Option<Flow>)> {
-        fn lit_stage(cmd: &Command) -> Option<(&str, usize)> {
-            let Command::Simple(sc) = cmd else { return None };
-            if !sc.redirs.is_empty() || !sc.assigns.is_empty() { return None; }
-            match sc.words.first()?.parts.as_slice() {
-                [WordPart::Lit(s)] => Some((s.as_str(), sc.words.len())),
-                _ => None,
-            }
-        }
-        fn parse_head_lines(args: &[String]) -> Option<usize> {
-            let (mut count, mut i) = (10usize, 0);
-            while i < args.len() {
-                let a = args[i].as_str();
-                if a == "-q" || a == "--quiet" || a == "--silent" { i += 1; continue; }
-                let val = if a == "-n" || a == "--lines" { i += 1; args.get(i)?.as_str() }
-                    else if let Some(v) = a.strip_prefix("--lines=").or_else(|| a.strip_prefix("-n")) { v }
-                    else if a.starts_with('-') && a.len() > 1 && a[1..].bytes().all(|b| b.is_ascii_digit()) { &a[1..] }
-                    else { return None; };
-                let v = val.strip_prefix('+').unwrap_or(val);
-                if v.is_empty() || !v.bytes().all(|b| b.is_ascii_digit()) { return None; }
-                count = v.parse::<usize>().ok().filter(|&n| n > 0)?;
-                i += 1;
-            }
-            Some(count)
-        }
-        let (n0, w0) = lit_stage(&cmds[0])?;
-        let (n1, w1) = lit_stage(&cmds[1])?;
-        if cmds.len() == 2 && n0 == "cat" && (w0 == 2 || w0 == 3) && matches!(n1, "grep" | "egrep" | "fgrep") {
-            let Ok(Some((argv0, _))) = self.try_prepare_fast_stage(&cmds[0], io) else { return None };
-            let cf = match &argv0[1..] {
-                [f] if !f.starts_with('-') => f.as_str(),
-                [a, f] if a == "--" && f != "-" => f.as_str(),
-                _ => return None,
-            };
-            let fh = std::fs::File::open(crate::path::resolve(&self.cwd, cf)).ok()?;
-            if !fh.metadata().is_ok_and(|m| m.is_file()) { return None; }
-            match self.try_prepare_fast_stage(&cmds[1], io) {
-                Ok(Some((argv1, tz1))) => {
-                    let mut io_g = io.clone();
-                    io_g.fds[0] = Some(Arc::new(fh));
-                    let st = applets::pipe_text::scoped(applets::pipe_text::Mode::FusedCat, ||
-                        crate::fast::try_run_stateless(&argv1, &self.cwd, tz1.as_deref(), &io_g).unwrap_or(1));
-                    flush_out();
-                    return Some((st, vec![0, st], None));
-                }
-                Err(st1) => return Some((st1, vec![0, st1], None)),
-                Ok(None) => return None,
-            }
-        }
-        if cmds.len() == 2 && n0 == "sort" && n1 == "head" && w1 <= 4 {
-            let Ok(Some((argv0, _))) = self.try_prepare_fast_stage(&cmds[0], io) else { return None };
-            if argv0[1..].iter().any(|a| a == "--zero-terminated" || (a.starts_with('-') && !a.starts_with("--") && a.contains('z'))) {
-                return None;
-            }
-            let Ok(Some((argv1, _))) = self.try_prepare_fast_stage(&cmds[1], io) else { return None };
-            let k = parse_head_lines(&argv1[1..])?;
-            let sort_ctx = crate::fast::applet_ctx(self, "sort", &[]);
-            let st0 = crate::applets::text::sort_limit_with_ctx(&argv0[1..], Some(k), io, &self.cwd, sort_ctx.as_deref());
-            flush_out();
-            return Some(if st0 == 141 { (141, vec![141, 141], None) } else { (0, vec![st0, 0], None) });
-        }
-        if matches!(n0, "echo" | "printf")
-            && self.traps.is_empty()
-            && !self.has_nref
-            && !self.opts.nounset
-            && !self.opts.failglob
-            && (self.funcs.is_empty() || !self.funcs.contains_key(n0))
-        {
-            if let Command::Simple(sc0) = &*cmds[0] {
-                if sc0.words[1..].iter().all(|w| self.is_pure_pipeline_word(w)) {
-                    let mut stages: Vec<(Vec<String>, Option<String>)> = Vec::with_capacity(cmds.len() - 1);
-                    let mut all_ok = true;
-                    for c in &cmds[1..] {
-                        if let Ok(Some(st)) = self.try_prepare_fast_stage(c, io) {
-                            stages.push(st);
-                        } else {
-                            all_ok = false;
-                            break;
-                        }
-                    }
-                    if all_ok {
-                        if let Ok(args0) = self.expand_words(&sc0.words[1..], io) {
-                            let produced = if n0 == "echo" {
-                                Some((builtins::echo_bytes(&args0, self.opts.xpg_echo), 0))
-                            } else {
-                                builtins::printf_capture(self, &args0, io)
-                            };
-                            if let Some((in_bytes, st0)) = produced {
-                                // Try running the entire stage chain purely in RAM.
-                                let mut cur = in_bytes;
-                                let mut statuses = Vec::with_capacity(cmds.len());
-                                statuses.push(st0);
-                                let mut chain_ok = true;
-                                for (argv_k, _) in &stages {
-                                    if let Some((next, st_k)) = self.try_run_in_mem_stage(&argv_k[0], &argv_k[1..], &cur, io) {
-                                        cur = next;
-                                        statuses.push(st_k);
-                                    } else {
-                                        chain_ok = false;
-                                        break;
-                                    }
-                                }
-                                if chain_ok {
-                                    let last_st = *statuses.last().unwrap_or(&0);
-                                    let st_out = if cur.is_empty() {
-                                        last_st
-                                    } else {
-                                        use std::io::Write as _;
-                                        if let Some(f) = io.fds[1].as_deref() {
-                                            let mut w = f;
-                                            match w.write_all(&cur) {
-                                                Ok(()) => last_st,
-                                                Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => 141,
-                                                Err(_) => 1,
-                                            }
-                                        } else {
-                                            1
-                                        }
-                                    };
-                                    if let Some(last) = statuses.last_mut() {
-                                        *last = st_out;
-                                    }
-                                    flush_out();
-                                    return Some((st_out, statuses, None));
-                                }
-                                if cmds.len() == 2 && cur.len() <= 3500 {
-                                    let (ref argv1, ref tz1) = stages[0];
-                                    if let Ok((r, mut w)) = make_pipe() {
-                                        use std::io::Write as _;
-                                        let _ = w.write_all(&cur);
-                                        drop(w);
-                                        let mut io_g = io.clone();
-                                        io_g.fds[0] = Some(Arc::new(r));
-                                        let st1 = crate::fast::try_run_stateless(argv1, &self.cwd, tz1.as_deref(), &io_g).unwrap_or(1);
-                                        flush_out();
-                                        return Some((st1, vec![st0, st1], None));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        None
-    }
-
     fn run_multi_pipeline(&mut self, negate: bool, cmds: &[Arc<Command>], io: &mut Io) -> (i32, Vec<i32>, Option<Flow>) {
         enum StageWait {
             Thread(std::thread::JoinHandle<i32>),
-            Done(i32),
         }
         flush_out();
         let n = cmds.len();
         let lastpipe = self.opts.lastpipe && !self.opts.monitor;
         // the stages run at the same time (see builtins::Window: deferred `read` hand-back)
         builtins::hand_off_pipeline(io);
-        if (2..=8).contains(&n) && !lastpipe && !self.opts.pipefail && crate::fast::enabled() && !self.opts.xtrace {
-            if let Some(res) = self.try_fuse_pipeline(cmds, io) {
-                return res;
-            }
-        }
         let mut handles: Vec<StageWait> = vec![];
         let mut last_here: Option<i32> = None;
         let mut last_flow: Option<Flow> = None;
@@ -3071,42 +2789,6 @@ impl Shell {
                     }
                 }
             }
-            // Fast path: pure stateless in-process applet stages skip cloning `Shell` (env/funcs/traps).
-            // The final stage also runs directly on the current thread (avoiding an extra OS thread).
-            match self.try_prepare_fast_stage(cmd, &io2) {
-                Ok(Some((argv, tz))) => {
-                    if i == n - 1 {
-                        let st = crate::fast::try_run_stateless(&argv, &self.cwd, tz.as_deref(), &io2).unwrap_or(1);
-                        flush_out();
-                        drop(io2);
-                        last_here = Some(st);
-                        break;
-                    }
-                    let cwd = self.cwd.clone();
-                    let ctl = crate::jobs::current();
-                    let um = self.umask;
-                    handles.push(StageWait::Thread(std::thread::spawn(move || {
-                        crate::jobs::set_current(ctl);
-                        let _um = crate::umask::scope(um);
-                        let st = crate::fast::try_run_stateless(&argv, &cwd, tz.as_deref(), &io2).unwrap_or(1);
-                        crate::shell::flush_out();
-                        drop(io2);
-                        st
-                    })));
-                    continue;
-                }
-                Err(st) => {
-                    flush_out();
-                    drop(io2);
-                    if i == n - 1 {
-                        last_here = Some(st);
-                        break;
-                    }
-                    handles.push(StageWait::Done(st));
-                    continue;
-                }
-                Ok(None) => {}
-            }
             let mut sub = self.subshell_clone();
             sub.jobs.inherit(&self.jobs);
             sub.paren_sub = false;
@@ -3149,7 +2831,6 @@ impl Shell {
         for h in handles {
             statuses.push(match h {
                 StageWait::Thread(jh) => jh.join().unwrap_or(1),
-                StageWait::Done(s) => s,
             });
         }
         if let Some(s) = last_here {
@@ -6007,7 +5688,7 @@ impl Shell {
                         if let Some(llen) = stack_lhs(self, &mut lbuf) {
                             let l_str = std::str::from_utf8(&lbuf[..llen]).unwrap();
                             let nocase = self.opts.nocasematch;
-                            if let Some(sr) = crate::applets::grep::parse_simple_re(re_lit) {
+                            if let Some(sr) = crate::runtime::regex::parse_simple_re(re_lit) {
                                 if let Some(found) = sr.find(l_str, nocase) {
                                     return Ok(Some(match found {
                                         Some((s, e)) => {
@@ -6057,7 +5738,7 @@ impl Shell {
                             }
                         };
                         let nocase = self.opts.nocasematch;
-                        if let Some(sr) = crate::applets::grep::parse_simple_re(re_raw) {
+                        if let Some(sr) = crate::runtime::regex::parse_simple_re(re_raw) {
                             if let Some(found) = sr.find(&l, nocase) {
                                 match found {
                                     Some((s, e)) => {
@@ -6839,20 +6520,6 @@ impl Shell {
                 }
             }
         }
-        if let [WordPart::Lit(name)] = sc.words[0].parts.as_slice() {
-            if matches!(name.as_str(), "head" | "cat" | "tee")
-                && sc.assigns.is_empty()
-                && !self.opts.xtrace
-                && crate::fast::enabled()
-                && !self.funcs.contains_key(name)
-                && !redirs_may_mutate(&sc.redirs)
-                && sc.words[1..].iter().any(|w| matches!(w.parts.as_slice(),
-                    [WordPart::ProcSub(_, input)] if *input == (name != "tee")))
-                && matches!(self.resolve_command(name), Resolved::Applet)
-            {
-                return self.run_stream_applet(name, sc, io);
-            }
-        }
         let mut argv = self.expand_words(&sc.words, io)?;
         if argv.is_empty() {
             return self.run_assign_only(sc, io);
@@ -6920,7 +6587,7 @@ impl Shell {
                 Ok(x) => x,
                 Err(e) => return self.redir_errmsg(io, e),
             };
-            return self.run_applet_or_external(&mut argv, &temps, &mut io2);
+            return self.run_path_command(&argv, &temps, &mut io2);
         }
         let redir_mark = match self.apply_temp_redirs(&sc.redirs, io) {
             Ok(m) => m,
@@ -6976,138 +6643,14 @@ impl Shell {
             self.after_builtin(io)?;
             return r;
         }
-        let r = self.run_applet_or_external(&mut argv, &temps, io);
+        let r = self.run_path_command(&argv, &temps, io);
         self.restore_temp_redirs(redir_mark, io);
         r
     }
 
-    /// Stream standalone process-substitution operands for in-process one-pass
-    /// consumers. Functions, external commands and other operands keep file paths.
-    #[cold]
-    fn run_stream_applet(&mut self, name: &str, sc: &SimpleCmd, io: &mut Io) -> R<i32> {
-        let scope = crate::proc::interactive_foreground().then(|| {
-            crate::jobs::ForegroundPipe(Arc::new(std::sync::atomic::AtomicBool::new(true)))
-        });
-        let mark = self.rare.as_deref().map_or(0, |r| r.pipe_outsubs.len());
-        let result = self.run_stream_applet_inner(name, sc, io, scope.as_ref());
-        self.reap_pipe_outsubs_since(mark);
-        result
-    }
-
-    fn run_stream_applet_inner(&mut self, name: &str, sc: &SimpleCmd, io: &mut Io,
-                               scope: Option<&crate::jobs::ForegroundPipe>) -> R<i32> {
-        let mut argv = vec![name.to_string()];
-        let mut endpoints = Vec::new();
-        for word in &sc.words[1..] {
-            if let [WordPart::ProcSub(prog, input)] = word.parts.as_slice() {
-                if *input == (name != "tee") {
-                    let (end, pid) = match self.start_pipe_procsub(prog, *input, io, scope.map(|s| Arc::clone(&s.0))) {
-                        Ok(pair) => pair,
-                        Err(e) => return self.redir_errmsg(io, e),
-                    };
-                    if !input {
-                        self.rare.get_or_insert_with(Default::default).pipe_outsubs.push(pid);
-                    }
-                    // Above the range of user redirections. The applet's Io exists
-                    // only during this call, so no worker inherits these endpoints.
-                    let fd = 1024 + endpoints.len();
-                    argv.push(format!("/dev/fd/{fd}"));
-                    endpoints.push((fd, end));
-                    continue;
-                }
-            }
-            self.expand_words_into(std::slice::from_ref(word), io, &mut argv)?;
-        }
-
-        self.last_arg.clone_from(argv.last().unwrap());
-        let mark = self.temp_saved_mark();
-        if let Err(e) = self.apply_temp_redirs(&sc.redirs, io) {
-            self.restore_temp_redirs(mark, io);
-            return self.redir_errmsg(io, e);
-        }
-        let mut stream_io = io.clone();
-        for (fd, endpoint) in endpoints { stream_io.set_fd(fd, Some(endpoint)); }
+    fn run_path_command(&mut self, argv: &[String], temps: &[(String, String)], io: &mut Io) -> R<i32> {
         builtins::note_other_reader();
-        flush_out();
-        let result = applets::pipe_text::scoped(applets::pipe_text::Mode::for_shell(self, &[]), ||
-            crate::fast::try_run_stateless(&argv, &self.cwd, None, &stream_io).unwrap_or(1));
-        // Flush before the last endpoint is closed and the output worker is joined.
-        flush_out();
-        drop(stream_io);
-        self.restore_temp_redirs(mark, io);
-        Ok(result)
-    }
-
-    fn run_applet_or_external(&mut self, argv: &mut [String], temps: &[(String, String)], io: &mut Io) -> R<i32> {
-        let name = argv[0].as_str();
-        // anything from here on (applets, child processes) may read our files: `read`'s window goes
-        builtins::note_other_reader();
-        // `head -c 16 /dev/urandom` with an applet on Windows (no /dev there): the device file
-        // argument becomes `-` and stdin a pipe fed with zeros / random bytes
-        let resolved_applet_name: Option<String> = {
-            let name_dec = path::decode_path(name);
-            let cand = if applets::has(name) {
-                Some(name)
-            } else {
-                win_unix_bin_cmd(&name_dec).filter(|c| applets::has(c))
-            };
-            if let Some(c) = cand {
-                if matches!(self.resolve_for_execution(name, temps), Resolved::Applet) {
-                    Some(c.to_string())
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        };
-        let applet = resolved_applet_name.is_some();
-        if let Some(ref an) = resolved_applet_name {
-            if argv[0] != *an {
-                argv[0] = an.clone();
-            }
-        }
-        let mut saved_dev0: Option<Option<Fd>> = None;
-        if applet && dev_special_enabled() {
-            // Only a single device with no explicit stdin operand can use the pipe.
-            let mut devices = argv.iter().enumerate().skip(1)
-                .filter_map(|(i, a)| dev_kind(a).map(|random| (i, random)));
-            if let Some((i, random)) = devices.next() {
-                if devices.next().is_none() && !argv[1..].iter().any(|a| a == "-") {
-                    if let Some(f) = dev_pipe(random) {
-                        saved_dev0 = Some(io.fds[0].replace(f));
-                        argv[i] = "-".into();
-                    }
-                }
-            }
-        }
-        let name = argv[0].as_str();
-        let res = if applet && name == "timeout" && crate::applets::help::requested(name, &argv[1..]) {
-            Ok(crate::applets::help::show(name, false, io, crate::messages::shell(self, temps)).unwrap_or(1))
-        } else if applet && name == "timeout" {
-            Ok(crate::timeout::run(self, argv, temps, io))
-        } else if applet && crate::fast::enabled()
-            && temps.iter().all(|(k, _)| {
-                k.starts_with("LC_")
-                    || k == "LANG"
-                    || (matches!(name, "date" | "stat" | "touch" | "ls") && k == "TZ")
-                    || (name == "du" && matches!(k.as_str(), "DU_BLOCK_SIZE" | "BLOCK_SIZE" | "BLOCKSIZE"))
-                    || (matches!(name, "cp" | "mv") && matches!(k.as_str(), "SIMPLE_BACKUP_SUFFIX" | "VERSION_CONTROL"))
-                    || (matches!(name, "ls" | "basename" | "dirname") && k == "POSIXLY_CORRECT")
-            })
-        {
-            flush_out();
-            match crate::fast::try_run(self, argv, temps, io) {
-                Some(st) => Ok(st),
-                None => self.run_external(argv, temps, io),
-            }
-        } else {
-            self.run_external(argv, temps, io)
-        };
-        if let Some(orig0) = saved_dev0 {
-            io.fds[0] = orig0;
-        }
-        res
+        self.run_external(argv, temps, io)
     }
 
     /// If `argv` invokes the `exec` builtin directly or through `command [-p]* [--] ...`,
@@ -7491,8 +7034,6 @@ impl Shell {
         !self.opts.nohash && temp_path(temps).is_none()
             && (!path::IS_WIN || temp_var(temps, "PATHEXT").is_none())
             && temp_var(temps, "FLASH_SH_SELF_SH").is_none()
-            && temp_var(temps, "FLASH_SH_NO_APPLETS").is_none()
-            && temp_var(temps, "FLASH_SH_JQ").is_none()
     }
 
     // Inspection (type, command -v, completion) may read a hit but never warms
@@ -7507,9 +7048,6 @@ impl Shell {
                 if self.command_hash().is_some_and(|tbl| tbl.contains_key(name)) {
                     self.command_hash_mut().remove(name);
                 }
-                if matches!(resolved, Resolved::Applet) && temps.is_empty() {
-                    self.cache_mut().fallback.push(name.to_owned());
-                }
             }
         }
         resolved
@@ -7517,7 +7055,6 @@ impl Shell {
 
     pub fn record_command(&mut self, name: &str, path: PathBuf) {
         let cache = self.cache_mut();
-        cache.fallback.retain(|n| n != name);
         cache.paths.insert(name.to_owned(), path);
     }
 
@@ -7542,9 +7079,6 @@ impl Shell {
         let name_dec = path::decode_path(name);
         let has_sep = path::is_explicit(&name_dec);
         let lookup_ext = || if path::IS_WIN { self.lookup_var("PATHEXT", temps, clear_env) } else { None };
-        let skip_applets = || self.lookup_var("FLASH_SH_NO_APPLETS", temps, clear_env).is_some();
-        let path_first = |name| name == "jq"
-            && self.lookup_var("FLASH_SH_JQ", temps, clear_env).as_deref() != Some("builtin");
         let cache = !clear_env && path_override.is_none() && self.can_hash(temps);
         let lookup_name: &str = if has_sep {
             let p = path::resolve(&self.cwd, name);
@@ -7567,15 +7101,6 @@ impl Shell {
                 return Resolved::Path(pb);
             }
             *update = true; // stale checkhash entry
-        }
-        let applet = applets::has(lookup_name);
-        let prefer_external = applet && skip_applets();
-        // The shell can fall back to its tools after searching PATH. env's explicit
-        // environment can disable the embedded tools outright.
-        let use_applet = applet && !(clear_env && prefer_external);
-        if use_applet && ((!prefer_external && !path_first(lookup_name))
-            || table.is_some_and(|c| c.fallback.iter().any(|n| n == lookup_name))) {
-            return Resolved::Applet;
         }
         let self_setting = matches!(lookup_name, "sh" | "bash")
             .then(|| self.lookup_var("FLASH_SH_SELF_SH", temps, clear_env)).flatten();
@@ -7601,9 +7126,6 @@ impl Shell {
             if let Some(f) = find_exe(&path::join_raw(&d, lookup_name), exts) {
                 return Resolved::Path(f);
             }
-        }
-        if use_applet {
-            return Resolved::Applet;
         }
         if !clear_env && matches!(lookup_name, "sh" | "bash") && self_setting.as_deref() != Some("0") {
             return Resolved::SelfShell;
@@ -7631,27 +7153,11 @@ impl Shell {
         v
     }
 
-    /// build_command, but `bash` in argv[0] always means this flash-sh (used by `timeout` to run builtins)
-    pub fn build_self_or_command(&self, argv: &[String], temps: &[(String, String)]) -> Result<std::process::Command, (i32, String)> {
-        if argv.len() > 3 && argv[0] == "bash" && argv[1] == "-c" && argv[2] == "\"$@\"" && argv[3] == "flash-sh" {
-            return self.build_resolved(argv, temps, Resolved::SelfShell);
-        }
-        self.build_command(argv, temps)
-    }
 
     pub fn build_command(&self, argv: &[String], temps: &[(String, String)]) -> Result<std::process::Command, (i32, String)> {
         self.build_resolved(argv, temps, self.resolve_for_command(&argv[0], temp_path(temps), temps, false))
     }
 
-    #[cfg(windows)]
-    pub fn build_env_command(&self, argv: &[String], env: &[(String, String)]) -> Result<std::process::Command, (i32, String)> {
-        let resolved = self.resolve_for_command(&argv[0], Some(temp_path(env).unwrap_or("")), env, true);
-        let mut cmd = self.build_resolved_opts(argv, env, resolved, true, None)?;
-        if !env.iter().any(|(k, _)| k.eq_ignore_ascii_case("HOME")) {
-            cmd.env("FLASH_SH_NO_HOME", "1");
-        }
-        Ok(cmd)
-    }
 
     fn build_resolved(&self, argv: &[String], temps: &[(String, String)], resolved: Resolved) -> Result<std::process::Command, (i32, String)> {
         self.build_resolved_opts(argv, temps, resolved, false, None)
@@ -7666,7 +7172,10 @@ impl Shell {
         arg0_override: Option<&str>,
     ) -> Result<std::process::Command, (i32, String)> {
         let name = &argv[0];
-        let is_applet = matches!(resolved, Resolved::Applet);
+        // Only adapt the wire format after PATH has selected a packaged hard link.
+        let packaged = matches!(&resolved, Resolved::Path(p) if path::IS_WIN
+            && p.parent().and_then(|dir| dir.file_name()).is_some_and(|dir| dir.eq_ignore_ascii_case("bin"))
+            && crate::runtime::files::same_file_id(p, &p.with_file_name("fsh-tools.exe"), true, true));
         let mut is_self_shell = matches!(resolved, Resolved::SelfShell);
         let eff_var = |key: &str| -> Option<String> {
             temps
@@ -7695,16 +7204,6 @@ impl Shell {
                 }
                 return Err((127, format!("{}: command not found", name)));
             }
-            Resolved::Applet => {
-                let exe = self_exe().map_err(|e| (126, e))?;
-                let mut c = std::process::Command::new(exe);
-                let name_dec = path::decode_path(name);
-                let app_name = win_unix_bin_cmd(&name_dec).unwrap_or(name.as_str());
-                c.arg(app_name);
-                // Applets receive shell syntax, raw-byte tunnels and POSIX paths intact.
-                c.args(&argv[1..]);
-                c
-            }
             Resolved::SelfShell => {
                 // the script / -c text and its arguments go through untouched: flash-sh reads
                 // POSIX and native paths itself
@@ -7724,7 +7223,7 @@ impl Shell {
                 } else {
                     std::process::Command::new(&p)
                 };
-                if is_self_shell || msys {
+                if packaged || is_self_shell || msys {
                     c.args(&argv[1..]);
                 } else {
                     for x in &argv[1..] {
@@ -7755,7 +7254,7 @@ impl Shell {
         };
         #[cfg(unix)]
         if let Some(a0) = arg0_override {
-            if !is_applet {
+            if !packaged {
                 use std::os::unix::process::CommandExt;
                 cmd.arg0(a0);
             }
@@ -7765,7 +7264,7 @@ impl Shell {
         cmd.current_dir(&self.cwd);
         crate::umask::apply_to_command(&mut cmd);
         cmd.env_clear();
-        let pass_encoded_env = is_applet || is_self_shell;
+        let pass_encoded_env = packaged || is_self_shell;
         let apply_env = |cmd: &mut std::process::Command, k: &str, v: &str| {
             if pass_encoded_env || (msys && !k.eq_ignore_ascii_case("PATH") && !has_raw_tunnel(v)) {
                 cmd.env(k, v);
@@ -7800,13 +7299,12 @@ impl Shell {
         for (k, v) in temps {
             apply_env(&mut cmd, k, v);
         }
-        if is_applet {
+        if packaged {
             if self.opts.strict_line_endings { cmd.env("FLASH_SH_STRICT_PIPE", "1"); }
-            if applets::pipe_text::Mode::for_shell(self, temps) == applets::pipe_text::Mode::Legacy {
+            if runtime::pipe_text::Mode::for_shell(self, temps) == runtime::pipe_text::Mode::Legacy {
                 cmd.env("FLASH_SH_PIPE_TEXT", "legacy");
             }
-            cmd.env("FLASH_SH_APPLET", "1");
-            cmd.env_remove("FLASH_SH_ENCODED");
+            cmd.env("FLASH_SH_ENCODED", "1");
         } else if is_self_shell {
             cmd.env_remove("FLASH_SH_APPLET");
             cmd.env("FLASH_SH_ENCODED", "1");
@@ -9506,11 +9004,11 @@ thread_local! {
     /// emptied positional-argument Vecs, reused by call_function_owned
     static POS_POOL: std::cell::RefCell<Vec<Vec<String>>> = const { std::cell::RefCell::new(Vec::new()) };
     /// bounded O(1) cache for `[[ =~ ]]` compiled regexes (avoids recompiling and preserves DFA cache via Rc)
-    static COND_RE_CACHE: std::cell::RefCell<crate::applets::grep::BoundedReCache<Option<std::rc::Rc<CondRegex>>>> =
-        std::cell::RefCell::new(crate::applets::grep::BoundedReCache::new(2048));
+    static COND_RE_CACHE: std::cell::RefCell<crate::runtime::regex::BoundedReCache<Option<std::rc::Rc<CondRegex>>>> =
+        std::cell::RefCell::new(crate::runtime::regex::BoundedReCache::new(2048));
     /// bounded O(1) cache for literal glob patterns in `[[ == ]]` and `case`
-    static COND_GLOB_CACHE: std::cell::RefCell<crate::applets::grep::BoundedReCache<std::rc::Rc<crate::pattern::Pattern>>> =
-        std::cell::RefCell::new(crate::applets::grep::BoundedReCache::new(1024));
+    static COND_GLOB_CACHE: std::cell::RefCell<crate::runtime::regex::BoundedReCache<std::rc::Rc<crate::pattern::Pattern>>> =
+        std::cell::RefCell::new(crate::runtime::regex::BoundedReCache::new(1024));
 }
 
 #[inline]
@@ -9621,13 +9119,13 @@ fn cond_regex_get(raw: &str, nocase: bool) -> Option<std::rc::Rc<CondRegex>> {
         if let Some(hit) = c.borrow().get(raw, nocase) {
             return hit;
         }
-        let pat = crate::applets::grep::ere_to_rust(raw);
+        let pat = crate::runtime::regex::ere_to_rust(raw);
         let src = if nocase { format!("(?i){}", pat) } else { pat.clone() };
         let compiled = regex::Regex::new(&src).ok().map(|re| {
-            let posix_alts = crate::applets::grep::expand_posix_alts_caps(raw, 64).and_then(|(total_caps, branches)| {
+            let posix_alts = crate::runtime::regex::expand_posix_alts_caps(raw, 64).and_then(|(total_caps, branches)| {
                 let mut v = Vec::with_capacity(branches.len());
                 for (b, map) in branches {
-                    let bp = crate::applets::grep::ere_to_rust(&b);
+                    let bp = crate::runtime::regex::ere_to_rust(&b);
                     let bs = if nocase { format!("(?i){}", bp) } else { bp };
                     let bre = regex::Regex::new(&bs).ok()?;
                     if bre.captures_len() != map.len() {
@@ -10096,20 +9594,6 @@ fn redirs_may_mutate(redirs: &[Redir]) -> bool {
     })
 }
 
-/// Applet pipelines keep only the parent end. Neither original pipe end is
-/// inheritable; the child receives its end through the normal stdio path.
-pub(crate) fn spawn_piped(
-    cmd: &mut std::process::Command,
-    io: &Io,
-    fd: usize,
-) -> std::io::Result<(proc::Child, File)> {
-    let (read, write) = make_pipe()?;
-    let (child_end, parent_end) = if fd == 0 { (read, write) } else { (write, read) };
-    let mut streams = io.clone();
-    streams.fds[fd] = Some(Arc::new(child_end));
-    let child = spawn_with_io(cmd, &streams, proc::CommandKind::External)?;
-    Ok((child, parent_end))
-}
 
 pub(crate) fn spawn_with_io(
     cmd: &mut std::process::Command,
@@ -10264,7 +9748,6 @@ struct CmdCache {
     self_sh: Option<String>,
     relative_cwd: Option<PathBuf>,
     paths: HashMap<String, PathBuf>,
-    fallback: Vec<String>,
 }
 
 impl Shell {
@@ -10298,7 +9781,6 @@ impl Shell {
                 self_sh: self.get_str("FLASH_SH_SELF_SH"),
                 relative_cwd: relative.then(|| self.cwd.clone()),
                 paths: HashMap::default(),
-                fallback: Vec::new(),
             }));
         }
         Arc::make_mut(self.command_cache.as_mut().unwrap())
@@ -10309,7 +9791,7 @@ impl Shell {
     }
 }
 
-/// Path of our own executable (cached: applets re-run it).
+/// Path of our own executable (cached for nested shells).
 fn self_exe() -> Result<PathBuf, String> {
     static EXE: std::sync::OnceLock<Result<PathBuf, String>> = std::sync::OnceLock::new();
     EXE.get_or_init(|| std::env::current_exe().map_err(|e| e.to_string())).clone()
@@ -10487,7 +9969,7 @@ fn native_command(
             let mut args = Vec::new();
             if program == "env" || win_unix_bin_cmd(&program) == Some("env") {
                 if let Some(split) = argument.strip_prefix("-S ").or_else(|| argument.strip_prefix("-S\t")) {
-                    args = applets::sys_ops::split_env_string(split, &|k| sh.lookup_var(k, temps, clear_env))?;
+                    args = runtime::dates::split_env_string(split, &|k| sh.lookup_var(k, temps, clear_env))?;
                 } else if !argument.is_empty() && !argument.contains(char::is_whitespace) {
                     args.push(argument.to_owned());
                 }
@@ -10973,17 +10455,6 @@ pub(crate) fn open_private_temp_file(path: &std::path::Path) -> std::io::Result<
     opts.open(path)
 }
 
-/// Atomically create a new private directory (mode `0700` on Unix).
-pub(crate) fn create_private_temp_dir(path: &std::path::Path) -> std::io::Result<()> {
-    #[allow(unused_mut)]
-    let mut db = std::fs::DirBuilder::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        db.mode(0o700);
-    }
-    db.create(path)
-}
 
 /// Read exactly one line (up to and including `\n`) from `io`'s stdin one byte at a time so
 /// subsequent `read` builtins in a `-s` script observe the immediately following stdin line.

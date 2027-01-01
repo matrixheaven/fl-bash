@@ -27,7 +27,7 @@ impl Stamp {
         let file = std::fs::File::open(path).ok()?;
         let m = file.metadata().ok()?;
         Some(Self {
-            id: crate::applets::text::file_id_of_file(&file)?,
+            id: crate::runtime::files::file_id_of_file(&file)?,
             bytes: m.len(),
             written: m.modified().ok()?,
             accessed: m.accessed().ok(),

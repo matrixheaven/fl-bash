@@ -4,7 +4,7 @@
 
 ## 下载、校验和安装
 
-从 [v2.0.0 发布页](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) 下载 `fl-bash-v2.0.0-windows-x64.zip`，用 `Get-FileHash` 对照发布页的 SHA-256，再解压到空目录。先在 `manifest.json` 核对提交、目标架构、版本和文件哈希。校验记录应来自可信的 CI 运行或项目维护者。PowerShell 7 只用于运行安装脚本。
+从 [v2.0.0 发布页](https://github.com/matrixheaven/fsh/releases/tag/v2.0.0) 下载 `fl-bash-v2.0.0-windows-x64.zip`，用 `Get-FileHash` 对照发布页的 SHA-256，再解压到空目录。先在 `manifest.json` 核对提交、目标架构、版本和文件哈希。校验记录应来自可信的 CI 运行或项目维护者。PowerShell 7 只用于运行安装脚本。
 
 ```powershell
 $manifest = Get-Content ./manifest.json -Raw | ConvertFrom-Json -AsHashtable
@@ -45,6 +45,6 @@ Windows 下，直接运行交互式 Python 时，按 Ctrl+C 可让 Python 自行
 
 ## English quick start
 
-Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fl-bash/releases/tag/v2.0.0) and verify its SHA-256 before extracting it. Compare the version and SHA-256 values in `manifest.json` with the extracted executable and installer. Use PowerShell 7 to run the commands above. Omit both integration flags for an executable-only installation. The installer leaves existing Bash entries and default terminal profiles in place.
+Download the Windows x64 archive from [v2.0.0](https://github.com/matrixheaven/fsh/releases/tag/v2.0.0) and verify its SHA-256 before extracting it. Compare the version and SHA-256 values in `manifest.json` with the extracted executable and installer. Use PowerShell 7 to run the commands above. Omit both integration flags for an executable-only installation. The installer leaves existing Bash entries and default terminal profiles in place.
 
 Keep your `.fshrc` and `.fsh_history`. To upgrade an existing manual installation, verify its SHA-256 and pass it as `-AdoptExistingSha256`. Close running copies before replacing the executable. `-Action Rollback` switches to the previous verified executable. `-Action Uninstall` removes the installer-managed files and integrations while preserving user changes. The optional `-EnableBash` entry lives in a separate directory and refuses existing PATH conflicts.

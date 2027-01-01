@@ -199,65 +199,12 @@ pub fn to_native(s: &str) -> String {
 /// Decode shell raw-byte tunnel sentinels (Windows CP936/system codepage & escaped PUA-B)
 /// once without rewriting POSIX drive prefixes (`/c/...`, `/tmp/...`).
 /// Strings returned by `decode_path` must NOT be passed back to `path::resolve` (which would
-/// interpret literal PUA-B as raw bytes); use `resolve_decoded` or `Path::join` instead.
+/// interpret literal PUA-B as raw bytes); use `Path::join` instead.
 pub fn decode_path(s: &str) -> Cow<'_, str> {
     decode_native_path(s)
 }
 
-/// Resolve an already-decoded (non-tunneled) path string against `cwd`.
-pub fn resolve_decoded(cwd: &Path, decoded: &str) -> PathBuf {
-    let n = posix_to_native_w(decoded, IS_WIN, None);
-    resolve_native(cwd, &n)
-}
 
-/// Decode a shell-tunneled path string to raw bytes and normalize Windows `\` path separators
-/// to `/` without splitting Windows DBCS trail byte `0x5C` (such as GBK `0x81 0x5C` = `乗`).
-pub fn raw_path_with_slashes(s: &str) -> Vec<u8> {
-    let raw = crate::shell::decode_raw_bytes(s);
-    if !IS_WIN {
-        return raw.into_owned();
-    }
-    if !crate::shell::has_raw_bytes(s) {
-        let mut v = raw.into_owned();
-        for b in &mut v {
-            if *b == b'\\' {
-                *b = b'/';
-            }
-        }
-        return v;
-    }
-    #[cfg(windows)]
-    {
-        let (cps, n_cps) = system_codepages();
-        let cps = &cps[..n_cps];
-        let mut out = Vec::with_capacity(raw.len());
-        let mut i = 0;
-        while i < raw.len() {
-            if raw[i] >= 0x80
-                && i + 1 < raw.len()
-                && cps.iter().any(|&cp| {
-                    decode_bytes_with_codepage(cp, &raw[i..i + 2])
-                        .is_some_and(|u| u.chars().count() == 1)
-                })
-            {
-                out.push(raw[i]);
-                out.push(raw[i + 1]);
-                i += 2;
-            } else if raw[i] == b'\\' {
-                out.push(b'/');
-                i += 1;
-            } else {
-                out.push(raw[i]);
-                i += 1;
-            }
-        }
-        out
-    }
-    #[cfg(not(windows))]
-    {
-        raw.into_owned()
-    }
-}
 
 /// Join a shell-tunneled relative filename/subpath onto an already-resolved directory `dir`,
 /// decoding CP936 bytes (with multi-codepage existence probing on Windows) and unescaping PUA-B.
@@ -825,76 +772,3 @@ mod tests {
 }
 
 // ------------------------------------------------------------------ cygpath (r4)
-
-/// `cygpath [-u|-w|-m|-a] PATH...` like Git for Windows: -u -> /c/x, -w -> C:\x, -m -> C:/x.
-#[inline(never)]
-pub fn cygpath_as(name: &str, args: &[String], io: &crate::shell::Io, cwd: &Path) -> i32 {
-    let mut mode = if name == "winpath" { 'w' } else { 'u' };
-    let mut list = false;
-    let mut abs = false;
-    let mut paths = vec![];
-    let mut done = false;
-    for a in args {
-        if !done && a == "--" {
-            done = true;
-            continue;
-        }
-        if done {
-            paths.push(a.clone());
-            continue;
-        }
-        match a.as_str() {
-            "-u" | "--unix" => mode = 'u',
-            "-w" | "--windows" => mode = 'w',
-            "-m" | "--mixed" => mode = 'm',
-            "-a" | "--absolute" => abs = true,
-            "-p" | "--path" => list = true,
-            "-l" | "--long-name" => {}
-            "--help" => return if io.out("Usage: cygpath|winpath|unixpath [-u|-w|-m] [-a] [-p] PATH...\n") { 0 } else { 141 },
-            s if s.starts_with("--") => {
-                io.err(&format!("cygpath: unrecognized option '{}'\n", s));
-                return 1;
-            }
-            s if s.starts_with('-') && s.len() > 1 => {
-                for c in s[1..].chars() {
-                    match c {
-                        'u' | 'w' | 'm' => mode = c,
-                        'a' => abs = true,
-                        'p' => list = true,
-                        'l' => {}
-                        _ => {
-                            io.err(&format!("cygpath: invalid option -- '{}'\n", c));
-                            return 1;
-                        }
-                    }
-                }
-            }
-            _ => paths.push(a.clone()),
-        }
-    }
-    if paths.is_empty() {
-        io.err("cygpath: no path given\n");
-        return 1;
-    }
-    let mut out = String::new();
-    for operand in paths {
-        let entries = if list { crate::shell::split_windows_path_list(&operand) } else { vec![operand] };
-        for (i, mut entry) in entries.into_iter().enumerate() {
-            if i > 0 { out.push(if mode == 'u' { ':' } else { ';' }); }
-            if abs && !entry.is_empty() {
-                entry = resolve(cwd, &entry).to_string_lossy().into_owned();
-            } else if IS_WIN && crate::shell::has_raw_tunnel(&entry) {
-                entry = decode_native_path(&entry).into_owned();
-            }
-            let native = posix_to_native_w(&entry, true, None);
-            let r = match mode {
-                'w' => native.replace('/', "\\"),
-                'm' => native.replace('\\', "/"),
-                _ => native_to_posix_w(&native, true),
-            };
-            out.push_str(&r);
-        }
-        out.push('\n');
-    }
-    if io.out(&out) { 0 } else { 141 }
-}

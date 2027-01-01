@@ -19,7 +19,7 @@ exe = args.flash.resolve()
 jq = args.jq.resolve() if args.jq else None
 bash = Path(shutil.which("bash")).resolve()
 ref_path = str(bash.parent.parent / "usr/bin") if os.name == "nt" else "/usr/bin:/bin"
-env = dict(os.environ, PATH="", TZ="UTC", LC_ALL="C", BASH_ENV="", ENV="")
+env = dict(os.environ, PATH=os.environ["FSH_TEST_BIN"], TZ="UTC", LC_ALL="C", BASH_ENV="", ENV="")
 for key in ("FLASH_SH_NO_APPLETS", "FLASH_SH_APPLET", "FLASH_SH_JQ"):
     env.pop(key, None)
 
@@ -126,7 +126,7 @@ def compression():
             ctypes.windll.kernel32.CloseHandle(wintypes.HANDLE(handle))
     # Exercise a real closed consumer with enough incompressible data to fill a pipe.
     (root/"random").write_bytes(os.urandom(256*1024))
-    p=sp.Popen([exe,"gzip","-c","random"],env=dict(env,FLASH_SH_APPLET="1"),
+    p=sp.Popen([Path(env["PATH"])/("gzip.exe" if os.name=="nt" else "gzip"),"-c","random"],env=env,
                cwd=root,stdout=sp.PIPE)
     p.stdout.close()
     assert p.wait(timeout=5) in (141,-13)
@@ -254,7 +254,7 @@ else:
     cmd="find dir -type f -print0 | xargs -0 -n2 "+probe
     rows=[json.loads(l) for l in run(cmd)[0].splitlines()]
     assert len(rows)==(len(names)+1)//2 and sorted(x for row in rows for x in row[1:])==sorted("dir/"+n for n in names),rows
-    rows=[json.loads(l) for l in run("find dir -type f -execdir "+probe+" {} +",PATH=ref_path)[0].splitlines()]
+    rows=[json.loads(l) for l in run("find dir -type f -execdir "+probe+" {} +",PATH=os.pathsep.join([env["PATH"],ref_path]))[0].splitlines()]
     assert all(row[0]=="dir" for row in rows) and sorted(Path(x).name for row in rows for x in row[1:])==sorted(names),rows
     assert run("find dir -name '-flag' -o -name 'two words' -print")[0]==b"dir/two words\n"
     run("find dir -name '-flag' -delete")
@@ -284,7 +284,7 @@ def filters():
                     ("-c --argjson min 2 'select(.version >= $min)'",0)]:
         cmd="jq "+spec
         builtin=run(cmd,data,rc)[0]
-        assert run(cmd,data,rc,PATH=str(jq.parent),FLASH_SH_JQ="builtin")[0]==builtin
+        assert run(cmd,data,rc,PATH=os.pathsep.join([env["PATH"],str(jq.parent)]))[0]==builtin
         assert run(cmd,data,rc,PATH=str(jq.parent))[0].replace(b"\r\n",b"\n")==builtin
     assert b"jq-1.7.1" in run("jq --version",PATH=str(jq.parent))[0]
     assert b"external jq" in run("jq --stream .",status=2)[1]

@@ -3,7 +3,7 @@ use super::{
     Context,
 };
 use crate::{
-    applets::jq::{parse_rule, J},
+    runtime::json::{parse_rule, J},
     check::push_json_str,
 };
 use std::io::Write;

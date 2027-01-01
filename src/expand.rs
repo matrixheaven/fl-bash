@@ -564,10 +564,6 @@ impl Shell {
                         return Ok(res);
                     }
                 }
-            } else if (2..=8).contains(&pl.cmds.len()) && !pl.negate && pl.time.is_none() && !self.opts.pipefail {
-                if let Some(res) = self.try_fast_cmdsub_pipe(pl, io)? {
-                    return Ok(res);
-                }
             }
         }
         let (r, w) = match crate::shell::make_pipe() {
@@ -653,7 +649,7 @@ impl Shell {
             buf.retain(|&b| b != 0);
         }
         let text = pipe && buf.contains(&b'\r')
-            && crate::applets::pipe_text::Mode::for_shell(self, &[]) == crate::applets::pipe_text::Mode::Text;
+            && crate::runtime::pipe_text::Mode::for_shell(self, &[]) == crate::runtime::pipe_text::Mode::Text;
         if text {
             let mut out = 0;
             for i in 0..buf.len() {
@@ -688,15 +684,7 @@ impl Shell {
             [WordPart::Lit(s)] | [WordPart::SQ(s)] => s.as_str(),
             _ => return Ok(None),
         };
-        let is_builtin_fast = matches!(cmd, "echo" | "printf" | "basename" | "dirname" | "pwd" | "cat");
-        let is_small_applet = matches!(
-            cmd,
-            "wc" | "md5sum" | "sha256sum" | "readlink" | "realpath" | "uname" | "whoami" | "nproc" | "date" | "expr"
-        );
-        if !is_builtin_fast && !is_small_applet {
-            return Ok(None);
-        }
-        if is_builtin_fast && !sc.redirs.is_empty() {
+        if !matches!(cmd, "echo" | "printf" | "pwd") || !sc.redirs.is_empty() {
             return Ok(None);
         }
         if !self.funcs.is_empty() && self.funcs.contains_key(cmd) {
@@ -704,79 +692,6 @@ impl Shell {
         }
         if !sc.words[1..].iter().all(word_is_pure_for_cmdsub) {
             return Ok(None);
-        }
-        if is_small_applet {
-            if sc.words.len() > 9
-                || !crate::fast::enabled()
-                || !matches!(self.resolve_command(cmd), crate::shell::Resolved::Applet)
-            {
-                return Ok(None);
-            }
-            if let Some(r) = sc.redirs.first() {
-                if r.op != RedirOp::In || !matches!(r.fd, None | Some(0)) || r.fd_var.is_some() || !word_is_pure_for_cmdsub(&r.target) {
-                    return Ok(None);
-                }
-            }
-            let args = self.expand_words(&sc.words[1..], io)?;
-            if crate::applets::help::requested(cmd, &args) || args.iter().any(|a| a.starts_with("/dev/"))
-                || (cmd == "wc" && args.iter().any(|a| a.starts_with("--files0-from")))
-                || (cmd == "expr" && args.iter().map(|a| a.len()).sum::<usize>() > 2048)
-            {
-                return Ok(None);
-            }
-            let mut io2 = io.clone();
-            if let Some(r) = sc.redirs.first() {
-                let target = match self.expand_redirect(&r.target, io) {
-                    Ok(t) => t,
-                    Err(crate::shell::RedirErr::Msg(e) | crate::shell::RedirErr::MsgAt(e, _)) => {
-                        self.errmsg(io, &e);
-                        return Ok(Some(self.finish_subst(vec![], 1, io)));
-                    }
-                    Err(crate::shell::RedirErr::Flow(f)) => return Err(f),
-                };
-                if target.starts_with("/dev/") {
-                    return Ok(None);
-                }
-                match std::fs::File::open(path::resolve(&self.cwd, &target)) {
-                    Ok(f) => io2.fds[0] = Some(std::sync::Arc::new(f)),
-                    Err(e) => {
-                        self.errmsg(io, &format!("{}: {}", target, crate::shell::io_err_text(&e)));
-                        return Ok(Some(self.finish_subst(vec![], 1, io)));
-                    }
-                }
-            } else if matches!(cmd, "wc" | "md5sum" | "sha256sum") {
-                crate::builtins::note_other_reader();
-            }
-            let Ok((mut rd, wr)) = crate::shell::make_pipe() else {
-                return Ok(None);
-            };
-            crate::shell::flush_out();
-            io2.fds[1] = Some(std::sync::Arc::new(wr));
-            let mut argv = Vec::with_capacity(args.len() + 1);
-            argv.push(cmd.to_string());
-            argv.extend(args);
-            let broken = crate::shell::PIPE_BROKEN.with(|b| b.replace(false));
-            let ctx = crate::fast::applet_ctx(self, cmd, &[]);
-            let st_opt = crate::applets::pipe_text::scoped(crate::applets::pipe_text::Mode::for_shell(self, &[]), ||
-                crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2));
-            crate::shell::flush_out();
-            crate::shell::PIPE_BROKEN.with(|b| b.set(broken));
-            drop(io2);
-            let Some(st) = st_opt else {
-                return Ok(None);
-            };
-            use std::io::Read as _;
-            let mut buf = Vec::with_capacity(128);
-            let _ = rd.read_to_end(&mut buf);
-            return Ok(Some(self.finish_subst(buf, st, io)));
-        }
-        if matches!(cmd, "basename" | "dirname" | "cat") {
-            if !crate::fast::enabled()
-                || !matches!(self.resolve_command(cmd), crate::shell::Resolved::Applet)
-                || (cmd != "cat" && self.get_str("POSIXLY_CORRECT").is_some())
-            {
-                return Ok(None);
-            }
         }
         let args = self.expand_words(&sc.words[1..], io)?;
         match cmd {
@@ -803,203 +718,10 @@ impl Shell {
                     Ok(None)
                 }
             }
-            "basename" => {
-                if (args.len() == 1 || args.len() == 2) && !(args[0].starts_with('-') && args[0].len() > 1) {
-                    let norm = if path::IS_WIN { args[0].replace('\\', "/") } else { args[0].clone() };
-                    let b = if norm.is_empty() {
-                        String::new()
-                    } else {
-                        let t = norm.trim_end_matches('/');
-                        if t.is_empty() {
-                            "/".to_string()
-                        } else {
-                            t.rsplit('/').next().unwrap_or(t).to_string()
-                        }
-                    };
-                    let mut raw_b = crate::shell::decode_raw_bytes(&b).into_owned();
-                    if let Some(suf) = args.get(1) {
-                        let raw_suf = crate::shell::decode_raw_bytes(suf);
-                        if !raw_suf.is_empty() && raw_b.len() > raw_suf.len() && raw_b.ends_with(raw_suf.as_ref()) {
-                            raw_b.truncate(raw_b.len() - raw_suf.len());
-                        }
-                    }
-                    raw_b.push(b'\n');
-                    Ok(Some(self.finish_subst(raw_b, 0, io)))
-                } else {
-                    Ok(None)
-                }
-            }
-            "dirname" => {
-                if args.len() == 1 && !(args[0].starts_with('-') && args[0].len() > 1) {
-                    let norm = if path::IS_WIN { args[0].replace('\\', "/") } else { args[0].clone() };
-                    let out = crate::fast::dirname_of(&norm);
-                    let mut raw_out = crate::shell::decode_raw_bytes(&out).into_owned();
-                    raw_out.push(b'\n');
-                    Ok(Some(self.finish_subst(raw_out, 0, io)))
-                } else {
-                    Ok(None)
-                }
-            }
-            "cat" => {
-                if !args.is_empty()
-                    && args.iter().all(|a| !a.starts_with('-') && !a.starts_with("/dev/"))
-                {
-                    let mut total: Vec<u8> = Vec::new();
-                    for a in &args {
-                        let p = path::resolve(&self.cwd, a);
-                        let Ok(meta) = std::fs::metadata(&p) else { return Ok(None); };
-                        if !meta.is_file() {
-                            return Ok(None);
-                        }
-                        let Ok(b) = std::fs::read(&p) else { return Ok(None); };
-                        if args.len() == 1 {
-                            return Ok(Some(self.finish_subst(b, 0, io)));
-                        }
-                        total.extend_from_slice(&b);
-                    }
-                    Ok(Some(self.finish_subst(total, 0, io)))
-                } else {
-                    Ok(None)
-                }
-            }
             _ => Ok(None),
         }
     }
 
-    /// Zero-pipe / zero-thread in-memory fusion for 2..=8 stage pipelines
-    /// `$(echo/printf ... | tr/wc/cut/base64/head/tail/sed/awk/jq/grep ...)`
-    /// plus 2-stage bounded-output zero-thread fusion for `uniq`/`sort`/`tac`/`md5sum`/`sha256sum`.
-    fn try_fast_cmdsub_pipe(&mut self, pl: &Pipeline, io: &Io) -> R<Option<String>> {
-        if self.opts.xtrace
-            || self.opts.nounset
-            || self.opts.noexec
-            || self.opts.failglob
-            || !self.traps.is_empty()
-            || self.rare.as_deref().is_some_and(|r| !r.subshell_traps.is_empty())
-            || self.has_nref
-            || !crate::fast::enabled()
-        {
-            return Ok(None);
-        }
-        let Command::Simple(sc0) = &*pl.cmds[0] else {
-            return Ok(None);
-        };
-        if !sc0.assigns.is_empty() || !sc0.redirs.is_empty() || sc0.words.is_empty() {
-            return Ok(None);
-        }
-        let cmd0: &str = match sc0.words[0].parts.as_slice() {
-            [WordPart::Lit(s)] | [WordPart::SQ(s)] => s.as_str(),
-            _ => return Ok(None),
-        };
-        if !matches!(cmd0, "echo" | "printf") {
-            return Ok(None);
-        }
-        if !self.funcs.is_empty() && self.funcs.contains_key(cmd0) {
-            return Ok(None);
-        }
-        if !sc0.words[1..].iter().all(word_is_pure_for_cmdsub) {
-            return Ok(None);
-        }
-        let mut stage_cmds: Vec<(&str, &SimpleCmd)> = Vec::with_capacity(pl.cmds.len() - 1);
-        let mut all_in_mem = true;
-        for c in &pl.cmds[1..] {
-            let Command::Simple(sc) = &**c else { return Ok(None); };
-            if !sc.assigns.is_empty() || !sc.redirs.is_empty() || sc.words.is_empty() {
-                return Ok(None);
-            }
-            let cname: &str = match sc.words[0].parts.as_slice() {
-                [WordPart::Lit(s)] | [WordPart::SQ(s)] => s.as_str(),
-                _ => return Ok(None),
-            };
-            let is_mem = matches!(
-                cname,
-                "tr" | "wc" | "cut" | "base64" | "head" | "tail" | "sed" | "awk" | "gawk" | "jq" | "grep" | "egrep" | "fgrep"
-            );
-            let is_bounded = pl.cmds.len() == 2
-                && matches!(cname, "uniq" | "sort" | "tac" | "md5sum" | "sha256sum");
-            if !is_mem && !is_bounded {
-                return Ok(None);
-            }
-            if !is_mem {
-                all_in_mem = false;
-            }
-            if !self.funcs.is_empty() && self.funcs.contains_key(cname) {
-                return Ok(None);
-            }
-            if !matches!(self.resolve_command(cname), crate::shell::Resolved::Applet) {
-                return Ok(None);
-            }
-            if !sc.words[1..].iter().all(word_is_pure_for_cmdsub) {
-                return Ok(None);
-            }
-            stage_cmds.push((cname, sc));
-        }
-        let args0 = self.expand_words(&sc0.words[1..], io)?;
-        let in_bytes = match cmd0 {
-            "echo" => crate::builtins::echo_bytes(&args0, self.opts.xpg_echo),
-            "printf" => match crate::builtins::printf_capture(self, &args0, io) {
-                Some((out, _)) => out,
-                None => return Ok(None),
-            },
-            _ => unreachable!(),
-        };
-        if all_in_mem {
-            let mut cur = in_bytes;
-            let mut last_st = 0i32;
-            for (cname, sc) in &stage_cmds {
-                let args_k = self.expand_words(&sc.words[1..], io)?;
-                if args_k.iter().any(|a| a.starts_with("/dev/")) {
-                    return Ok(None);
-                }
-                let Some((next, st_k)) = self.try_run_in_mem_stage(cname, &args_k, &cur, io) else {
-                    return Ok(None);
-                };
-                cur = next;
-                last_st = st_k;
-            }
-            return Ok(Some(self.finish_subst(cur, last_st, io)));
-        }
-        // 2-stage bounded-output zero-thread path for stdin-only `uniq`/`sort`/`tac`/`md5sum`/`sha256sum`.
-        let (cmd1, sc1) = stage_cmds[0];
-        let args1 = self.expand_words(&sc1.words[1..], io)?;
-        if crate::applets::help::requested(cmd1, &args1) || args1.iter().any(|a| a.starts_with("/dev/")) || in_bytes.len() > 1024 {
-            return Ok(None);
-        }
-        let stdin_only_bounded = if matches!(cmd1, "md5sum" | "sha256sum") {
-            args1.is_empty() || args1.iter().all(|a| a == "-" || a == "-b" || a == "-t")
-        } else {
-            args1.iter().all(|a| a.starts_with('-') || a.bytes().all(|b| b.is_ascii_digit()))
-                && !args1.iter().any(|a| a == "-f" || a.starts_with("--files"))
-        };
-        if !stdin_only_bounded {
-            return Ok(None);
-        }
-        let Ok((r_in, mut w_in)) = crate::shell::make_pipe() else { return Ok(None); };
-        let Ok((mut r_out, w_out)) = crate::shell::make_pipe() else { return Ok(None); };
-        use std::io::{Read as _, Write as _};
-        if w_in.write_all(&in_bytes).is_err() {
-            return Ok(None);
-        }
-        drop(w_in);
-        crate::shell::flush_out();
-        let mut io2 = io.clone();
-        io2.fds[0] = Some(std::sync::Arc::new(r_in));
-        io2.fds[1] = Some(std::sync::Arc::new(w_out));
-        let mut argv = Vec::with_capacity(args1.len() + 1);
-        argv.push(cmd1.to_string());
-        argv.extend(args1);
-        let broken = crate::shell::PIPE_BROKEN.with(|b| b.replace(false));
-        let ctx = crate::fast::applet_ctx(self, cmd1, &[]);
-        let st_opt = crate::applets::pipe_text::scoped(crate::applets::pipe_text::Mode::for_shell(self, &[]), ||
-                crate::fast::try_run_stateless(&argv, &self.cwd, ctx.as_deref(), &io2));
-        crate::shell::flush_out();
-        crate::shell::PIPE_BROKEN.with(|b| b.set(broken));
-        drop(io2);
-        let Some(st) = st_opt else { return Ok(None); };
-        let mut buf = Vec::with_capacity(128);
-        let _ = r_out.read_to_end(&mut buf);
-        Ok(Some(self.finish_subst(buf, st, io)))
-    }
 
     // A quoted scalar nameref to a[@] can expand to zero or many fields.
     // Recognize it before selecting a single-field fast path.
@@ -1058,7 +780,7 @@ impl Shell {
                 .as_deref()
                 .map(|r| {
                     let mut pairs: Vec<(&String, &String)> = r.aliases.iter().collect();
-                    crate::applets::sort_cold(&mut pairs, |a, b| a.0.cmp(b.0));
+                    crate::runtime::sort_cold(&mut pairs, |a, b| a.0.cmp(b.0));
                     pairs.into_iter().map(|(_, v)| v.clone()).collect()
                 })
                 .unwrap_or_default();
@@ -1189,7 +911,7 @@ impl Shell {
                     }
                 }
                 names.retain(|n| self.lookup(n).map_or(false, |v| !v.unset));
-                crate::applets::sort_strs(&mut names);
+                crate::runtime::sort_strs(&mut names);
                 self.emit_list(names, u8::from(*star), dq, acc);
                 return Ok(());
             }
@@ -1336,7 +1058,7 @@ impl Shell {
                         .as_deref()
                         .map(|r| r.aliases.keys().cloned().collect())
                         .unwrap_or_default();
-                    crate::applets::sort_strs(&mut ks);
+                    crate::runtime::sort_strs(&mut ks);
                     ks
                 } else {
                     match self.lookup(&pe.name).filter(|v| !v.unset).map(|v| &v.val) {
@@ -1939,7 +1661,7 @@ impl Shell {
         for k in ["LC_ALL", "LC_CTYPE", "LANG"] {
             if let Some(v) = self.get_str(k) {
                 if !v.is_empty() {
-                    return crate::applets::text::is_c_locale_val(Some(v.as_str()));
+                    return crate::runtime::locale::is_c_locale_val(Some(v.as_str()));
                 }
             }
         }
@@ -2588,12 +2310,12 @@ impl Shell {
                             matched.push(join_glob(base, &escape_disk_name(&name)));
                         }
                     }
-                    crate::applets::sort_strs(&mut matched);
+                    crate::runtime::sort_strs(&mut matched);
                     next.extend(matched);
                 }
             }
             if globstar && next.len() > 1 {
-                crate::applets::sort_strs(&mut next);
+                crate::runtime::sort_strs(&mut next);
                 next.dedup();
             }
             results = next;
@@ -2624,7 +2346,7 @@ impl Shell {
                 base != "." && base != ".." && !pats.iter().any(|p| p.matches(r))
             });
         }
-        crate::applets::sort_strs(&mut results);
+        crate::runtime::sort_strs(&mut results);
         results.dedup();
         results
     }

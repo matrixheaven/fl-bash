@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix="fsh 23 中文 ") as temp:
     (root/"test.js").write_text("require('child_process').execFileSync('local-only-probe',{stdio:'inherit'})")
     env = {k:v for k,v in os.environ.items() if k.upper() in
            ("SYSTEMROOT","TEMP","TMP","PATHEXT","COMSPEC","APPDATA","LOCALAPPDATA","USERPROFILE","WINDIR")}
-    env.update(PATH=os.pathsep.join(map(str,[system,Path(sys.executable).parent,node,npm])),
+    env.update(PATH=os.pathsep.join(map(str,[os.environ["FSH_TEST_BIN"],system,Path(sys.executable).parent,node,npm])),
                HOME=temp, npm_config_offline="true", npm_config_cache=str(root/"cache"),
                npm_config_update_notifier="false")
     code = """set -e
@@ -67,18 +67,18 @@ npm.cmd --silent run probe
             out = invoke(exe, root, env, code, mode)
             assert out.splitlines() == ref.splitlines()*5, (mode, sub, out)
             print("5 nested calls passed", mode, sub)
-    tools = dict(env, FLASH_SH_TOOLS=str(local))
+    tools = dict(env, PATH=str(local) + os.pathsep + env["PATH"])
     shutil.copyfile(system/"hostname.exe",local/"patch.exe")
-    report = subprocess.check_output([exe,"--doctor","--tools"],cwd=root,env=tools).decode()
-    assert "patch\texternal" in report and "gzip\tbuiltin" in report and "perl\tmissing" in report, report
+    report = invoke(exe,root,tools,"type -a patch gzip").decode()
+    assert "patch is " in report and "gzip is " in report, report
     assert invoke(exe,root,tools,"patch") == ref
     # A downstream consumer such as Select-Object -First 1 can exit early.
     reader, writer = os.pipe()
     os.close(reader)
     try:
-        closed = subprocess.run([exe, "--doctor", "--tools"], env=tools, cwd=root,
+        closed = subprocess.run([exe, "--doctor", "--json"], env=tools, cwd=root,
                                 stdout=writer, stderr=subprocess.PIPE, timeout=10)
-        assert closed.returncode in (0, 1, 141) and b"panicked" not in closed.stderr, closed
+        assert closed.returncode in (0, 1, 2, 141) and b"panicked" not in closed.stderr, closed
     finally:
         os.close(writer)
     for encoding in ("utf-16-le","utf-16-be"):
@@ -148,7 +148,7 @@ def windows_27():
                     if sub:
                         env["FLASH_SH_NO_INPROC"] = "1"
                     if case == "paths":
-                        env["PATH"] = str(Path(sys.executable).parent)
+                        env["PATH"] = os.environ["FSH_TEST_BIN"] + os.pathsep + str(Path(sys.executable).parent)
                         (cwd / "sub dir").mkdir()
                         (cwd / "sub dir" / "文件").write_bytes(b"ok")
                         (cwd / "probe.py").write_text(
@@ -185,7 +185,7 @@ exec python.exe ../probe.py "$PWD"
                             assert values == [form(p) for p in (subdir,cwd,home,subdir,subdir)] + [None], (n,values)
                         assert {p.name for p in subdir.iterdir()} == {"seen", "文件"}
                     else:
-                        env["PATH"] = str(desktop) if case == "desktop" else os.pathsep.join(map(str,[core, desktop]))
+                        env["PATH"] = os.environ["FSH_TEST_BIN"] + os.pathsep + (str(desktop) if case == "desktop" else os.pathsep.join(map(str,[core, desktop])))
                         (cwd / "测试 hello.ps1").write_text(
                             "[IO.File]::AppendAllText((Join-Path $PWD 'seen'), '1')\n"
                             "[Console]::WriteLine($PSVersionTable.PSVersion.Major)\n"

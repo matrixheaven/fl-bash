@@ -1,4 +1,4 @@
-//! In-process unit tests (parser + executor with builtins only; applets need the real binary).
+//! Parser and executor tests. Run with the staged tools directory first on PATH.
 use crate::parser::parse_script;
 use crate::shell::{make_pipe, Flow, Io, Shell};
 use std::io::Read;
@@ -437,6 +437,7 @@ fn audit_018_regressions() {
 
     // R7: mv onto existing non-empty directory must fail with rc=1 and preserve source
     let mv_dir = td.join("mv_test");
+    std::fs::create_dir_all(&mv_dir).unwrap();
     let (_, _, rc) = run_with_err("mkdir -p s1 t1/s1; echo new > s1/f; echo old > t1/s1/g; mv s1 t1/", &mv_dir);
     assert_eq!(rc, 1, "R7 mv non-empty dir must fail");
     assert!(mv_dir.join("s1/f").exists(), "R7 source must remain intact");
@@ -612,15 +613,15 @@ fn audit7_regressions() {
     let (_, _, rc) = run_with_err("awk 'function f(){return f()} BEGIN{f()}'", &std::env::temp_dir());
     assert_ne!(rc, 0, "awk infinite recursion must error cleanly");
 
-    // F-P1-4: jq string mul & huge array setpath limits (clear PATH so built-in jq is always tested)
-    let (_, _, rc) = run_with_err(r#"PATH=''; jq -n '"a" * 1e20'"#, &std::env::temp_dir());
+    // F-P1-4: jq string mul & huge array setpath limits (run with the packaged bin first on PATH)
+    let (_, _, rc) = run_with_err(r#"jq -n '"a" * 1e20'"#, &std::env::temp_dir());
     assert_ne!(rc, 0, "jq huge string repeat must error cleanly");
-    let (_, _, rc) = run_with_err(r#"PATH=''; jq -n '.[1000000000] = 1'"#, &std::env::temp_dir());
+    let (_, _, rc) = run_with_err(r#"jq -n '.[1000000000] = 1'"#, &std::env::temp_dir());
     assert_ne!(rc, 0, "jq huge array index must error cleanly");
 
     // F-P2-1: jq $ENV and awk ENVIRON see shell-exported vars both standalone and in pipelines
-    assert_eq!(out(r#"PATH=''; export AUDIT7_ENV=hello_jq; jq -n -r '$ENV.AUDIT7_ENV'"#), "hello_jq\n");
-    assert_eq!(out(r#"PATH=''; export AUDIT7_ENV=pipe_jq; echo '{}' | jq -r '$ENV.AUDIT7_ENV'"#), "pipe_jq\n");
+    assert_eq!(out(r#"export AUDIT7_ENV=hello_jq; jq -n -r '$ENV.AUDIT7_ENV'"#), "hello_jq\n");
+    assert_eq!(out(r#"export AUDIT7_ENV=pipe_jq; echo '{}' | jq -r '$ENV.AUDIT7_ENV'"#), "pipe_jq\n");
     assert_eq!(out(r#"export AUDIT7_ENV=hello_awk; awk 'BEGIN{print ENVIRON["AUDIT7_ENV"]}'"#), "hello_awk\n");
     assert_eq!(out(r#"export AUDIT7_ENV=pipe_awk; echo x | awk '{print ENVIRON["AUDIT7_ENV"]}'"#), "pipe_awk\n");
 
@@ -1092,28 +1093,9 @@ fn upstream_and_downstream_compat_regressions() {
     assert_eq!(rc, 0);
     let xdev_out = String::from_utf8_lossy(&o);
     assert!(xdev_out.contains("fdir/keep.txt") && xdev_out.contains("fdir/sub/inner.txt"), "{}", xdev_out);
-    // Test find -ok with EOF stdin directly via run_inproc (in cargo test current_exe is the test harness,
-    // so subprocess-spawning applets like find -exec/-ok and xargs are verified against flash-sh.exe).
-    {
-        let devnull = std::fs::File::open(if cfg!(windows) { "NUL" } else { "/dev/null" }).unwrap();
-        let out_path = td.join("find_ok_out.txt");
-        let err_path = td.join("find_ok_err.txt");
-        let out_f = std::fs::File::create(&out_path).unwrap();
-        let err_f = std::fs::File::create(&err_path).unwrap();
-        let mut io = crate::shell::Io::default();
-        io.fds[0] = Some(std::sync::Arc::new(devnull));
-        io.fds[1] = Some(std::sync::Arc::new(out_f));
-        io.fds[2] = Some(std::sync::Arc::new(err_f));
-        let rc = crate::applets::find::run_inproc_with_ctx(
-            vec!["fdir".into(), "-name".into(), "keep.txt".into(), "-ok".into(), "echo".into(), "RAN".into(), "{}".into(), ";".into()],
-            &io,
-            td.clone(),
-            None,
-        );
-        drop(io);
-        assert_eq!(rc, 0);
-        assert_eq!(std::fs::read_to_string(&out_path).unwrap(), "");
-    }
+    let (ok_output, _, rc) = run_with_err("find fdir -name keep.txt -ok echo RAN {} \\; </dev/null", &td);
+    assert_eq!(rc, 0);
+    assert!(ok_output.is_empty());
     let (_, _, rc) = run_with_err("find fdir -printf '%m\\n'", &td);
     assert_ne!(rc, 0, "unsupported find -printf %m must fail");
     std::fs::write(td.join("fdir/fivek.bin"), vec![b'x'; 5000]).unwrap();

@@ -28,7 +28,8 @@ fn whitelist_deduplicates_merged_streams() -> io::Result<()> {
 
 fn probe() -> io::Result<command::Launch> {
     // Run this test binary in list-only mode, with private NUL streams.
-    let mut cmd = crate::proc::inherited_command(std::env::current_exe()?);
+    let mut cmd = std::process::Command::new(std::env::current_exe()?);
+    cmd.env_clear().envs(std::env::vars_os());
     command::Launch::new(cmd.arg("--list"))
 }
 

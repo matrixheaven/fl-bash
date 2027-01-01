@@ -18,7 +18,7 @@ fn run(cwd: &Path, script: &str, subprocess: bool) -> Output {
         .env_remove("FLASH_SH_NO_APPLETS")
         .env_remove("FLASH_SH_ENCODED")
         .env_remove("FLASH_SH_NO_INPROC")
-        .env("PATH", "")
+        .env("PATH", std::env::var_os("FSH_TEST_BIN").unwrap_or_default())
         .arg("-c")
         .arg(script);
     if subprocess {

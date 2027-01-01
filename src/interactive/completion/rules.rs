@@ -347,8 +347,7 @@ pub(super) fn decide(
         return d;
     }
     if shadowed
-        || (crate::applets::has(&d.command)
-            || crate::builtins::BUILTINS
+        || (crate::builtins::BUILTINS
                 .split_ascii_whitespace()
                 .any(|s| s == d.command))
             && raw != &d.command
