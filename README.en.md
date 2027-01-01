@@ -5,7 +5,7 @@
 
 [简体中文](./README.md) | **English**
 
-[Build from source](#quick-start) · [2.3 migration guide](docs/ROADMAP-v2.3.md) · [Shell options](docs/SHELL-OPTIONS.md) · [2.4 completion roadmap (Chinese)](docs/ROADMAP-v2.4.md) · [2.5 completion ecosystem roadmap (Chinese)](docs/ROADMAP-v2.5.md) · [2.6 tool compatibility roadmap (Chinese)](docs/ROADMAP-v2.6.md) · [Roadmaps](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
+[Build from source](#quick-start) · [2.3 migration guide](docs/ROADMAP-v2.3.md) · [Shell options](docs/SHELL-OPTIONS.md) · [2.4 completion roadmap (Chinese)](docs/ROADMAP-v2.4.md) · [2.5 completion ecosystem roadmap (Chinese)](docs/ROADMAP-v2.5.md) · [2.6 tool compatibility roadmap (Chinese)](docs/ROADMAP-v2.6.md) · [2.7 core scope, architecture and open tooling (Chinese)](docs/ROADMAP-v2.7.md) · [Roadmaps](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 A small, self-contained, **Windows-first Bash-compatible shell** (`flash-sh`) written in Rust. It supports native interactive terminals, scripts, and CLI and AI agent workloads. It requires no Git Bash, WSL, or MSYS2.
 

@@ -5,7 +5,7 @@
 
 **简体中文** | [English](./README.en.md)
 
-[源码构建](#快速开始) · [2.3 迁移指南](docs/ROADMAP-v2.3.md) · [Shell 选项](docs/SHELL-OPTIONS.md) · [2.4 补全计划](docs/ROADMAP-v2.4.md) · [2.5 补全生态与智能交互](docs/ROADMAP-v2.5.md) · [2.6 内置工具兼容性](docs/ROADMAP-v2.6.md) · [历版路线图](docs/ROADMAP.md) · [更新日志](CHANGELOG.md)
+[源码构建](#快速开始) · [2.3 迁移指南](docs/ROADMAP-v2.3.md) · [Shell 选项](docs/SHELL-OPTIONS.md) · [2.4 补全计划](docs/ROADMAP-v2.4.md) · [2.5 补全生态与智能交互](docs/ROADMAP-v2.5.md) · [2.6 内置工具兼容性](docs/ROADMAP-v2.6.md) · [2.7 核心收敛、架构治理与开放工具生态](docs/ROADMAP-v2.7.md) · [历版路线图](docs/ROADMAP.md) · [更新日志](CHANGELOG.md)
 
 一个轻量、单文件、**Windows 优先的 Rust Bash 兼容 Shell**（`flash-sh`）。支持原生交互终端，也可运行脚本、CLI 和 AI Agent 工具调用。无需安装 Git Bash、WSL 或 MSYS2。
 

@@ -2,7 +2,8 @@
 
 | 文档 | 用途 |
 |---|---|
-| **[路线图 v2.6 · 内置工具兼容性与完整性](ROADMAP-v2.6.md)** | S128–S167 待实施。先核对 [108 个抽样用例](ROADMAP-v2.6.md#baseline)，再补齐常用行为并支持按命令选用外部工具 |
+| **[路线图 v2.7 · 核心收敛、架构治理与开放工具生态](ROADMAP-v2.7.md)** | S168–S224 规划中。先修 Windows 互操作，逐项[复核 164 条记录](compat/option-review-v2.7.csv)，再按命令选择实现、拆分模块并[评估 Rust 候选](compat/rust-candidates-v2.7.md) |
+| **[路线图 v2.6 · 内置工具兼容性与完整性](ROADMAP-v2.6.md)** | S128–S143 已完成首轮 Windows 验证，见[实测报告](compat/applets-v2.6.md)。S144–S167 的去向见 [2.7 承接表](ROADMAP-v2.7.md#carry) |
 | **[路线图 v2.5 · 补全生态与智能交互](ROADMAP-v2.5.md)** | S100–S122 已完成开发与离线演练，见[体验与回归记录](COMPLETION-v2.5.md#extensions)。catalog-2 已签发 200 包，S123 贡献者验收和 S124–S127 待完成 |
 | **[路线图 v2.4 · 命令补全与按需扩展](ROADMAP-v2.4.md)** | 前五批 S73–S93 已完成，[官方补全包](../completions/PACKAGES.md)已上线。下一项 S94。[体验与范围](ROADMAP-v2.4.md#experience)、[用户自定义](ROADMAP-v2.4.md#local)、[GitHub 选装](ROADMAP-v2.4.md#packages)和[验收预算](ROADMAP-v2.4.md#verify) |
 | **[路线图 v2.3 · Windows 原生互操作与脚本迁移](ROADMAP-v2.3.md)** | S58–S72 功能、使用限制和本机验证记录 |
