@@ -2,7 +2,7 @@
 
 2027-01-01 · [进度与门槛](ROADMAP-v2.7.md#release) · [迁移与回退](PRODUCT-v2.7.md) · [安装器](SETUP.md)
 
-**本轮交付源码和本地测试包，暂缓正式发布。** Windows 核心与可选工具已分开验证。系统 ConPTY 的普通按键超过 5 ms 预算。工具仓尚缺有权限创建符号链接的成功路径。安装选择在同机新目录复现，未在第二台机器验证。Linux 只做编译检查。没有签发新版、改动现有安装或运行 CI。
+**本轮交付源码和本地测试包，暂缓正式发布。** Windows 核心与可选工具已分开验证。系统 ConPTY 的普通按键超过 5 ms 预算。原候选跳过的符号链接成功分支已在 2.7.0 单独补验。安装选择在同机新目录复现，未在第二台机器验证。Linux 只做编译检查。没有签发新版、改动现有安装或运行 CI。
 
 ## 冻结产物
 
@@ -20,7 +20,8 @@ Windows 11 x64 10.0.26300.10251，NTFS，Ryzen 7 9850X3D，PowerShell 7.7.1，Py
 
 - [五宿主与原始采样](TERMINAL-v2.7.md)区分输出管道、控制台缓冲与真实 GUI 帧。保留逐键尺寸检查、光标飘移保护及查询失败后的整区重绘。旧式输入和默认模式合计 960 次缩放。直接创建的经典控制台连续通过 30 轮，早期双层宿主的额外输入原因未确认。
 - [Rust 选型与实验](compat/reuse-v2.7.md)按命令比较。保留自研 wc、cp 和 diff。diffy 仅作为测试侧补丁应用器。独立 uu_wc 补测 GNU 9.0 缺少的 `--total=only`。sysinfo 暂缓。1,000 个单帧 worker 和 1,000 次同进程库调用分开统计。
-- [工具仓 S201–S208 报告](https://github.com/matrixheaven/fsh-tools/blob/b11aae9b417faabe6581cacc4042e29d03048edc/docs/WORKFLOWS-v2.7.md)共 22 项，21 通过、1 跳过。通过项包括 SMB 回环目录、目录 ACL 拒绝、硬链接、断开目录联接的 `touch -h`、轮转、Ctrl+C 和进程树。Windows 拒绝创建符号链接，WinError 1314 后源和旧目标保留。真符号链接、断链和链接环的成功路径需在有权限的主机复测。
+- [工具仓 S201–S208 报告](https://github.com/matrixheaven/fsh-tools/blob/b11aae9b417faabe6581cacc4042e29d03048edc/docs/WORKFLOWS-v2.7.md)共 22 项，21 通过、1 跳过。通过项包括 SMB 回环目录、目录 ACL 拒绝、硬链接、断开目录联接的 `touch -h`、轮转、Ctrl+C 和进程树。Windows 拒绝创建符号链接，WinError 1314 后源和旧目标保留。
+- 2027-01-02（UTC+8）用 2.7.0 安装版（核心 `b22ddcfd`、工具 `bf23b11e`）完成 [S206 复测](https://github.com/matrixheaven/fsh-tools/blob/b7ae6020b797fd06e3606a4adef3242643c50eb5/docs/WORKFLOWS-v2.7.md#s206-复测)。普通权限下三项通过并核对拒绝时保留原文件，临时提权只运行 `test_s206_symlink`，验证创建、断链、`touch -h` 和链接环。此次补验不改变原候选的统计。
 - `sort -S` 控制分块目标，不能限制总工作集。盘满为限额写入器模拟。最终 `-o` 写入中失败可能留下部分输出。重要数据请先写新文件并校验，再替换。`timeout --foreground` 返回 125，不启动子进程。原生作业的 fg 只能等待。外部 sleep 的 Ctrl+Z 不能等同于协作作业暂停。
 
 ## S209–S217 · 来源、帮助、切换和迁移

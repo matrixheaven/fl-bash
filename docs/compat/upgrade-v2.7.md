@@ -63,4 +63,4 @@ python -B -X utf8 tests/windows/upgrade_v27.py setup.exe --tools tools/tools.txt
 if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
 ~~~
 
-本地测试包 `fsh-2.3.0-verify-S206-S217.zip` 的 SHA-256 为 `6a5b2da180368187a5015d7dde7e570119e3b3c96944c7ea01cfb00a2310eba4`。清单插入额外安装参数的负例在启动前被拒绝。同机解包复验通过 0、2、71 项，含摘要、硬链接、实际管道、注册信息和卸载。当前 `links` 显示 WinError 1314 和跳过。只有 `passed` 才覆盖 S206 真符号链接分支。脚本不读取机器身份，S217 需另行确认在第二台机器执行。
+本地测试包 `fsh-2.3.0-verify-S206-S217.zip` 的 SHA-256 为 `6a5b2da180368187a5015d7dde7e570119e3b3c96944c7ea01cfb00a2310eba4`。清单插入额外安装参数的负例在启动前被拒绝。同机解包复验通过 0、2、71 项，含摘要、硬链接、实际管道、注册信息和卸载。该旧包当时的 `links` 显示 WinError 1314 和跳过。后续 [S206](../ROADMAP-v2.7.md#tools) 使用 2.7.0 安装版单独验证了真实符号链接。脚本不读取机器身份，S217 需另行确认在第二台机器执行。

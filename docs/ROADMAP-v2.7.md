@@ -8,13 +8,13 @@
 
 ## 本轮进度
 
-[前次候选的验收与发布决定](VERIFICATION-v2.7.md) · [版本核对和回退](PRODUCT-v2.7.md)。下表记录 2027-01-01 在 Windows x64 冻结的 `2.3.0` 构建，核心 `6b0e4960`、工具 `1fa09e59`、安装器 `17fc4003`。**新增 33 项中 31 项有结论，2 项保留待验。** S206 缺允许创建符号链接的 Windows 成功分支。S217 已完成导出和同机跨目录复装，缺第二台机器的复验。Linux 只做交叉检查。S223 勾选表示测量完成，超预算仍阻止正式发布。
+[前次候选的验收与发布决定](VERIFICATION-v2.7.md) · [版本核对和回退](PRODUCT-v2.7.md)。新增 33 项中 **32 项有结论，仅 S217 待验**。下表沿用 2027-01-01 冻结的 Windows x64 `2.3.0` 结果（核心 `6b0e4960`、工具 `1fa09e59`、安装器 `17fc4003`）。S206 于 2027-01-02（UTC+8）用 `2.7.0` 安装版补验通过。S217 已完成导出和同机跨目录复装，缺第二台机器的复验。Linux 只做交叉检查。S223 勾选表示测量完成，超预算仍阻止正式发布。
 
 | 批次 | 进度 | 本轮结果与证据 |
 |---|---:|---|
 | 五 | 4/4 | [五宿主和真实可见延迟](TERMINAL-v2.7.md)。保留重影、灰字光标、中文输入和缩放测试，分别记录耗时 |
 | 六 | 5/5 | [三方实测](compat/reuse-v2.7.md)。保留 wc、cp 和 diff，diffy 仅用于测试，暂缓 sysinfo |
-| 七 | 7/8 | [工具仓 22 项工作流](https://github.com/matrixheaven/fsh-tools/blob/b11aae9b417faabe6581cacc4042e29d03048edc/docs/WORKFLOWS-v2.7.md)通过 21 项，S206 的真符号链接成功分支跳过 |
+| 七 | 8/8 | [原工具仓 22 项工作流](https://github.com/matrixheaven/fsh-tools/blob/b11aae9b417faabe6581cacc4042e29d03048edc/docs/WORKFLOWS-v2.7.md)通过 21 项，跳过 1 项。[S206 专项复测](https://github.com/matrixheaven/fsh-tools/blob/b7ae6020b797fd06e3606a4adef3242643c50eb5/docs/WORKFLOWS-v2.7.md#s206-复测)覆盖权限拒绝和真实符号链接创建成功两种情况 |
 | 八 | 5/5 | [版本核验](../tests/release/candidate.py)和[产品回归](../tests/windows/product_v27.py)覆盖版本、来源、双语帮助、888 个提示及真实 Tab。[参数变更](compat/options-v2.7.csv)保留受限范围 |
 | 九 | 3/4 | [三种来源切换](../tests/windows/sources_v27.py)六组通过。S217 [安装选择](SETUP.md)完成同机迁移 |
 | 十 | 3/3 | [配对测试](../tests/windows/runtime_v27.py)通过。[安装与更新成本](compat/upgrade-v2.7.md)支持保留单一可选镜像。未批准二进制发布 |
@@ -245,7 +245,7 @@ Git Bash 日期套件每入口保留 5 个结果差异。与第三批相比，�
 - [x] **S203　流式管道能处理大文件与慢消费者。** cat、head、tail、tac、tee、split、paste、nl 核对 NUL、长行、短写、断管、分片拼回和内存峰值。`tee -i` 要观察中断后存活及输出。`tail -f/-F` 区分跟随文件与名称，复用 S179 的轮转哨兵。需要回读或暂存的命令写明磁盘与内存约束。
 - [x] **S204　比较、编码和生成工具有可靠结果。** cmp、comm、diff、join 验证排序前提、列、差异状态、补丁应用。base64、md5sum、sha256sum、od 用已知字节、坏清单、字节序和失败报告回读。seq、shuf、expr、yes 检查格式、边界、随机结果约束、算术错误和提前断管，避免把随机文本逐字相等当标准。
 - [x] **S205　目录与元数据能解释。** 对 A034、A086、A087、A095 及 S175–S177，优先验证 `ls -i`、颜色、所有者与组、`du --time`。终端与重定向分开，涵盖硬链接去重、稀疏文件、长路径、不可访问目录和网络目录。ls、stat、test 分清可观察属性、Unix 权限和实际可执行性。没有可靠字段时标明不可用。
-- [ ] **S206　路径转换和链接不破坏源文件。** 针对 A014、A066 验证 `dos2unix/unix2dos -n 输入 输出`、`--stdout`、同一文件和目标冲突。basename、dirname、readlink、realpath、cygpath、unixpath、winpath 核对盘符、UNC、缺失组件、列表往返、链接环与 NUL。`ln -s` 遇权限拒绝时提示开发者模式或相应权限，说明可选方案的语义差异。禁止暗中复制、改建硬链接或目录联接。补有权限时的断链与 `touch -h`。**待验**　已核对权限拒绝和断开目录联接，真符号链接由本机 WinError 1314 阻止。
+- [x] **S206　路径转换和链接不破坏源文件。** 针对 A014、A066 验证 `dos2unix/unix2dos -n 输入 输出`、`--stdout`、同一文件和目标冲突。basename、dirname、readlink、realpath、cygpath、unixpath、winpath 核对盘符、UNC、缺失组件、列表往返、链接环与 NUL。`ln -s` 遇权限拒绝时提示开发者模式或相应权限，说明可选方案的语义差异。禁止暗中复制、改建硬链接或目录联接。补有权限时的断链与 `touch -h`。**[已验证](https://github.com/matrixheaven/fsh-tools/blob/b7ae6020b797fd06e3606a4adef3242643c50eb5/docs/WORKFLOWS-v2.7.md#s206-复测)**　普通权限下确认 WinError 1314 时旧文件保留。临时提权后验证真实符号链接、断链和自指环。`touch -h` 只修改链接时间，源文件内容和修改时间不变，目标缺失时不会重建。
 - [x] **S207　系统与环境值能在另一台机器重现。** date、sleep 测时区、夏令时和中断。env、printenv、envsubst 测清空、临时赋值、变量名大小写与原生 PATH。保留 Shell 变量大小写，复测 Windows `SystemRoot/SYSTEMROOT` 的现有读取别名、重名冲突及导出规则。hostname、uname、whoami、nproc、mktemp 用系统读数、资源配额与实际创建结果核对。
 - [x] **S208　timeout 与 nohup 不留下失控子进程。** 用[作业哨兵](../tests/windows/job_control.py)核实 `--foreground`、信号、超时升级、挂断、重定向和进程树。分别测协作作业、原生后台作业、已退出未读取状态，核对 PID、键盘归属、状态和清理。无法重新接管输入时明确说明，只能等待的 `fg` 保持部分支持。
 
