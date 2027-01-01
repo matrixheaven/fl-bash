@@ -6,7 +6,7 @@
 
 ## 冻结产物
 
-Windows 11 x64 10.0.26300.10251，NTFS，Ryzen 7 9850X3D，PowerShell 7.7.1，Python 3.12.10。Rust 1.100.1（20ddd0171），LLVM 23.1.5，目标 `x86_64-pc-windows-msvc`。对照为第四批核心 `6ab5c2d` 与工具 `8f2ed1d`。本轮工具代码 [3ad62c1](https://github.com/matrixheaven/fsh-tools/commit/3ad62c141085bde591751aedc7caa932ba1b4b09)，[b11aae9](https://github.com/matrixheaven/fsh-tools/commit/b11aae9b417faabe6581cacc4042e29d03048edc) 仅更新报告。Cargo 版本均为 `2.3.0`。
+Windows 11 x64 10.0.26300.10251，NTFS，Ryzen 7 9850X3D，PowerShell 7.7.1，Python 3.12.10。Rust 1.100.1（20ddd0171），LLVM 23.1.5，目标 `x86_64-pc-windows-msvc`。对照为第四批核心 `6ab5c2d` 与工具 `8f2ed1d`。本轮主仓代码 [b1789dd](https://github.com/matrixheaven/fsh/commit/b1789ddc1552dfc99d3df31ecab574bf48c2f75e)，工具代码 [3ad62c1](https://github.com/matrixheaven/fsh-tools/commit/3ad62c141085bde591751aedc7caa932ba1b4b09)，[b11aae9](https://github.com/matrixheaven/fsh-tools/commit/b11aae9b417faabe6581cacc4042e29d03048edc) 仅更新报告。Cargo 版本均为 `2.3.0`。
 
 | 文件 | 字节 | SHA-256 |
 |---|---:|---|
@@ -91,4 +91,4 @@ python -B -X utf8 tests/jq/edge_run.py --flash $exe --jq $jq --json target/jq253
 python -B -X utf8 packaging/licenses.py --check
 ~~~
 
-[候选校验器](../tests/release/candidate.py)在 Windows 使用 PowerShell 7 和 MSVC dumpbin，核对 PE、命令行、导入库和清单中的每个文件。用户指南、路线图、帮助索引和安装脚本可离线查看。未随包附带的源码与原始样本链接固定到清单记录的提交，打开这些链接需要联网。清单本身需由可信渠道验证，不能代替签名。
+[候选校验器](../tests/release/candidate.py)在 Windows 使用 PowerShell 7 和 MSVC dumpbin，核对 PE、命令行、导入库和清单中的每个文件。用户指南、路线图、帮助索引和安装脚本可离线查看。未随包附带的源码与原始样本链接固定到清单记录的提交，打开这些链接需要联网。主仓 `b1789dd` 干净工作树生成的 Windows 核心包清单列 42 个文件，二次验哈希、PE 元数据与本地链接均通过。单独修改副本中的 README.md 后，校验器按预期拒绝。清单本身需由可信渠道验证，不能代替签名。
