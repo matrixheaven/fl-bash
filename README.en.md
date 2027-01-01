@@ -5,9 +5,23 @@
 
 [简体中文](./README.md) | **English**
 
-[Build from source](#quick-start) · [2.3 migration guide](docs/ROADMAP-v2.3.md) · [Shell options](docs/SHELL-OPTIONS.md) · [2.4 completion roadmap (Chinese)](docs/ROADMAP-v2.4.md) · [2.5 completion ecosystem roadmap (Chinese)](docs/ROADMAP-v2.5.md) · [2.6 tool compatibility roadmap (Chinese)](docs/ROADMAP-v2.6.md) · [2.7 core scope, architecture and open tooling (Chinese)](docs/ROADMAP-v2.7.md) · [Roadmaps](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
+A Windows-first Bash-compatible shell in Rust for interactive sessions, scripts, CLI use and one-shot standby requests. The shell runs as a single file. Choose any of 71 external tools or put your own awk or jq first on PATH.
 
-A Windows-first Bash-compatible shell in Rust for interactive sessions, scripts and one-shot standby requests. [fsh-tools](https://github.com/matrixheaven/fsh-tools) supplies 71 optional commands. [fsh-completions](https://github.com/matrixheaven/fsh-completions) supplies additional completion rules.
+| What you need | Version and documentation |
+|---|---|
+| Published Windows x64 archive | [v2.0.0](https://github.com/matrixheaven/fsh/releases/tag/v2.0.0) uses the [original layout](docs/RELEASE_CANDIDATE.md) |
+| Development source | Cargo `2.3.0`. [Setup, tool selection and removal](docs/SETUP.md) · [Migration and rollback](docs/PRODUCT-v2.7.md) |
+| Development milestones | [Roadmap 2.7](docs/ROADMAP-v2.7.md) · [Previous plans](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) |
+| Commands and completion | [fsh-tools](https://github.com/matrixheaven/fsh-tools) provides executables. The shell ships [built-in rules](completions/README.md). The independent [catalog-2](https://github.com/matrixheaven/fsh-completions) offers 200 optional rule packages |
+
+Check what actually runs in PowerShell. Several builds can share the same version number.
+
+~~~powershell
+Get-Command fsh -All | Select-Object Source, Version
+fsh --version
+fsh -c 'type -a awk jq gzip'
+fsh --doctor --find awk jq gzip
+~~~
 
 ## Quick Start
 

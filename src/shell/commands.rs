@@ -638,6 +638,30 @@ impl Shell {
                 }
             }
         }
+        if let [WordPart::Lit(name)] = sc.words[0].parts.as_slice() {
+            if matches!(name.as_str(), "head" | "cat" | "tee")
+                && sc.assigns.is_empty()
+                && !self.funcs.contains_key(name)
+                && !redirs_may_mutate(&sc.redirs)
+                && sc.words[1..].iter().any(|w| matches!(w.parts.as_slice(),
+                    [WordPart::ProcSub(_, input)] if *input == (name != "tee")))
+                && sc.words.len() <= 64
+                // Dynamic substitutions can change PATH, define a function or
+                // change directory. Expand those once on the normal path.
+                && sc.words[1..].iter().all(|w| matches!(w.parts.as_slice(), [WordPart::ProcSub(..)])
+                    || crate::expand::word_is_pure_for_cmdsub(w))
+                && sc.redirs.iter().all(|r| r.fd_var.is_none() && r.fd.unwrap_or(0) <= 2
+                    && crate::expand::word_is_pure_for_cmdsub(&r.target)
+                    && r.heredoc.is_none())
+                && (cfg!(windows) || (io.fds[3..].iter().filter(|fd| fd.is_some()).count()
+                    + io.extra.as_deref().map_or(0, |fds| fds.len()) + sc.words.len() <= 64))
+                && matches!(self.resolve_command(name), Resolved::Path(ref p)
+                    if p.parent().and_then(|d| d.file_name()).is_some_and(|d| d.eq_ignore_ascii_case("bin"))
+                    && crate::discovery::tool(p))
+            {
+                return self.run_stream_tool(name, sc, io);
+            }
+        }
         let mut argv = self.expand_words(&sc.words, io)?;
         if argv.is_empty() {
             return self.run_assign_only(sc, io);
@@ -764,6 +788,70 @@ impl Shell {
         let r = self.run_path_command(&argv, &temps, io);
         self.restore_temp_redirs(redir_mark, io);
         r
+    }
+
+    // Only one-pass readers/writers in a matching image support this
+    // contract. User functions and arbitrary PATH hits keep seekable files.
+    #[cold]
+    fn run_stream_tool(&mut self, name: &str, sc: &SimpleCmd, io: &mut Io) -> R<i32> {
+        let scope = crate::proc::interactive_foreground().then(|| {
+            crate::jobs::ForegroundPipe(Arc::new(std::sync::atomic::AtomicBool::new(true)))
+        });
+        let mark = self.rare.as_deref().map_or(0, |r| r.pipe_outsubs.len());
+        let result = self.run_stream_tool_inner(name, sc, io, scope.as_ref());
+        self.reap_pipe_outsubs_since(mark);
+        result
+    }
+
+    fn run_stream_tool_inner(&mut self, name: &str, sc: &SimpleCmd, io: &mut Io,
+                               scope: Option<&crate::jobs::ForegroundPipe>) -> R<i32> {
+        let mut argv = vec![name.to_string()];
+        let mut endpoints = Vec::new();
+        let mut next_fd = if cfg!(windows) { 1024 } else { 512 };
+        for word in &sc.words[1..] {
+            if let [WordPart::ProcSub(prog, input)] = word.parts.as_slice() {
+                if *input == (name != "tee") {
+                    let (end, pid) = match self.start_pipe_procsub(prog, *input, io, scope.map(|s| Arc::clone(&s.0))) {
+                        Ok(pair) => pair,
+                        Err(e) => return self.redir_errmsg(io, e),
+                    };
+                    if !input {
+                        self.rare.get_or_insert_with(Default::default).pipe_outsubs.push(pid);
+                    }
+                    // Use a private descriptor range for the child only. On
+                    // Unix /dev/fd is backed by inherited descriptors.
+                    while cfg!(unix) && io.get_fd(next_fd).is_some() { next_fd += 1; }
+                    argv.push(format!("/dev/fd/{next_fd}"));
+                    endpoints.push((next_fd, end));
+                    next_fd += 1;
+                    continue;
+                }
+            }
+            self.expand_words_into(std::slice::from_ref(word), io, &mut argv)?;
+        }
+
+        self.last_arg.clone_from(argv.last().unwrap());
+        let mark = self.temp_saved_mark();
+        if let Err(e) = self.apply_temp_redirs(&sc.redirs, io) {
+            self.restore_temp_redirs(mark, io);
+            return self.redir_errmsg(io, e);
+        }
+        if self.opts.xtrace {
+            self.trace(io, &argv.iter().map(|s| quote_for_trace(s)).collect::<Vec<_>>().join(" "));
+        }
+        #[cfg(unix)]
+        let mut stream_io = io.clone();
+        #[cfg(not(unix))]
+        let mut stream_io = {
+            let mut child = Io::default();
+            child.fds[..3].clone_from_slice(&io.fds[..3]);
+            child
+        };
+        for (fd, endpoint) in endpoints { stream_io.set_fd(fd, Some(endpoint)); }
+        let result = self.run_path_command(&argv, &[], &mut stream_io);
+        drop(stream_io);
+        self.restore_temp_redirs(mark, io);
+        result
     }
 
     fn run_path_command(&mut self, argv: &[String], temps: &[(String, String)], io: &mut Io) -> R<i32> {

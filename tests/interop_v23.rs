@@ -32,7 +32,7 @@ fn s59_native_path() {
         r#"set -e
 mkdir -p "local bin"
 cp probe.exe "local bin/local-only-probe.exe"
-PATH="$PWD/local bin:$SystemRoot\System32"
+PATH="$PWD/local bin:$SystemRoot\System32;$PATH"
 export PATH
 local-only-probe > a
 cmd.exe /d /c local-only-probe > b

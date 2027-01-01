@@ -1,8 +1,13 @@
 # Changelog
 
-All notable changes to `flash-sh` (distributed via `fl-bash`) are documented in this file.
+Changes to fsh and its companion tools.
 
 ## [Unreleased]
+
+- [迁移指南](docs/PRODUCT-v2.7.md)新增版本核对、工具选择导出和回退。核心、配套镜像和安装器均带 Windows 版本信息。
+- `--doctor --find` 只读取本地来源。工具参数补全跟随 PATH，`--completions query --live` 可预览，`recommend --details` 展开限制。中英文帮助列出退出码及覆盖风险。
+- 修复菜单布局失效、配套 cat/head/tee 的流式进程替换，以及参数展开更换命令时的管道处理。保留第三方命令的可回读输入。
+- [工具仓](https://github.com/matrixheaven/fsh-tools/blob/main/docs/WORKFLOWS-v2.7.md)支持 sort 分块归并、tee 忽略 Ctrl+C、ls 文件号、du 子树时间和换行转换新文件模式。timeout --foreground 返回 125。
 
 - Shell 与 [fsh-tools](https://github.com/matrixheaven/fsh-tools) 分离。原 71 个工具作为可选的外部命令按 PATH 顺序查找。移除 `--applets`、`--doctor --tools` 和工具回退逻辑。依赖空 PATH 的脚本需显式传入 bin。
 - 新增 Windows [setup.exe 与 uninstall.exe](docs/SETUP.md)，默认全选，可只安装 Shell。旧版安装独立保留。

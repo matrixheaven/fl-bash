@@ -44,7 +44,9 @@ pub(super) fn name(raw: &str) -> Cow<'_, str> {
     }
 }
 
+#[derive(Clone)]
 pub(super) struct Policy<'a> {
+    pub unknown_tool: bool,
     pub matching: Option<matching::Mode>,
     pub mode: &'a str,
     pub disabled: &'a str,
@@ -53,6 +55,7 @@ pub(super) struct Policy<'a> {
 impl<'a> Policy<'a> {
     pub fn new(mode: &str, disabled: &'a str) -> Self {
         Self {
+            unknown_tool: false,
             matching: None,
             mode: match mode {
                 "off" => "off",
@@ -348,12 +351,13 @@ pub(super) fn decide(
     }
     if shadowed
         || (raw != &d.command
-            && (crate::builtins::is_builtin(&d.command) || super::catalog::bundled_tool(&d.command)))
+            && (crate::builtins::is_builtin(&d.command)
+                || (super::catalog::bundled_tool(&d.command) && crate::path::is_explicit(raw))))
     {
         d.reason = "shadowed";
         return d;
     }
-    let built = if fixtures
+    let built = if policy.unknown_tool || fixtures
         .iter()
         .any(|r| r.source == "builtin" && name(&r.command) == d.command)
     {

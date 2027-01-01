@@ -326,7 +326,13 @@ fn spawn_one(cmd: &Command, io: &Io, kind: CommandKind, keep_desc: Option<bool>,
         &detached
     } else { io };
     let tree = CommandTree::prepare(kind, keep_desc)?;
-    let streams = Stdio::new(io, launch.is_self)?;
+    // A stream consumer receives only its private pipe endpoints. Never
+    // pass the shell's other descriptors to a native child.
+    let private = io.extra.as_ref().is_some_and(|v| !v.is_empty()
+        && v.iter().all(|(fd, _)| (1024..1088).contains(fd)))
+        && io.fds[3..].iter().all(Option::is_none)
+        && crate::discovery::tool(std::path::Path::new(cmd.get_program()));
+    let streams = Stdio::new(io, launch.is_self || private)?;
     if let Some(ef) = streams.extra_fds_env() {
         launch.append_env("FLASH_SH_EXTRA_FDS", &ef);
     }

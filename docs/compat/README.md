@@ -1,6 +1,6 @@
 # fl-bash 兼容性测试现状与跨设备续测指南
 
-> 当前最新版本：**`v1.2.3`**（Windows x64 正式版 `flash-sh.exe` SHA-256：`13aa7bfd90e2f5c25567abcd6f8551caf0a350bfcda29f73a4ddab45795fad10`，`3,276,800 B`）；历史基线日志完整保留于 [logs/v1.0.5/](logs/v1.0.5/)（`v1.0.5` 快照）与 [logs/main/](logs/main/)（`v1.0.6` JSON / `v1.0.10` `suite-runs.log` 历史基线快照）。
+> 这是历史归档。当前开发进度见 [2.7](../ROADMAP-v2.7.md)，安装和回退见[迁移指南](../PRODUCT-v2.7.md)。下列基线对应 **`v1.2.3`**（Windows x64 正式版 `flash-sh.exe` SHA-256：`13aa7bfd90e2f5c25567abcd6f8551caf0a350bfcda29f73a4ddab45795fad10`，`3,276,800 B`）；历史基线日志完整保留于 [logs/v1.0.5/](logs/v1.0.5/)（`v1.0.5` 快照）与 [logs/main/](logs/main/)（`v1.0.6` JSON / `v1.0.10` `suite-runs.log` 历史基线快照）。
 >
 > 本文档及 [logs/main/](logs/main/)、[logs/v1.0.5/](logs/v1.0.5/) 内的脱敏历史基线快照用于记录各阶段兼容性检查结果、剩余已知差异和标准化复跑方法，便于在任意 Windows / Linux / WSL 设备上直接接续测试与对比基线。
 

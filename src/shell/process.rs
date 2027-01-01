@@ -628,7 +628,7 @@ pub(crate) fn extension_list(list: &str) -> impl Iterator<Item = &str> {
         .filter(|s| s.len() > 1 && s.starts_with('.') && !s.contains(['/', '\\', ':']))
 }
 
-fn native_extension(ext: &str) -> bool {
+pub(crate) fn native_extension(ext: &str) -> bool {
     ["exe", "com", "bat", "cmd", "ps1"].iter().any(|s| s.eq_ignore_ascii_case(ext))
 }
 

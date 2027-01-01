@@ -95,61 +95,7 @@ impl Cache {
     }
 }
 
-// Reject shares before probing a path, then check every component, including
-// intermediate junctions. Do not canonicalize through a link first.
-pub(super) fn local(path: &Path) -> Option<PathBuf> {
-    use std::path::Component;
-    if !path.is_absolute() || path.to_str()?.starts_with("//") {
-        return None;
-    }
-    #[cfg(windows)]
-    {
-        use std::path::Prefix;
-        let Component::Prefix(p) = path.components().next()? else {
-            return None;
-        };
-        let (Prefix::Disk(d) | Prefix::VerbatimDisk(d)) = p.kind() else {
-            return None;
-        };
-        let drive = [d as u16, 58, 92, 0];
-        if !matches!(
-            unsafe { windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(drive.as_ptr()) },
-            2 | 3 | 6
-        ) {
-            return None;
-        }
-    }
-    let mut out = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::ParentDir => {
-                if !out.pop() {
-                    return None;
-                }
-            }
-            Component::Normal(s) => {
-                #[cfg(windows)]
-                if s.to_str()?.contains(':') || s.to_str()?.ends_with(['.', ' ']) {
-                    return None;
-                }
-                out.push(s);
-                let m = fs::symlink_metadata(&out).ok()?;
-                if m.is_symlink() {
-                    return None;
-                }
-                #[cfg(windows)]
-                {
-                    use std::os::windows::fs::MetadataExt;
-                    if m.file_attributes() & 0x400 != 0 {
-                        return None;
-                    }
-                }
-            }
-            _ => out.push(part),
-        }
-    }
-    Some(out)
-}
+pub(super) use crate::discovery::local;
 fn read(path: &Path, limit: usize) -> Option<String> {
     let path = local(path)?;
     let m = fs::metadata(&path).ok()?;

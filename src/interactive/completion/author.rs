@@ -226,7 +226,7 @@ pub(super) fn init(cmd: &str, save: bool) -> Result<String, String> {
 
 // Bound last-known-good data by raw input size, independent of expanded aliases.
 #[derive(Default, Clone)]
-pub(in crate::interactive) struct Local(Arc<Mutex<State>>);
+pub(in crate::interactive) struct Local(Arc<Mutex<State>>, Arc<super::packages::Lookup>);
 #[derive(Default)]
 struct State {
     good: VecDeque<(PathBuf, String)>,
@@ -284,7 +284,7 @@ impl Local {
             found.push(r);
         }
         if !p.blocked(cmd, "installed") {
-            match super::packages::lookup(&root, cmd) {
+            match self.1.installed(&root, cmd) {
                 Ok(Some(rule)) => found.push(rule),
                 Err(e) => self.0.lock().unwrap().warning = Some(format!("completion {cmd}: {e}")),
                 _ => {}

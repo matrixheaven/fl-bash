@@ -1191,8 +1191,13 @@ fn upstream_and_downstream_compat_regressions() {
     assert_eq!(rc, 0);
     let (_, _, rc) = run_with_err("ls --time-style=bogus fdir", &td);
     assert_eq!(rc, 2);
-    let (_, _, rc) = run_with_err("ls -i fdir", &td);
-    assert_eq!(rc, 2);
+    let (listed, _, rc) = run_with_err("ls -i -d fdir", &td);
+    assert_eq!(rc, 0);
+    let (inode, _, rc) = run_with_err("stat -c %i fdir", &td);
+    assert_eq!(rc, 0);
+    let inode = std::str::from_utf8(&inode).unwrap().trim();
+    assert!(inode.parse::<u64>().unwrap() > 0);
+    assert_eq!(std::str::from_utf8(&listed).unwrap().split_whitespace().collect::<Vec<_>>(), [inode, "fdir"]);
 
     // v1.0.2 (87cf3e6) protections must remain intact alongside compat fixes
     std::fs::create_dir_all(td.join("keepdir/sub")).unwrap();

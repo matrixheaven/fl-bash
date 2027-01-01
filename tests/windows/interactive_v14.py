@@ -9,7 +9,7 @@ import sys
 import tempfile
 import time
 
-from conpty import Console
+from conpty import Console, test_path
 from classic_console import until
 
 
@@ -112,7 +112,7 @@ def main():
         root = Path(directory)
         env = dict(os.environ, HOME=directory, USERPROFILE=directory,
                    INPUTRC=str(root / "inputrc"), HISTFILE=str(root / "history"),
-                   PATH=str(Path(os.environ["SystemRoot"]) / "System32"))
+                   PATH=test_path(Path(os.environ["SystemRoot"]) / "System32"))
         (root / ".fshrc").write_text("PS1='v14> '\n", encoding="utf-8")
         (root / "inputrc").write_text(
             'set editing-mode invalid\n"\\C-g": beginning-of-line\n', encoding="utf-8")
@@ -238,7 +238,9 @@ def main():
                 send("set -o emacs")
                 prompt()
 
-                send('sleep 30 & p=$!; sleep 30 & q=$!; jobs -l; kill -STOP %-; wait "$p"; jobs -s')
+                # Sleep is an external program after the tools split. A
+                # background read waits for fg and is cooperatively pausable.
+                send('read -r pending & p=$!; read -r pending & q=$!; jobs -l; kill -STOP %-; wait "$p"; jobs -s')
                 expect(rb"\[1\]-\s+[0-9]+\s+Running")
                 expect(rb"\[2\]\+\s+[0-9]+\s+Running")
                 expect(rb"\[1\]\+\s+Stopped")
@@ -247,20 +249,21 @@ def main():
                 line("stop-status=147")
                 expect(rb"\[1\]-\s+Running")
                 prompt()
-                send("fg %1")
-                line("sleep 30")
-                keys("\x1a")
+                # Windows cooked ReadConsole treats Ctrl+Z as data. Deliver
+                # TSTP explicitly, without pretending to stop an external exe.
+                send('kill -TSTP %1; wait "$p"; echo tstp=$?; jobs -s')
+                line("tstp=148")
                 expect(rb"\[1\]\+\s+Stopped")
                 prompt()
                 send("fg %+")
-                line("sleep 30")
+                line("read -r pending")
                 c.interrupt()
                 prompt()
                 send(r'''printf 'fg-status=%s\n' "$?"; kill -TERM "$q"; wait -n -p got "$q"; printf 'wait=%s,%s\n' "$?" "$([[ $got == "$q" ]] && echo pid)"''')
                 line("fg-status=130")
                 line("wait=143,pid")
                 prompt()
-                send('read -r value && echo input-consumed && sleep 30 & reader=$!; kill -STOP "$reader"; wait "$reader"; jobs -s')
+                send('read -r value && echo input-consumed && read -r pending & reader=$!; kill -STOP "$reader"; wait "$reader"; jobs -s')
                 expect(rb"Stopped")
                 prompt()
                 send("bg %+")
@@ -269,7 +272,7 @@ def main():
                 line("editor-owns-stdin")
                 prompt()
                 send("fg %+")
-                expect(rb"sleep 30\r?\n")
+                expect(rb"read -r pending\r?\n")
                 send("foreground-input")
                 line("input-consumed")
                 c.interrupt()

@@ -33,10 +33,10 @@ def fixture(exe, work, stress=None, compact=False):
     k.WriteConsoleW.argtypes = [w.HANDLE, w.LPCWSTR, w.DWORD, c.POINTER(w.DWORD), w.LPVOID]
     inp, out = k.GetStdHandle(-10), k.GetStdHandle(-11)
 
-    def keys(text="", vkey=0):
+    def keys(text="", vkey=0, state=0):
         raw = text.encode("utf-16-le")
         units = [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)] or [0]
-        records = (Event * len(units))(*[Event(1, Key(1, 1, vkey, 0, n, 0)) for n in units])
+        records = (Event * len(units))(*[Event(1, Key(1, 1, vkey, 0, n, state)) for n in units])
         written = w.DWORD()
         assert k.WriteConsoleInputW(inp, records, len(records), c.byref(written)), c.WinError(c.get_last_error())
         assert written.value == len(records)

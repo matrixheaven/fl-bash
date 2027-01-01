@@ -104,3 +104,24 @@ fn chmod_is_external_only() {
         b"127\n",
     );
 }
+
+#[test]
+fn s222_streaming_consumers_and_file_protection() {
+    verify(
+        "stream",
+        r#"set -e
+head -n 1 <(printf 'ready\n'; until test -e ack; do sleep .01; done)
+: > ack
+wait "$!"
+printf 'a\r\n' > original
+dos2unix -n original copy
+if unix2dos -n copy original 2>/dev/null; then exit 22; fi
+cat original copy
+printf 'h,amount\r\n"a,b",3\r\nc,7\r\n' > input
+awk --csv 'NR>1 {s+=$2} END{print s}' input > total
+install -D total 'missing parent/a/report'
+cat 'missing parent/a/report'
+"#,
+        b"ready\na\r\na\n10\n",
+    );
+}

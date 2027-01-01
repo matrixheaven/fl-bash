@@ -166,6 +166,7 @@ def main():
                 assert session.exit_code() == 0
 
     report = dict(host=platform.platform(), bytes=exe.stat().st_size, modern=args.modern,
+                  sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                   prompt_ms=metrics(startup), key_ms=metrics(keys),
                   idle_seconds=args.idle_seconds, idle_cpu_ms=idle_cpu,
                   idle_working_bytes=metrics([m["working"] for m in idle]),

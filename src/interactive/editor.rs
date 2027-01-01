@@ -376,6 +376,15 @@ struct Screen<'a> {
     prompt: String,
 }
 
+// If the first query failed, even identical dimensions on retry do not
+// prove that the original layout survived. Any stale stops must be discarded.
+fn paint_geometry(layout: &mut Vec<Stop>, mut query: impl FnMut() -> Option<Geometry>) -> Option<Geometry> {
+    query().or_else(|| {
+        layout.clear();
+        query()
+    })
+}
+
 impl Screen<'_> {
     fn cursor_offset(
         prompt: &Prompt,
@@ -438,7 +447,7 @@ impl Screen<'_> {
         if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
         // Retry a transient query failure. Never reuse a partial layout
         // after a failed read, even if the next width happens to match.
-        let live = self.console.geometry().or_else(|| self.console.geometry());
+        let live = paint_geometry(&mut self.layout, || self.console.geometry());
         let (width, row, height) = match live {
             Some(g) => (g.width, g.row, g.height),
             None => {
@@ -556,6 +565,7 @@ impl Screen<'_> {
         // Preserve an already hidden cursor and restore visibility on return.
         let preview = self.decorated || decor.ghost.is_some() || !decor.menu.is_empty();
         let mut hidden = None;
+        let mut measured = true;
         let mut color = "";
         for (at, g, next) in clusters {
             let start = if end.wraps(g, width) {
@@ -576,9 +586,14 @@ impl Screen<'_> {
                 if preview && hidden.is_none() { hidden = self.console.hide_cursor(); }
                 self.console.write(&out);
                 out.clear();
-                let (column, live_row) = self.console.cursor_position();
-                end.row = live_row.saturating_sub(self.origin_row);
-                end.col = column;
+                if let Some(g) = self.console.geometry().filter(|g| g.width == width && g.height == height) {
+                    end.row = g.row.saturating_sub(self.origin_row);
+                    end.col = g.col;
+                } else {
+                    // Keep the estimated grapheme position for this frame.
+                    // A missing reading is not evidence that we moved to 0,0.
+                    measured = false;
+                }
             }
         }
         self.layout.push(Stop::end(line.text.len(), end));
@@ -624,7 +639,7 @@ impl Screen<'_> {
             .map_or(end, |i| self.layout[i].cursor);
         // Don't expose the end of a suggestion between WriteConsoleW and
         // a cursor query. A short single-row edit needs only one write.
-        if reuse && shown.row == 0 && shown.col < width && target.row == 0
+        if measured && reuse && shown.row == 0 && shown.col < width && target.row == 0
             && (decor.ghost.is_some() || line.cursor != line.text.len())
         {
             let before_move = out.len();
@@ -642,7 +657,15 @@ impl Screen<'_> {
             if preview { self.console.hide_cursor() } else { None }
         });
         self.console.write(&out);
-        let (live_column, live_end_row) = self.console.cursor_position();
+        let Some(g) = self.console.geometry().filter(|g| g.width == width && g.height == height) else {
+            // A resize may race the write. Do not move against stale coordinates.
+            self.shown = shown;
+            self.end = end;
+            self.pos = target;
+            self.layout.clear();
+            return;
+        };
+        let (live_column, live_end_row) = (g.col, g.row);
         let at_end_without_preview = line.cursor == line.text.len()
             && decor.ghost.is_none()
             && decor.menu.is_empty();
@@ -659,6 +682,7 @@ impl Screen<'_> {
         }
         self.end = end;
         self.shown = shown;
+        if !measured { self.layout.clear(); }
         self.pos = if at_end_without_preview { end } else { target };
         if !at_end_without_preview {
             out.clear();
@@ -706,7 +730,10 @@ impl Screen<'_> {
         let dirty = frame.as_ref().is_some_and(|f| f.dirty);
         if self.decorated || dirty || !self.layout_current() {
             if dirty && self.console.column() != 0 { self.console.write("\r\n"); }
-            if let Some(g) = self.console.geometry().or_else(|| self.console.geometry()) {
+            if let Some(g) = paint_geometry(&mut self.layout, || self.console.geometry()) {
+                if !self.pos.matches(Some(g), self.width, self.height, self.origin_row) {
+                    self.layout.clear();
+                }
                 let decor = Decor { git: self.git_label.clone(), ..Default::default() };
                 self.draw_inner(prompt, line, !dirty, &decor, g.width, g.row, g.height);
             } else {
@@ -1337,6 +1364,21 @@ pub(super) fn read(console: &Console, prompt: &Prompt, sh: &mut Shell, io: &Io, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_geometry_invalidates_even_when_retry_restores_the_same_width() {
+        let g = Geometry { width: 12, height: 8, row: 2, col: 1 };
+        let mut layout = vec![Stop::end(0, Position::default())];
+        let mut readings = [Some(g), None, Some(g), None, None].into_iter();
+        let mut query = || readings.next().unwrap();
+        assert!(paint_geometry(&mut layout, &mut query).is_some());
+        assert_eq!(layout.len(), 1);
+        assert_eq!(paint_geometry(&mut layout, &mut query).unwrap().width, 12);
+        assert!(layout.is_empty());
+        layout.push(Stop::end(0, Position::default()));
+        assert!(paint_geometry(&mut layout, &mut query).is_none());
+        assert!(layout.is_empty());
+    }
 
     #[test]
     fn cached_position_requires_live_geometry_and_cursor() {

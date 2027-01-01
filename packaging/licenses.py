@@ -1,0 +1,93 @@
+"""Regenerate third-party notices for the locked source trees, entirely offline."""
+
+import argparse
+import json
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def inventory(root):
+    data = json.loads(
+        subprocess.check_output(
+            ["cargo", "metadata", "--locked", "--offline", "--format-version", "1"],
+            cwd=root,
+        )
+    )
+    return {(p["name"], p["version"]): p for p in data["packages"] if p["source"]}
+
+
+def render(root, projects, check):
+    packages = {}
+    owners = defaultdict(list)
+    for name, source in projects:
+        for k, p in inventory(source).items():
+            packages[k] = p
+            owners[k].append(name)
+    table = [
+        "# 第三方 Rust 组件许可清单",
+        "",
+        "按各仓库 Cargo.lock 汇总，包括平台专用、构建时和可选依赖。实际链接范围用 cargo tree --locked -e normal --target 目标三元组 核对。",
+        "各组件选用 MIT 许可。unicode-ident 另附 Unicode-3.0。见[完整声明](THIRD_PARTY_LICENSE_TEXTS.txt)。",
+        "",
+        "| crate | 版本 | 所属仓库 | 许可表达式 | 上游 |",
+        "|---|---|---|---|---|",
+    ]
+    texts = defaultdict(list)
+    for key, p in sorted(packages.items()):
+        name, version = key
+        folder = Path(p["manifest_path"]).parent
+        assert p["license"] in (
+            "MIT",
+            "MIT OR Apache-2.0",
+            "Apache-2.0 OR MIT",
+            "Unlicense OR MIT",
+            "0BSD OR MIT OR Apache-2.0",
+            "MIT OR Zlib OR Apache-2.0",
+            "(MIT OR Apache-2.0) AND Unicode-3.0",
+        ), key
+        filename = {
+            "simd-adler32": "LICENSE.md",
+            "ed25519-compact": "LICENSE",
+            "miniz_oxide": "LICENSE-MIT.md",
+        }.get(name, "LICENSE-MIT")
+        text = (folder / filename).read_text("utf8").strip()
+        assert "Permission is hereby granted" in text, key
+        if "Unicode-3.0" in p["license"]:
+            text += "\n\n" + (folder / "LICENSE-UNICODE").read_text("utf8").strip()
+        texts[text].append(f"{name} {version}")
+        table.append(
+            f"| {name} | {version} | {', '.join(owners[key])} | {p['license']} | {p['repository'] or p['homepage']} |"
+        )
+    body = [
+        "Third-party licenses for " + ", ".join(k for k, _ in projects),
+        f"{len(packages)} registry packages, including build and target-specific dependencies.",
+    ]
+    for text, names in texts.items():
+        body.extend(["", "=" * 78, "Used by: " + ", ".join(names), "-" * 78, text])
+    for name, lines in [
+        ("THIRD_PARTY_LICENSES.md", table),
+        ("THIRD_PARTY_LICENSE_TEXTS.txt", body),
+    ]:
+        out = root / name
+        content = (
+            "\n".join(line.rstrip() for line in "\n".join(lines).splitlines()) + "\n"
+        )
+        if check:
+            if content != out.read_text("utf8"):
+                raise SystemExit(f"Stale attribution: {out}")
+        else:
+            out.write_text(content, encoding="utf8", newline="\n")
+    print(root.name, len(packages), "locked registry packages")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tools", type=Path, default=ROOT.parent / "fsh-tools")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    tools = [("fsh-tools", args.tools)]
+    render(args.tools, tools, args.check)
+    render(ROOT, [("fsh", ROOT), *tools], args.check)

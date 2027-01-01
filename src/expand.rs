@@ -3589,7 +3589,7 @@ fn apply_rem_suffix_pat(s: String, pat: &Pattern, longest: bool) -> String {
     }
 }
 
-fn word_is_pure_for_cmdsub(w: &Word) -> bool {
+pub(crate) fn word_is_pure_for_cmdsub(w: &Word) -> bool {
     w.parts.iter().all(word_part_is_pure_for_cmdsub)
 }
 

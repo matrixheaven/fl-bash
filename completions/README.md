@@ -2,6 +2,8 @@
 
 [补全包、社区来源与离线迁移](PACKAGES.md) · [applet 清单](applets.json) · [Shell 入口](shell.json) · [外部命令](external.json) · [构建校验器](build.rs)
 
+交互 Tab 会检查 PATH 命中的程序。对可选工具，只有匹配配套镜像的入口才使用随附参数规则。未知实现回退到文件名，用户显式配置优先。`query` 与 `explain` 默认预览离线规则。要按本机来源筛选，请使用 `fsh --completions query --live --line 'gzip -S ' --json` 或 `fsh --completions explain gzip --live`。`recommend --details` 查看版本和限制。详见[迁移指南](../docs/PRODUCT-v2.7.md)。
+
 三个 JSON 数组是唯一的内置规则源。每个对象可以单独保存为 UTF-8 JSON 文件进行离线预览。开发版用以下命令从仓库根目录核对结果。
 
 ```bash

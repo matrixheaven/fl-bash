@@ -1,0 +1,219 @@
+//! Explicit local discovery only. An on-disk match is not a launch test.
+use super::*;
+use crate::{
+    builtins,
+    discovery::{hit, local, path_dirs, spelling, tool},
+};
+
+fn known() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        dirs.push(exe.with_file_name("bin"));
+    }
+    #[cfg(windows)]
+    {
+        for (key, sub) in [("ProgramFiles", "Git"), ("LOCALAPPDATA", "Programs/Git")] {
+            if let Some(base) = std::env::var_os(key) {
+                let root = PathBuf::from(base).join(sub);
+                dirs.extend(["usr/bin", "mingw64/bin", "cmd"].map(|d| root.join(d)));
+            }
+        }
+        dirs.push(PathBuf::from(r"C:\msys64\usr\bin"));
+    }
+    #[cfg(unix)]
+    dirs.extend(["/usr/local/bin", "/usr/bin", "/bin"].map(PathBuf::from));
+    dirs
+}
+
+fn hint(name: &str) -> &'static str {
+    match name {
+        "df" if cfg!(windows) => "PowerShell  Get-PSDrive -PSProvider FileSystem",
+        "ps" if cfg!(windows) => "PowerShell  Get-Process",
+        "free" if cfg!(windows) => "PowerShell  Get-CimInstance Win32_OperatingSystem | Select-Object FreePhysicalMemory,TotalVisibleMemorySize",
+        "less"|"patch"|"diff3"|"perl"|"openssl"|"bzip2"|"xz"|"rsync"|"column" => tr(
+            "检查 Git 或 MSYS2 的完整安装，保留相邻 DLL。可用 --dir 指定其 bin 目录。",
+            "Check a complete Git or MSYS2 installation with its DLLs. Pass its bin directory with --dir."),
+        _ => tr("检查安装器选项或把可信程序的目录放到 PATH 前面，再运行 hash -r。",
+                "Check setup choices or put a trusted directory first on PATH, then run hash -r."),
+    }
+}
+
+fn runtime(p: &Path) -> &'static str {
+    if tool(p) {
+        return "fsh-tools";
+    }
+    #[cfg(windows)]
+    if p.extension().is_some_and(|s| s.eq_ignore_ascii_case("exe")) {
+        use std::io::Read;
+        // A bounded import-name hint, never a loader. No attempt to resolve or load DLLs.
+        let dll = p.with_file_name("msys-2.0.dll");
+        let mut buf = Vec::new();
+        if local(&dll).is_none()
+            && std::fs::File::open(p)
+                .and_then(|f| f.take(4 * 1024 * 1024).read_to_end(&mut buf))
+                .is_ok()
+            && buf.starts_with(b"MZ")
+            && memchr::memmem::find(&buf, b"msys-2.0.dll\0").is_some()
+        {
+            return "missing-adjacent-msys";
+        }
+    }
+    "unknown"
+}
+
+fn label(kind: &str) -> &'static str {
+    match kind {
+        "builtin" => tr("Shell 内建", "Shell builtin"),
+        "first" => tr("PATH 首选", "First on PATH"),
+        "other" => tr("其他位置", "Other location"),
+        "missing" => tr("未找到", "Missing"),
+        "missing-adjacent-msys" => tr(
+            "未找到相邻的 msys-2.0.dll，检查完整安装",
+            "No adjacent msys-2.0.dll, check the full installation",
+        ),
+        "fsh-tools" => "fsh-tools",
+        _ => tr("版本及运行时未验证", "Version and runtime unverified"),
+    }
+}
+
+fn json(s: &str) -> String {
+    let mut out = String::new();
+    push_json_str(&mut out, s);
+    out
+}
+
+pub(crate) fn run(args: Vec<String>) -> io::Result<i32> {
+    let cwd = std::env::current_dir()?;
+    let value = std::env::var("PATH").unwrap_or_default();
+    let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    let mut as_json = false;
+    let mut names = Vec::new();
+    let mut extra = Vec::new();
+    let mut it = args.into_iter();
+    let usage = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Usage: fsh --doctor --find NAME... [--dir DIR] [--json]",
+        )
+    };
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--json" if !as_json => as_json = true,
+            "--dir" => {
+                let dir = it.next().ok_or_else(usage)?;
+                if dir.is_empty() || dir.starts_with("//") || dir.starts_with(r"\\") {
+                    return Err(usage());
+                }
+                extra.push(path::resolve(&cwd, &dir));
+            }
+            s if !s.is_empty()
+                && !s.starts_with('-')
+                && !s.ends_with('.')
+                && s.chars().all(|c| c.is_alphanumeric() || "._+-".contains(c)) =>
+            {
+                names.push(arg)
+            }
+            _ => return Err(usage()),
+        }
+    }
+    if names.is_empty() {
+        return Err(usage());
+    }
+    let mut dirs = Vec::new();
+    let mut skipped = 0;
+    for dir in path_dirs(&cwd, &value) {
+        if let Some(p) = dir {
+            dirs.push((p, true))
+        } else {
+            skipped += 1
+        }
+    }
+    for d in extra.into_iter().chain(known()) {
+        if let Some(p) = local(&d).filter(|p| p.is_dir()) {
+            dirs.push((p, false))
+        }
+    }
+    let mut out = String::new();
+    let mut missing = false;
+    let mut rows = Vec::new();
+    for name in names {
+        let builtin = builtins::is_builtin(&name);
+        let self_shell = shell::self_shell(&name);
+        if self_shell {
+            let _ = writeln!(
+                out,
+                "{name}  {}",
+                tr(
+                    "直接调用优先使用当前 fsh",
+                    "Bare command uses this fsh first"
+                )
+            );
+        }
+        let mut seen = Vec::new();
+        let mut entries = Vec::new();
+        let mut first = true;
+        if builtin {
+            let _ = writeln!(out, "{name}  {}", label("builtin"));
+        }
+        for (dir, on_path) in &dirs {
+            let Some(p) = hit(dir, &name, &extensions).and_then(|p| local(&p)) else {
+                continue;
+            };
+            let p = spelling(p);
+            if seen.contains(&p) {
+                continue;
+            }
+            let kind = if *on_path && first { "first" } else { "other" };
+            let status = runtime(&p);
+            let version = if status == "fsh-tools" && cfg!(windows) {
+                Some(env!("CARGO_PKG_VERSION"))
+            } else {
+                None
+            };
+            let _ = writeln!(
+                out,
+                "{name}  {}  {}  {} {}",
+                label(kind),
+                p.display(),
+                label(status),
+                version.unwrap_or("")
+            );
+            entries.push(format!(
+                r#"{{"source":"{kind}","path":{},"runtime":"{status}","version":{}}}"#,
+                json(&p.to_string_lossy()),
+                version.map(json).as_deref().unwrap_or("null")
+            ));
+            seen.push(p);
+            first = false;
+        }
+        if seen.is_empty() && !builtin && !self_shell {
+            missing = true;
+            let _ = writeln!(out, "{name}  {}  {}", label("missing"), hint(&name));
+        } else if !builtin && !seen.is_empty() {
+            let _ = writeln!(
+                out,
+                "  {}",
+                tr(
+                    "确认可信后用绝对路径试跑。调整 PATH 后执行 hash -r。",
+                    "After checking trust, try the absolute path. Run hash -r after changing PATH."
+                )
+            );
+        }
+        rows.push(format!(
+            r#"{{"name":{},"builtin":{builtin},"self_shell":{self_shell},"matches":[{}]}}"#,
+            json(&name),
+            entries.join(",")
+        ));
+    }
+    if as_json {
+        out = format!(
+            r#"{{"schema":1,"commands":[{}],"skipped":{skipped}}}"#,
+            rows.join(",")
+        );
+        out.push('\n');
+    } else if skipped != 0 {
+        let _=writeln!(out,"{} {skipped}",tr("已跳过不可用、链接或非本地目录，顺序仅涵盖已检查的位置。数量","Unavailable, linked or nonlocal directories skipped. Order covers checked locations only. Count"));
+    }
+    io::stdout().lock().write_all(out.as_bytes())?;
+    Ok(i32::from(missing))
+}

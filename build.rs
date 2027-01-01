@@ -1,6 +1,8 @@
+mod version;
 #[path = "completions/build.rs"]
 mod completions;
 fn main() {
+    version::embed("fsh", "Bash-compatible command shell");
     println!("cargo:rerun-if-changed=completions/build.rs");
     completions::compile(std::path::Path::new(&std::env::var_os("OUT_DIR").unwrap()));
     // Windows GNU defaults to a 1 MiB main thread stack, which overflows on deep shell recursion

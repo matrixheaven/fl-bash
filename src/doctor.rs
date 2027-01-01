@@ -1,3 +1,5 @@
+mod find;
+pub(crate) use find::run as find_local;
 use crate::{check::push_json_str, messages::tr, path, shell};
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal, Write};
@@ -71,13 +73,14 @@ pub fn run(json: bool) -> io::Result<i32> {
     } else {
         &["fsh", "sh", "bash", "git", "pwsh"]
     };
+    let dirs: Vec<_> = crate::discovery::path_dirs(&cwd, &pathv).flatten().collect();
     let commands: Vec<_> = names
         .iter()
         .map(|&name| {
             let mut matches: Vec<PathBuf> = Vec::new();
-            for hit in shell::find_on_path(&cwd, &pathv, name, &extensions) {
+            for hit in dirs.iter().filter_map(|d| crate::discovery::hit(d, name, &extensions)).filter_map(|p| crate::discovery::local(&p)) {
                 if !matches.iter().any(|p| p == &hit || same_file(p, &hit)) {
-                    matches.push(hit);
+                    matches.push(crate::discovery::spelling(hit));
                 }
             }
             (name, matches)

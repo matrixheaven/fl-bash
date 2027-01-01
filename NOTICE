@@ -10,5 +10,5 @@ Third-party notices cover the combined distribution. See the respective
 Cargo.lock files for each component's resolved dependencies.
 
 The complete crate inventory and versions are listed in THIRD_PARTY_LICENSES.md.
-Full license texts and copyright notices (MIT chosen for all crates) are provided in
-THIRD_PARTY_LICENSE_TEXTS.txt.
+License texts and copyright notices (MIT, plus Unicode-3.0 for unicode-ident)
+are provided in THIRD_PARTY_LICENSE_TEXTS.txt.

@@ -1,0 +1,27 @@
+{
+  "host": "Win32 console",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "sha256": "6b0e4960f91b842e66a8d7a538607a50d49e3c0869c9b843f800c462cabd7725",
+  "console_font": {
+    "face": "新宋体",
+    "cell": [
+      8,
+      16
+    ]
+  },
+  "frame_upper_ms": [],
+  "stdin_mode": "0x1f7",
+  "restored_stdin_mode": "0x1f7",
+  "windows_terminal": false,
+  "terminal_program": "",
+  "scenarios": [
+    "read",
+    "native console input",
+    "alternate screen",
+    "nested fsh",
+    "editor recovery",
+    "foreground Ctrl+C",
+    "Python same PID and variable after Ctrl+C",
+    "Python -c status 130"
+  ]
+}

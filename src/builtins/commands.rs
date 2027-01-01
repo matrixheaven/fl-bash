@@ -78,7 +78,7 @@ pub(super) fn times_builtin(io: &Io) -> i32 {
     0
 }
 
-fn describe_cmd_ex(sh: &Shell, n: &str, skip_funcs: bool, check_aliases: bool) -> Option<(String, String)> {
+fn describe_cmd_ex(sh: &Shell, n: &str, skip_funcs: bool, check_aliases: bool, display: bool) -> Option<(String, String)> {
     // (kind, path-ish or alias value)
     if check_aliases && sh.opts.expand_aliases {
         if let Some(val) = sh.rare.as_deref().and_then(|r| r.aliases.get(n)) {
@@ -95,9 +95,15 @@ fn describe_cmd_ex(sh: &Shell, n: &str, skip_funcs: bool, check_aliases: bool) -
     if sh.is_builtin_enabled(n) {
         return Some(("builtin".into(), n.into()));
     }
+    // Scripts use command -v as a lookup primitive. Keep the resolver's
+    // original path there. Human descriptions can afford a second lookup.
+    let file = |p| {
+        let p = if display { crate::discovery::spelling(p) } else { p };
+        ("file".to_owned(), path::to_posix(&p))
+    };
     match sh.resolve_command(n) {
-        crate::shell::Resolved::Path(p) => Some(("file".into(), path::to_posix(&p))),
-        crate::shell::Resolved::SelfShell => std::env::current_exe().ok().map(|p| ("file".to_string(), path::to_posix(&p))),
+        crate::shell::Resolved::Path(p) => Some(file(p)),
+        crate::shell::Resolved::SelfShell => std::env::current_exe().ok().map(file),
         crate::shell::Resolved::NotFound => None,
     }
 }
@@ -298,11 +304,11 @@ pub(super) fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io)
         if pforce {
             let mut hits: Vec<String> = if path::is_explicit(&path::decode_path(a)) {
                 match sh.resolve_command(a) {
-                    crate::shell::Resolved::Path(p) => vec![path::to_posix(&p)],
+                    crate::shell::Resolved::Path(p) => vec![path::to_posix(&crate::discovery::spelling(p))],
                     _ => vec![],
                 }
             } else {
-                sh.all_path_hits(a).into_iter().map(|p| path::to_posix(&p)).collect()
+                sh.all_path_hits(a).into_iter().map(|p| path::to_posix(&crate::discovery::spelling(p))).collect()
             };
             if hits.is_empty() {
                 st = 1;
@@ -343,13 +349,13 @@ pub(super) fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io)
                 match sh.resolve_command(a) {
                     crate::shell::Resolved::SelfShell => {
                         if let Ok(p) = std::env::current_exe() {
-                            all.push(("file".into(), path::to_posix(&p)));
+                            all.push(("file".into(), path::to_posix(&crate::discovery::spelling(p))));
                         }
                     }
                     _ => {}
                 }
                 for p in sh.all_path_hits(a) {
-                    let p = path::to_posix(&p);
+                    let p = path::to_posix(&crate::discovery::spelling(p));
                     let dup = all.iter().any(|(k, q)| {
                         k == "file" && if path::IS_WIN { q.eq_ignore_ascii_case(&p) } else { *q == p }
                     });
@@ -357,7 +363,7 @@ pub(super) fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io)
                         all.push(("file".into(), p));
                     }
                 }
-            } else if let Some(d) = describe_cmd_ex(sh, a, fflag, false) {
+            } else if let Some(d) = describe_cmd_ex(sh, a, fflag, false, true) {
                 all.push(d);
             }
             if all.is_empty() {
@@ -371,7 +377,7 @@ pub(super) fn type_builtin(sh: &mut Shell, name: &str, args: &[String], io: &Io)
             }
             continue;
         }
-        match describe_cmd_ex(sh, a, fflag, name != "which") {
+        match describe_cmd_ex(sh, a, fflag, name != "which", true) {
             None => {
                 if !quiet_missing {
                     sh.err_kv2(io, "type", &(a), "not found");
@@ -418,7 +424,7 @@ pub(super) fn command_builtin(sh: &mut Shell, args: &[String], io: &mut Io) -> R
     if v || vv {
         let mut any_found = false;
         for a in rest {
-            match describe_cmd_ex(sh, a, false, true) {
+            match describe_cmd_ex(sh, a, false, true, vv) {
                 Some((kind, p)) => {
                     any_found = true;
                     if vv {

@@ -36,6 +36,8 @@ with tempfile.TemporaryDirectory() as tmp:
     data=json.loads(result)
     assert [r["command"] for r in data["recommendations"]]==["ansible","bat","rg"]
     assert len(data["skipped"])==4 and str(root) not in result and "工具" not in result
+    details=run("recommend","--details")
+    assert "网络共享" in details and "跳过" in details and "rg" in details
     report=run("recommend")
     assert report==run("recommend","--select")
     assert all(name in report for name in ("ansible","bat","rg","3 个命令","recommend --select"))

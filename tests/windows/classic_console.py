@@ -1,5 +1,6 @@
 """Run the shell in a real Windows console, optionally hosted by Windows Terminal."""
 import argparse
+from contextlib import contextmanager
 import ctypes as c
 from ctypes import wintypes as w
 import hashlib
@@ -33,6 +34,60 @@ def until(predicate, message, timeout=8):
         time.sleep(0.01)
 
 
+def measure_frames(handle, sample, write_events, text_events):
+    """Upper bounds from console key injection to the inverted menu row in PrintWindow."""
+    user = c.WinDLL("user32", use_last_error=True)
+    gdi = c.WinDLL("gdi32", use_last_error=True)
+
+    def bind(lib, name, args, result):
+        fn = getattr(lib, name)
+        fn.argtypes = args
+        fn.restype = result
+        return fn
+
+    h = w.HANDLE
+    dpi = bind(user, "SetThreadDpiAwarenessContext", [h], h)
+    get_rect = bind(user, "GetWindowRect", [h, c.POINTER(w.RECT)], w.BOOL)
+    draw = bind(user, "PrintWindow", [h, h, w.UINT], w.BOOL)
+    create_dc = bind(gdi, "CreateCompatibleDC", [h], h)
+    new_bitmap = bind(gdi, "CreateBitmap", [w.INT, w.INT, w.UINT, w.UINT, h], h)
+    select = bind(gdi, "SelectObject", [h, h], h)
+    pixel = bind(gdi, "GetPixel", [h, w.INT, w.INT], w.DWORD)
+    prev_dpi = dpi(-4)
+    rect = w.RECT()
+    assert get_rect(handle, c.byref(rect))
+    dc = create_dc(None)
+    bitmap = new_bitmap(rect.right - rect.left, rect.bottom - rect.top, 1, 32, None)
+    old = select(dc, bitmap)
+    x, y, row_height = sample
+    try:
+        def step(key, selected):
+            events = text_events(key)
+            start = time.perf_counter()
+            write_events(events)
+            while time.perf_counter() - start < 2:
+                assert draw(handle, dc, 2)
+                flags = tuple((pixel(dc, x, y + row * row_height) & 255) > 128 for row in (0, 1))
+                if flags == selected:
+                    return round((time.perf_counter() - start) * 1000, 3)
+            raise TimeoutError("Check the sample pixel against the current dark theme, font, and window placement")
+
+        times = []
+        for _ in range(21):
+            times.append(dict(tab=step("\t", (True, False)),
+                              next=step("\t", (False, True)),
+                              filter=step("b", (True, False)),
+                              cancel=step("\x1b", (False, False))))
+            write_events(text_events("\b"))
+            time.sleep(.08)
+        return times
+    finally:
+        select(dc, old)
+        bind(gdi, "DeleteObject", [h], w.BOOL)(bitmap)
+        bind(gdi, "DeleteDC", [h], w.BOOL)(dc)
+        dpi(prev_dpi)
+
+
 def fixture(exe, root):
     k = c.WinDLL("kernel32", use_last_error=True)
     k.GetStdHandle.restype = w.HANDLE
@@ -43,10 +98,45 @@ def fixture(exe, root):
     mode = w.DWORD()
     assert k.GetConsoleMode(h, c.byref(mode)), c.WinError(c.get_last_error())
     original = mode.value
+    class Font(c.Structure):
+        _fields_ = [("size", w.ULONG), ("index", w.DWORD), ("x", w.SHORT), ("y", w.SHORT),
+                    ("family", w.UINT), ("weight", w.UINT), ("face", w.WCHAR * 32)]
+
+    font = Font(size=c.sizeof(Font))
+    k.GetCurrentConsoleFontEx.argtypes = [w.HANDLE, w.BOOL, c.POINTER(Font)]
+    font_info = None
+    if k.GetCurrentConsoleFontEx(k.GetStdHandle(-11), False, c.byref(font)):
+        font_info = dict(face=font.face, cell=[font.x, font.y])
     assert original & 7 == 7
     assert k.SetConsoleCtrlHandler(None, True)
     env = dict(os.environ, HOME=str(root), USERPROFILE=str(root), HISTFILE="", PS1="classic> ",
                PYTHON_BASIC_REPL="1")
+    config = json.loads((root / "fixture.json").read_text(encoding="utf-8"))
+    if config.get("classic"):
+        # conhost can create its own top-level window even if the parent
+        # requested SW_HIDE. Keep real keyboard input out of this fixture.
+        k.GetConsoleWindow.restype = w.HWND
+        wnd = k.GetConsoleWindow()
+        u = c.WinDLL("user32", use_last_error=True)
+        u.IsWindowVisible.argtypes = [w.HWND]
+        u.ShowWindow.argtypes = [w.HWND, w.INT]
+        clients = (w.DWORD * 2)()
+        assert k.GetConsoleProcessList(clients, 2) == 1 and clients[0] == os.getpid()
+        assert wnd
+        if u.IsWindowVisible(wnd):
+            u.ShowWindow(wnd, 0)
+            assert not u.IsWindowVisible(wnd)
+        u.GetClassNameW.argtypes = [w.HWND, w.LPWSTR, c.c_int]
+        cls = c.create_unicode_buffer(128)
+        assert u.GetClassNameW(wnd, cls, len(cls))
+        assert cls.value == "ConsoleWindowClass", cls.value
+    if config["bin"]:
+        env["PATH"] = config["bin"] + os.pathsep + env["PATH"]
+    samples = []
+    frames = config["frames"]
+    if frames:
+        env.update(FSH_MODERN="menu,suggest,highlight", PS1="fsh> ")
+        env.pop("NO_COLOR", None)
     native = shlex.join([Path(sys.executable).as_posix(), Path(__file__).resolve().as_posix()])
     (root / "nested.rc").write_text("touch nested-ready\n", encoding="utf-8")
 
@@ -57,7 +147,18 @@ def fixture(exe, root):
     def text_events(line):
         raw = line.encode("utf-16-le")
         chars = [int.from_bytes(raw[i : i + 2], "little") for i in range(0, len(raw), 2)]
-        return [Event(1, Key(1, 1, 13 if u == 13 else 0, 0, u, 0)) for u in chars]
+        # Pair each press with its release and set the ordinary virtual keys.
+        def vkey(unit):
+            if unit in (8, 9, 13, 27, 32):
+                return unit
+            if 97 <= unit <= 122:
+                return unit - 32
+            if 65 <= unit <= 90 or 48 <= unit <= 57:
+                return unit
+            return 0
+
+        return [Event(1, Key(down, 1, vkey(unit), 0, unit, 0))
+                for unit in chars for down in (1, 0)]
 
     def write_events(events):
         records = (Event * len(events))(*events)
@@ -71,6 +172,18 @@ def fixture(exe, root):
     with subprocess.Popen([str(exe), "--norc"], cwd=root, env=env) as shell:
         try:
             until(editing, "shell did not start editing")
+            if frames:
+                for name, sequence in [("menu", "cargo \t\t\t"), ("cancel", "\x1b")]:
+                    write_events(text_events(sequence))
+                    time.sleep(.25)
+                    subprocess.run([config["pwsh"], "-NoProfile", "-File",
+                                    Path(__file__).with_name("terminal_frame.ps1"),
+                                    "-Title", root.name, "-OutputFile", Path(frames) / (name+".png")],
+                                   check=True, stdout=subprocess.PIPE, timeout=12)
+                if config["pixel"]:
+                    handle = int((Path(frames) / "cancel.png.handle").read_text())
+                    samples = measure_frames(handle, config["pixel"], write_events, text_events)
+                write_events(text_events("\x15"))
             # Native Alt+B with no Unicode unit, Alt+D with a unit, and
             # Ctrl+RightAlt (AltGr) delivering a literal d, not a kill.
             write_events(text_events("echo left right") + [
@@ -79,8 +192,9 @@ def fixture(exe, root):
                 Event(1, Key(1, 1, ord("D"), 0, ord("d"), 9)),
             ] + text_events("\x19 > word-result\r"))
             result = root / "word-result"
-            until(lambda: result.exists() and result.read_bytes().strip() == b"left dright",
-                  "Alt word editing or AltGr input failed")
+            until(lambda: result.exists() and result.stat().st_size,
+                  "Alt word command did not run")
+            assert result.read_bytes().strip() == b"left dright", result.read_bytes()
             until(editing, "editing did not resume after word test")
             type_line(r"""touch read-ready; read -r value; printf '%s\n' "$value" > read-result""")
             until((root / "read-ready").exists, "read did not start")
@@ -95,13 +209,15 @@ def fixture(exe, root):
                 assert not editing(), f"{name} received editor console mode"
                 type_line(f"input for {name}")
                 until(editing, f"session did not resume after {name}")
-                assert (root / f"{name}-result").read_text().strip() == f"input for {name}"
+                actual = (root / f"{name}-result").read_text().strip()
+                assert actual == f"input for {name}", (name, actual, mode.value)
                 assert (root / f"{name}-status").read_text().strip() == str(status)
                 # Exercise the editor after handoff, including an actual deletion.
                 type_line(f"echo {name}X\b-ok > {name}-edit")
                 until((root / f"{name}-edit").exists, f"editor did not accept input after {name}")
                 until(editing, f"editor did not return after {name}")
-                assert (root / f"{name}-edit").read_text().strip() == f"{name}-ok"
+                actual = (root / f"{name}-edit").read_text().strip()
+                assert actual == f"{name}-ok", (name, actual)
 
             type_line(r'''"$BASH" --rcfile nested.rc; printf '%s\n' "$?" > nested-status''')
             until((root / "nested-ready").exists, "nested shell did not initialize")
@@ -114,10 +230,15 @@ def fixture(exe, root):
             python = shlex.quote(Path(sys.executable).as_posix())
             type_line(f"{python} -q -s")
             until(lambda: not editing(), "Python did not start")
+            # Console Ctrl+C is asynchronous and can discard typeahead.
+            # Wait for Python to unwind the interrupted input before sending
+            # the statement that checks its original PID and variable.
+            interrupted = "try:\n P('before').write_text(str(os.getpid()))\n time.sleep(30)\nfinally:\n P('interrupted').touch()"
             type_line("import os,time,pathlib; saved=37; P=pathlib.Path; "
-                      "P('before').write_text(str(os.getpid())); time.sleep(30)")
+                      f"exec({interrupted!r})")
             until((root / "before").exists, "Python statement did not start")
             assert k.GenerateConsoleCtrlEvent(0, 0)
+            until((root / "interrupted").exists, "Python did not handle Ctrl+C")
             type_line("P('after').write_text(f'{os.getpid()} {saved}')")
             until(lambda: (root / "after").exists() and (root / "after").stat().st_size,
                   "Python did not resume")
@@ -144,9 +265,10 @@ def fixture(exe, root):
             if shell.poll() is None:
                 shell.kill()
     pid = (root / "pid.txt").read_text().strip()
-    assert (root / "result.txt").read_text().strip() == "130 42 " + pid
+    actual = (root / "result.txt").read_text().strip()
+    assert actual == "130 42 " + pid, (actual, pid)
     assert k.GetConsoleMode(h, c.byref(mode)) and mode.value == original
-    return dict(stdin_mode=hex(original), restored_stdin_mode=hex(mode.value),
+    return dict(console_font=font_info, frame_upper_ms=samples, stdin_mode=hex(original), restored_stdin_mode=hex(mode.value),
                 windows_terminal=bool(os.environ.get("WT_SESSION")),
                 terminal_program=os.environ.get("TERM_PROGRAM", ""),
                 scenarios=["read", "native console input", "alternate screen",
@@ -187,7 +309,8 @@ def vscode_fixture(code, argv, root):
         "telemetry.telemetryLevel": "off", "workbench.enableExperiments": False,
         "terminal.integrated.shellIntegration.enabled": False,
         "terminal.integrated.enablePersistentSessions": False,
-        "git.enabled": False, "update.mode": "none",
+        "git.enabled": False, "update.mode": "none", "window.title": root.name,
+        "terminal.integrated.fontFamily": "Consolas", "terminal.integrated.fontSize": 15,
     }), encoding="utf-8")
     (ext / "package.json").write_text(json.dumps({
         "name": "fsh-i12-fixture", "version": "0.0.1", "publisher": "fsh-test",
@@ -216,6 +339,25 @@ def vscode_fixture(code, argv, root):
                 app.wait(timeout=8)
 
 
+@contextmanager
+def fixture_directory():
+    temp = tempfile.TemporaryDirectory(prefix="fsh-host-")
+    try:
+        yield temp.name
+    finally:
+        # VS Code's pty host can retain its private profile log for a short
+        # time after the window exits. Retry only that temporary directory.
+        end = time.monotonic() + 5
+        while True:
+            try:
+                temp.cleanup()
+                break
+            except PermissionError:
+                if time.monotonic() >= end:
+                    raise
+                time.sleep(.1)
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--native":
         sys.exit(native_fixture(sys.argv[2]))
@@ -226,7 +368,12 @@ def main():
     host.add_argument("--vscode", type=Path, help="absolute path to an isolated or installed Code.exe")
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--pixel", type=int, nargs=3, metavar=("X", "Y", "STEP"),
+                        help="also measure inverted first row, dark themes only")
+    parser.add_argument("--frames", type=Path, help="capture only a dedicated GUI test window")
     args = parser.parse_args()
+    if args.pixel and not args.frames:
+        parser.error("--pixel requires --frames")
     exe = args.flash.resolve(strict=True)
     if args.fixture:
         rc = 0
@@ -242,14 +389,22 @@ def main():
         report.replace(args.fixture / "fixture-result.txt")
         sys.exit(rc)
 
-    with tempfile.TemporaryDirectory(prefix="fsh-host-") as directory:
+    with fixture_directory() as directory:
         root = Path(directory)
+        if args.frames:
+            if not (args.windows_terminal or args.vscode) or not shutil.which("pwsh.exe"):
+                parser.error("frames require a GUI host and PowerShell 7")
+            args.frames.mkdir(parents=True, exist_ok=True)
+        (root / "fixture.json").write_text(json.dumps(dict(
+            classic=not (args.vscode or args.windows_terminal),
+            bin=os.environ.get("FSH_TEST_BIN"), frames=str(args.frames.resolve()) if args.frames else "",
+            pixel=args.pixel, pwsh=shutil.which("pwsh.exe"))), encoding="utf-8")
         argv = [sys.executable, str(Path(__file__).resolve()), str(exe), "--fixture", directory]
         if args.windows_terminal:
             wt = shutil.which("wt.exe")
             if not wt:
                 raise SystemExit("Windows Terminal is unavailable")
-            subprocess.run([wt, "-w", "new", "new-tab", "--title", "fl-bash terminal acceptance",
+            subprocess.run([wt, "-w", "new", "new-tab", "--title", root.name, "--suppressApplicationTitle",
                             "--startingDirectory", directory, *argv], timeout=10, check=True)
             until((root / "fixture-result.txt").exists, "Windows Terminal fixture did not report", 30)
         elif args.vscode:
@@ -258,8 +413,10 @@ def main():
             info = subprocess.STARTUPINFO()
             info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             info.wShowWindow = subprocess.SW_HIDE
-            subprocess.run(argv, creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=info,
-                           timeout=35)
+            # Allocate the console directly. The fixture verifies that Windows
+            # selected a classic console before sending input.
+            subprocess.run(argv, creationflags=subprocess.CREATE_NEW_CONSOLE,
+                           startupinfo=info, timeout=35, check=False)
         result = (root / "fixture-result.txt").read_text(encoding="utf-8")
         assert result == "ok", result
         details = json.loads((root / "fixture-details.json").read_text(encoding="utf-8"))

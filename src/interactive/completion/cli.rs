@@ -175,6 +175,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
     let mut it = args.into_iter();
     let mut line = None;
     let mut matching = None;
+    let mut live = false;
     let mut project = false;
     let mut standalone = false;
     let explain = match it.next().as_deref() {
@@ -201,6 +202,7 @@ fn run(args: Vec<String>) -> Result<String, String> {
                         .ok_or_else(usage)?,
                 );
             }
+            "--live" if !live => live = true,
             "--project" if !explain && !project => project = true,
             "--line" if line.is_none() => line = Some(it.next().ok_or_else(usage)?),
             "--cursor" if !explain && cursor.is_none() => {
@@ -234,6 +236,17 @@ fn run(args: Vec<String>) -> Result<String, String> {
     let disabled = std::env::var("FSH_COMPLETIONS_DISABLE").unwrap_or_default();
     let mut policy = Policy::new(&mode, &disabled);
     policy.matching = matching;
+    if live {
+        if file.is_some() { return Err("--live cannot load fixtures".into()); }
+        if super::catalog::bundled_tool(&command) {
+            policy.unknown_tool = !crate::discovery::selected_tool(
+                &std::env::current_dir().map_err(|e| e.to_string())?,
+                &std::env::var("PATH").unwrap_or_default(),
+                &std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into()),
+                &args.words[rules::command_index(&args)], None,
+            );
+        }
+    }
     let rules = match file.as_deref() {
         Some(path) if standalone => vec![super::author::preview(path, &command)?],
         Some(path) => fixture(path, &command)?,

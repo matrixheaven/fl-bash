@@ -8,7 +8,7 @@ import shlex
 import sys
 import tempfile
 
-from conpty import Console
+from conpty import Console, test_path
 from classic_console import until
 
 
@@ -28,7 +28,7 @@ def main():
         root = Path(os.environ["SystemRoot"])
         env = {k: os.environ[k] for k in ("SystemRoot", "COMSPEC", "WINDIR", "PATHEXT") if k in os.environ}
         env.update(HOME=str(home), USERPROFILE=str(home), TMP=str(home), TEMP=str(home), TMPDIR=str(home),
-                   PATH=os.pathsep.join([str(root / "System32"), str(root)]))
+                   PATH=test_path(root / "System32", root))
         (home / ".fshrc").write_text("PS1='v13> '\nPS2='more> '\n", encoding="utf-8")
         (work / "external.py").write_text(
             "import ctypes, sys\n"

@@ -406,7 +406,15 @@ fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy, cache: Option<
     let local = if !shadowed && ctx.index > offset && !sh.rare.as_ref().is_some_and(|r| r.no_user_providers) {
         cache.map(|c| c.local_rules.lookup(&rules::name(name), policy)).unwrap_or_default()
     } else { Vec::new() };
-    rules::decide(ctx, policy, &local, shadowed)
+    let mut live = policy.clone();
+    if ctx.index > offset && !shadowed && catalog::bundled_tool(&rules::name(name)) && !crate::path::is_explicit(name) {
+        live.unknown_tool = !crate::discovery::selected_tool(
+            &sh.cwd, &sh.get_str("PATH").unwrap_or_default(),
+            &sh.get_str("PATHEXT").unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into()),
+            name, sh.command_hash().and_then(|c| c.get(name)),
+        );
+    }
+    rules::decide(ctx, &live, &local, shadowed)
 }
 
 #[cfg(windows)]

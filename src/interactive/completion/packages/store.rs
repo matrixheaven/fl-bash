@@ -329,22 +329,50 @@ impl Index {
         ))
     }
 }
-pub(super) fn installed(root: &Path, k: &str) -> Result<Option<Rule>> {
-    let dir = root.join(DIR);
-    if local(&dir).is_none() {
-        return Ok(None);
+// One decoded index per editor session. Compare the full bounded input,
+// not timestamps. Never cache package contents or skip trust checks.
+#[derive(Default)]
+pub(in crate::interactive::completion) struct Lookup(
+    std::sync::Mutex<Option<(String, std::sync::Arc<Index>)>>,
+);
+
+impl Lookup {
+    fn decode(&self, raw: String) -> Result<std::sync::Arc<Index>> {
+        let mut cached = self.0.lock().unwrap();
+        if let Some((_, index)) = cached.as_ref().filter(|(text, _)| *text == raw) {
+            return Ok(index.clone());
+        }
+        let index = std::sync::Arc::new(Index::decode(&raw)?);
+        // Covers the 500-package fixture without retaining a multi-MiB index.
+        *cached = (raw.len() <= 128 * 1024).then(|| (raw, index.clone()));
+        Ok(index)
     }
-    let _guard = lock(&dir, false)?;
-    let idx = Index::load(&dir)?;
-    let Some(e) = idx.rows.get(k) else {
-        return Ok(None);
-    };
-    if !e.enabled {
-        return Ok(Some(Rule {
-            source: "installed".into(),
-            command: k.into(),
-            ..Rule::default()
-        }));
+
+    pub(in crate::interactive::completion) fn installed(
+        &self,
+        root: &Path,
+        k: &str,
+    ) -> Result<Option<Rule>> {
+        let dir = root.join(DIR);
+        if local(&dir).is_none() {
+            return Ok(None);
+        }
+        let _guard = lock(&dir, false)?;
+        let path = dir.join("index.json");
+        if !path.try_exists().map_err(io)? {
+            return Ok(None);
+        }
+        let idx = self.decode(read(&path, MAX)?)?;
+        let Some(e) = idx.rows.get(k) else {
+            return Ok(None);
+        };
+        if !e.enabled {
+            return Ok(Some(Rule {
+                source: "installed".into(),
+                command: k.into(),
+                ..Rule::default()
+            }));
+        }
+        idx.check(&dir, k, &e.active).map(Some)
     }
-    idx.check(&dir, k, &e.active).map(Some)
 }

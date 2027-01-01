@@ -285,9 +285,7 @@ impl Catalog {
     }
 }
 
-pub(super) fn lookup(root: &Path, k: &str) -> Result<Option<Rule>> {
-    installed(root, k)
-}
+pub(super) use store::Lookup;
 fn refresh(dir: &Path, idx: &Index, args: &[String]) -> Result<String> {
     if trust_root().len() != 32 {
         return Err("official catalog key not configured in this build".into());

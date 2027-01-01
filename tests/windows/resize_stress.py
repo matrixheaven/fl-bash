@@ -45,7 +45,17 @@ def exercise(case, work, keys, check):
         k.WriteConsoleW.argtypes = [w.HANDLE, w.LPCWSTR, w.DWORD, c.POINTER(w.DWORD), w.LPVOID]
         out = k.GetStdHandle(-11)
         n = w.DWORD()
-        keys("abc")
+        # Guard the lower boundary as well as the "previous" row above.
+        k.WriteConsoleOutputCharacterW.argtypes = [w.HANDLE, w.LPCWSTR, w.DWORD, Coord, c.POINTER(w.DWORD)]
+        def lower(text):
+            assert k.WriteConsoleOutputCharacterW(out, text, len(text), Coord(0, 10), c.byref(n))
+            assert n.value == len(text)
+        lower("below")
+        keys("a")
+        check("lower sentinel", lambda w, p, r: p == (4, 0) and r[0].rstrip() == "U> a"
+              and r[9].rstrip() == "below" and not any(x.strip() for x in r[1:9]))
+        lower("     ")
+        keys("bc")
         verify("before drift", old, "abc")
         assert k.SetConsoleCursorPosition(out, Coord(0, 1))
         assert k.WriteConsoleW(out, "?", 1, c.byref(n), None) and n.value == 1
@@ -64,6 +74,12 @@ def exercise(case, work, keys, check):
         keys("\x15")
         verify(f"{case} clear {i}", new, "")
         old = new
+    # Check committed bytes after all the resizes. Feed UTF-16 key records
+    # directly. This covers committed text but not an IME candidate window.
+    keys("printf '%s' '中文 e\u0301🙂' > saved\r")
+    saved = work / "saved"
+    until(lambda: saved.exists() and saved.read_bytes() == "中文 e\u0301🙂".encode(),
+          f"{case} committed text")
 
 
 def menu_scroll(work, keys, assert_screen):
@@ -78,7 +94,8 @@ def menu_scroll(work, keys, assert_screen):
         check(name, lambda w, p, r: p == (9, 5) and r[4].rstrip() == "sentinel"
               and r[5].rstrip() == "U> cargo" and sum("cargo" in s for s in r) == 1
               and [s.split()[1] for s in r if s.startswith("> ")] == [name]
-              and r[11].strip() == page)
+              and [s.strip() for s in r if " / 19" in s] == [page]
+              and (not r[11].strip() if page.startswith("16-") else r[11].strip() == page))
 
     names = ("add bench build check clean clippy doc fetch fmt init install metadata "
              "new publish remove run test tree update").split()
@@ -94,6 +111,12 @@ def menu_scroll(work, keys, assert_screen):
               and not any(s.strip() for s in r[7+len(shown):]))
     keys("\t", 9)
     selected("add", "1-5 / 19")
+    keys("\t", 9, 0x10)  # Shift+Tab wraps onto the short final page.
+    selected("update", "16-19 / 19")
+    keys(vkey=0x21)  # Page Up
+    selected("publish", "11-15 / 19")
+    keys(vkey=0x22)  # Page Down
+    selected("update", "16-19 / 19")
     keys("\x1b", 27)
     check("dismiss", lambda w, p, r: p == (9, 5) and r[5].rstrip() == "U> cargo"
           and not any(s.strip() for s in r[6:]))

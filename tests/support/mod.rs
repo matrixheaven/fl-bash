@@ -5,12 +5,19 @@ use std::process::{Command, Output, Stdio};
 pub const MODES: [&str; 3] = ["file", "-c", "standby"];
 
 pub fn script(root: &Path, mode: &str, code: &str, subprocess: bool) -> Output {
+    script_path(
+        root,
+        mode,
+        code,
+        subprocess,
+        std::env::var("FSH_TEST_BIN").unwrap_or_default(),
+    )
+}
+
+pub fn script_path(root: &Path, mode: &str, code: &str, subprocess: bool, path: String) -> Output {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_flash-sh"));
     cmd.current_dir(root).env_clear();
-    let mut env = vec![
-        ("HOME", root.to_str().unwrap().to_owned()),
-        ("PATH", std::env::var("FSH_TEST_BIN").unwrap_or_default()),
-    ];
+    let mut env = vec![("HOME", root.to_str().unwrap().to_owned()), ("PATH", path)];
     for key in ["SystemRoot", "WINDIR", "COMSPEC", "TEMP", "TMP", "PATHEXT"] {
         if let Ok(value) = std::env::var(key) {
             env.push((key, value));

@@ -5,6 +5,7 @@ mod ast;
 mod builtins;
 mod check;
 mod doctor;
+mod discovery;
 #[cfg(windows)]
 mod powershell;
 mod messages;
@@ -53,6 +54,8 @@ options:
   --check=read-only  statically verify script is read-only without executing (0=safe, 1=denied, 2=error)
   --inspect          statically inspect script AST and print JSON summary without executing
   --doctor [--json]  report the native environment without launching programs
+  --doctor --find NAME... [--dir DIR] [--json]
+                     list local matches without launching programs
   --json             emit JSON output for --check=read-only
                      In fsh, use help NAME or NAME --help. Use help -s NAME for syntax.
   --completions -h   manage, inspect and author completion rules
@@ -98,7 +101,7 @@ fn main() {
     }
     if args.len() == 1 && matches!(args.peek().map(String::as_str), Some("--help" | "-h")) {
         let detail = match arg.as_deref() {
-            Some("--doctor") => Some(messages::tr("检查本机环境。--json 输出结构化报告。", "Inspect the local environment. --json prints a structured report.")),
+            Some("--doctor") => Some(messages::tr("检查本机环境。--json 输出结构化报告。\nfsh --doctor --find gzip awk [--dir DIR] [--json]\n只检查本地文件，不启动程序。找到返回 0，缺失或默认诊断发现冲突返回 1，用法错误返回 2。", "Inspect the local environment. --json prints a structured report.\nfsh --doctor --find gzip awk [--dir DIR] [--json]\nChecks local files without launching programs. Exit 0 for hits, 1 for missing commands or an installation conflict in the default report, 2 for invalid usage.")),
             Some("--standby") => Some(messages::tr("从标准输入读取一帧请求，执行后退出。供自动化客户端使用。", "Read one framed request from stdin, execute it and exit. Intended for automation clients.")),
             Some("--inspect") => Some(messages::tr("静态分析脚本并输出 JSON，不执行脚本。示例  fsh --inspect script.sh", "Inspect a script and print JSON without executing it. Example  fsh --inspect script.sh")),
             Some("--check" | "--check=read-only") => Some(messages::tr("静态检查脚本是否只读。0 通过，1 拒绝，2 出错。示例  fsh --check=read-only script.sh", "Check for read-only operations without execution. Exit 0 for allowed, 1 for denied, 2 on error. Example  fsh --check=read-only script.sh")),
@@ -106,6 +109,12 @@ fn main() {
             _ => None,
         };
         if let Some(text) = detail { println!("{text}"); return; }
+    }
+    if arg.as_deref() == Some("--doctor") && args.peek().map(String::as_str) == Some("--find") {
+        std::process::exit(doctor::find_local(args.skip(1).collect()).unwrap_or_else(|e| {
+            eprintln!("flash-sh: --doctor: {e}");
+            2
+        }));
     }
     if matches!(arg.as_deref(), Some("--doctor" | "--doctor=json")) {
         let json = match (arg.as_deref(), args.next().as_deref(), args.next()) {

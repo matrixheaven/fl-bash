@@ -182,7 +182,7 @@ def jobs(exe, root):
             assert c.exit_code() == 19
         with session(exe, root) as c:
             prompt(c)
-            run(c, 'shopt -s checkjobs; sleep 30 & p=$!; kill -STOP "$p"; wait "$p"')
+            run(c, 'shopt -s checkjobs; read -r pending & p=$!; kill -STOP "$p"; wait "$p"')
             send(c, "exit 9")
             c.expect(rb"\[1\] Stopped", plain=True)
             prompt(c)

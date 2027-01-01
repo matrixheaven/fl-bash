@@ -1,5 +1,7 @@
 # fl-bash 2.0 安装与发布指南
 
+本页只适用于旧布局。当前源码开发版请看[安装和卸载](SETUP.md)及[迁移指南](PRODUCT-v2.7.md)。
+
 正式版 `2.0.0` 提供 Windows x64 压缩包。Windows 版为 MSVC x64 的 `fsh.exe`，静态链接 Visual C++ 运行库，启动时只依赖 Windows 系统组件。Linux x64 的 `flash-sh` 继续用于原生回归和 Bash 5.3 差分。Windows GNU 精简构建仍可实验，本次候选清单不包含这一构建。
 
 ## 下载、校验和安装

@@ -2,7 +2,7 @@
 use crate::messages::tr;
 
 const TOPICS: &[(&str,&str,&str,&str)] = &[
-    ("recommend [--all] [--json | --select]", "按本机工具推荐补全包。--all 包含已有规则，--select 可勾选并预览后再确认。", "Find packages for local tools. --all includes existing rules. --select opens a picker with a preview.", "recommend --select"),
+    ("recommend [--all] [--json | --select | --details]", "按本机工具推荐补全包。--details 显示版本、限制和跳过的目录类型。--all 包含已有规则，--select 可勾选并预览后再确认。", "Find packages for local tools. --details shows versions, limits and skipped directory types. --all includes existing rules. --select opens a picker with a preview.", "recommend --select"),
     ("list", "列出补全包、版本和启用状态。", "List packages, versions and activation status.", "list"),
     ("search TERM", "按关键词筛选本地目录中的补全包。", "Search the local catalog by keyword.", "search rust"),
     ("info NAME", "查看来源、版本、适用平台和限制。", "Inspect source, versions, platforms and limitations.", "info rustc"),
@@ -24,8 +24,8 @@ const TOPICS: &[(&str,&str,&str,&str)] = &[
     ("generate COMMAND (--from-help / --from-man) FILE [--save]", "根据已有帮助文本或手册文件生成规则草稿，--save 保存草稿。", "Draft rules from a saved help or manual file. Use --save to keep the draft.", "generate mytool --from-help help.txt"),
     ("provider ACTION NAME [--exe ABSOLUTE_PATH]", "管理动态补全。enable 启用，disable 停用，clear 清缓存。git、wsl、docker 启用时需要绝对路径，ssh 无需指定。", "Manage dynamic completions. Use enable, disable or clear. Enabling git, wsl or docker requires an absolute executable path. ssh needs no path.", "provider enable ssh"),
     ("rank show / clear", "查看或清除补全排序记录。", "Show or clear completion ranking history.", "rank show"),
-    ("query --line TEXT [--cursor UTF8_BYTES] [--match prefix/fallback/fuzzy] [--project] [--fixture FILE / --file FILE] [--json]", "查看候选，光标位置按 UTF-8 字节计算。--project 启用项目数据，--json 返回结构化结果。", "List candidates at a UTF-8 byte offset. --project includes project data. --json returns structured results.", "query --line 'git ch'"),
-    ("explain COMMAND [--fixture FILE / --file FILE] [--json]", "说明命中了哪个规则、来源和回退方式。", "Explain rule selection, source and fallback behavior.", "explain git"),
+    ("query --line TEXT [--cursor UTF8_BYTES] [--match prefix/fallback/fuzzy] [--live] [--project] [--fixture FILE / --file FILE] [--json]", "--live 按本机工具来源筛选。查看候选，光标位置按 UTF-8 字节计算。--project 启用项目数据，--json 返回结构化结果。", "List candidates at a UTF-8 byte offset. --live checks the local tool source. --project includes project data. --json returns structured results.", "query --line 'git ch'"),
+    ("explain COMMAND [--live] [--fixture FILE / --file FILE] [--json]", "说明命中了哪个规则、来源和回退方式。", "Explain rule selection, source and fallback behavior.", "explain git"),
 ];
 
 pub(super) fn page(topic: Option<&str>) -> Option<String> {

@@ -1,4 +1,5 @@
 """S81–84. Exercise project queries through the Windows editor and real argv."""
+import _winapi as win
 import ctypes as ct
 from pathlib import Path
 import shutil
@@ -7,7 +8,7 @@ import sys
 import tempfile
 import time
 from conpty import Console
-from job_control import sentinel
+from job_control import sentinel, signalled
 from interactive_v16 import environment, prompt, send
 
 exe = str(Path(sys.argv[1]).resolve())
@@ -145,17 +146,33 @@ def test(root):
             mode.write_text("slow")
             before = counters(c)
             child = root / "child"
+            cancellation_ms = []
             for key in (b"x", b"\x02", b"\x1b", b"\x03"):
                 child.unlink(missing_ok=True)
                 c.keys(b"git checkout f\t")
                 end = time.monotonic() + 2
-                while not child.exists() and time.monotonic() < end:
+                while not (child.exists() and child.stat().st_size) and time.monotonic() < end:
                     time.sleep(.005)
-                assert child.exists()
-                c.keys(key)
+                # Observe both ends of the provider tree by stable handles,
+                # including processes that exit between polling intervals.
+                handles = []
+                try:
+                    for path in (root / "called", child):
+                        handles.append(win.OpenProcess(0x100000, False, int(path.read_text())))
+                    assert not any(signalled(handle) for handle in handles)
+                    started = time.perf_counter()
+                    c.keys(key)
+                    for handle in handles:
+                        left = max(0, int((started + 1 - time.perf_counter()) * 1000))
+                        assert signalled(handle, left), ("provider leaked", key)
+                    cancellation_ms.append(round((time.perf_counter() - started) * 1000, 3))
+                finally:
+                    for handle in handles:
+                        win.CloseHandle(handle)
                 if key != b"\x03":
                     c.interrupt()
                 prompt(c)
+            print("cancel tree ms", env["FSH_MODERN"], cancellation_ms)
             c.keys(b"git checkout f" + b"\tx" * 40)
             c.keys(b"RESPONSIVE")
             c.expect(b"RESPONSIVE", seconds=1, plain=True)

@@ -46,13 +46,33 @@ Start-Process .\setup.exe -Wait -ArgumentList '/S /PORTABLE /TOOLS=none /D=C:\Sa
 Start-Process C:\Sandbox\fsh\uninstall.exe -Wait -ArgumentList '/S'
 ~~~
 
+## 保存选择并在另一目录复装
+
+安装前备份原版安装器并核对摘要。失败时事务会尝试还原原状。安装成功后如需降级，使用保存的旧安装器和旧选择。保留两个版本的发行说明与校验值。`.fsh-install` 是本机卸载依据，不要复制到别处充当安装清单。
+
+在源码根目录运行以下 PowerShell 命令。将 `commands.txt` 带去目标电脑，核对内容后在安装器所在目录执行第二段。仅核心写成 `none`。不保存 PATH、环境变量、用户名、凭据或补全包。
+
+~~~powershell
+./packaging/Get-Selection.ps1 "$env:LOCALAPPDATA\Programs\fsh" |
+  Set-Content -LiteralPath commands.txt -Encoding ascii
+~~~
+
+~~~powershell
+$choice = (Get-Content -LiteralPath commands.txt -Raw).Trim()
+if ($choice -cnotmatch '^[a-z0-9]+(,[a-z0-9]+)*$') { throw 'Invalid selection' }
+$setup = Start-Process .\setup.exe -ArgumentList "/S /PORTABLE /TOOLS=$choice /D=C:\Sandbox\fsh" -WindowStyle Hidden -PassThru -Wait
+if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
+~~~
+
+便携模式由调用方设置当前进程的 PATH。普通安装去掉 `/PORTABLE` 并使用独立目录。升级和降级须保持原来的模式。老版不认识新增命令时，请根据老版清单重新选择。工具名和补全包是两份独立清单，后者见[离线恢复](../completions/PACKAGES.md)。若卸载器受损，保留清单和用户文件，先在备份目录用同构建安装器验证修复。不要直接删除整个 bin。
+
 ## 开发与复跑
 
-需要 PowerShell 7、Rust、Git、Python 3.10+、NSIS 3 和 .NET Framework 4.x 编译器。两仓各自携带 runtime/ 和 Cargo.lock。分别运行 cargo fetch --locked 缓存依赖后，可在任意独立目录运行 cargo build --release --locked --offline，无需 Git 历史。
+需要 PowerShell 7、Rust、Windows SDK 的 rc.exe、Git、Python 3.11+、NSIS 3 和 .NET Framework 4.x 编译器。两仓各自携带 runtime/ 和 Cargo.lock。分别运行 cargo fetch --locked 缓存依赖后，可在任意独立目录运行 cargo build --release --locked --offline，无需 Git 历史。
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout 8f2ed1d041471cc1c0084a6393d297fe42cd95eb
+git -C ../fsh-tools checkout b11aae9b417faabe6581cacc4042e29d03048edc
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1
 python ../fsh-tools/build.py --stage-shell target/release/flash-sh.exe

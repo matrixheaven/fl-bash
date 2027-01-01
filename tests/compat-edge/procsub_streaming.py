@@ -68,6 +68,14 @@ def main():
             if wait "$p"; then exit 91; else [[ $? == 17 ]]; fi
             cat persisted
         """, b"first\nlast\n")
+        # A current-environment substitution may replace the command itself.
+        # Neither the function nor a new PATH hit understands a private stream fd.
+        run(r"""
+            cat ${ cat() { printf '%s\n' called; }; printf . >> calls; } <(printf ignored)
+            [[ $(< calls) == . ]]
+        """, b"called\n")
+        if os.name != "nt":
+            run("printf first > data; exec 3< data; exec 512< data; cat /dev/fd/3 /dev/fd/512 <(printf last)", b"firstfirstlast")
         run("head -n 1 <(yes x)", b"x\n")
         run("head -n 1 <(echo immediate; sleep 30)", b"immediate\n")
         run("head -n 1 < <(echo immediate; sleep 30)", b"immediate\n")

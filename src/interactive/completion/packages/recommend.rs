@@ -74,10 +74,11 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
     let flag = |s: &str| args.iter().any(|v| v == s);
     if args
         .iter()
-        .any(|v| !matches!(v.as_str(), "--json" | "--select" | "--all"))
+        .any(|v| !matches!(v.as_str(), "--json" | "--select" | "--all" | "--details"))
         || flag("--json") && flag("--select")
+        || flag("--details") && (flag("--json") || flag("--select"))
     {
-        return Err("recommend [--all] [--json | --select]".into());
+        return Err("recommend [--all] [--json | --select | --details]".into());
     }
     let catalog = idx.catalog(dir).map_err(|e| format!("{e}, {REFRESH}"))?;
     catalog.current()?;
@@ -121,6 +122,9 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
                 json(k),json(&m.group),json(&m.ver),i.size,json(&m.platform),json(&m.tool),json(&m.limits),json(why)
             ));
         } else {
+            if flag("--details") {
+                rows.push(format!("{k}  {}  {}  {}", m.ver, m.tool, if crate::messages::zh() { &m.limits } else { super::super::labels::english(&m.limits) }));
+            }
             let section = match why {
                 "user" => crate::messages::tr("自定义规则", "Custom"),
                 "builtin" => crate::messages::tr("已有内置", "Built-in"),
@@ -143,6 +147,18 @@ pub(super) fn run(root: &Path, dir: &Path, idx: Index, args: &[String]) -> Resul
                 .collect::<Vec<_>>()
                 .join(",")
         ));
+    }
+    if flag("--details") {
+        for (reason, count) in skip {
+            let label = match reason {
+                "empty" => crate::messages::tr("空目录项", "Empty entries"),
+                "relative" => crate::messages::tr("相对目录", "Relative directories"),
+                "share" => crate::messages::tr("网络共享", "Network shares"),
+                _ => crate::messages::tr("不可访问、链接或非本地目录", "Unavailable, linked or nonlocal directories"),
+            };
+            rows.push(format!("{}  {label}  {count}", crate::messages::tr("跳过", "Skipped")));
+        }
+        return Ok(rows.join("\n"));
     }
     let handles = crate::shell::Io::from_std();
     let fd = handles.get_fd(2);

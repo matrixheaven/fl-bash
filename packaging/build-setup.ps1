@@ -10,7 +10,10 @@ $root = (Resolve-Path "$PSScriptRoot\..").Path
 $Tools = (Resolve-Path $Tools).Path
 $stage = "$root\target\setup"
 $out = "$root\target\release\setup.exe"
-$defines = @()
+$version = (Get-Item "$root\Cargo.toml" | Get-Content | Select-String '^version = "(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z+.-]+)?)"$' | Select-Object -First 1).Matches.Groups[1].Value
+if (!$version) { throw "Missing Cargo package version" }
+$numeric = ($version -split '[-+]')[0] + '.0'
+$defines = @("/DFSH_VERSION=$version","/DFSH_NUMERIC=$numeric")
 $compiler = @()
 if ($SandboxId) {
     if ($SandboxId -notmatch '^[a-f0-9]{32}$') { throw "Invalid sandbox ID" }
@@ -23,6 +26,12 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 if (!$SkipBuild) {
     cargo build --manifest-path "$root\Cargo.toml" --locked --release -j 2
     python -X utf8 "$Tools\build.py"
+}
+foreach ($image in @("$root\target\release\flash-sh.exe", "$Tools\target\fsh-tools.exe")) {
+    $meta = (Get-Item -LiteralPath $image).VersionInfo
+    if ($meta.ProductVersion -cne $version -or $meta.FileVersionRaw.ToString() -ne $numeric) {
+        throw "Rebuild $image before packaging. Expected $version / $numeric"
+    }
 }
 Copy-Item "$root\target\release\flash-sh.exe" "$root\target\release\fsh.exe"
 Copy-Item "$root\target\release\fsh.exe" "$stage\fsh.exe"

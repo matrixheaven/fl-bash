@@ -1,0 +1,908 @@
+{
+  "flash": {
+    "sha256": "6b0e4960f91b842e66a8d7a538607a50d49e3c0869c9b843f800c462cabd7725",
+    "bytes": 2886144
+  },
+  "lock": {
+    "sha256": "886235df9f3f5c1cf15a7b5f7748f6a54cf84f0e67c9d3dfa3c16586c624e2bd",
+    "bytes": 32994
+  },
+  "fsh": {
+    "wc": {
+      "sha256": "1fa09e5999d9e4209af8b856e4080ced5bc8c959b110b48c350a3041e3c85100",
+      "bytes": 3597824
+    },
+    "cp": {
+      "sha256": "1fa09e5999d9e4209af8b856e4080ced5bc8c959b110b48c350a3041e3c85100",
+      "bytes": 3597824
+    },
+    "diff": {
+      "sha256": "1fa09e5999d9e4209af8b856e4080ced5bc8c959b110b48c350a3041e3c85100",
+      "bytes": 3597824
+    }
+  },
+  "gnu": {
+    "wc": {
+      "sha256": "eb549f23748f51f0395ab7ed607b135b8a58150a5e916bdd0872bbdc40704012",
+      "bytes": 50319
+    },
+    "cp": {
+      "sha256": "98ddc53563d128cb04bc9eaed884bb65202ff33da5fb5010aa2b1f9b9d192e0a",
+      "bytes": 116377
+    },
+    "diff": {
+      "sha256": "d64621f766d8910a92cb3d99bd7f23c0b1c736eece0e19dccbccead93aa81854",
+      "bytes": 279886
+    },
+    "patch": {
+      "sha256": "61353f8aaaa9f12ec517d7971c7c57dfd3a064183c534cc77dde9113e19dd93d",
+      "bytes": 165719
+    }
+  },
+  "rust": {
+    "wc": {
+      "sha256": "8f08601cd2c0e283721c8085ff6bb2cff7a54c8847bdc19fe4a8020386993be8",
+      "bytes": 762368
+    },
+    "cp": {
+      "sha256": "c8fa52f6654f2e9dd16353040b075eccb46c662a5a406a41c6a170301ad8c691",
+      "bytes": 904704
+    },
+    "patch_bytes": {
+      "sha256": "f7a4037b98be2adc505cfdc5e2f4d3cb4e0253e83c484fae3d83086795e6a77e",
+      "bytes": 269824
+    },
+    "read_system": {
+      "sha256": "8cb0aaeb6ba46d20cdd9331462f42f1530df994db223d490543b46df0426629c",
+      "bytes": 259072
+    }
+  },
+  "versions": {
+    "wc": "wc (GNU coreutils) 9.0",
+    "cp": "cp (GNU coreutils) 9.0",
+    "diff": "diff (GNU diffutils) 3.12",
+    "patch": "GNU patch 2.8.1"
+  },
+  "compare_wc": {
+    "C/S177": {
+      "fsh": [
+        0,
+        "4\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "3\n",
+        false
+      ],
+      "rust": [
+        0,
+        "4\n",
+        false
+      ]
+    },
+    "C/crlf": {
+      "fsh": [
+        0,
+        "      2       3       8\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "      2       3       8\n",
+        false
+      ],
+      "rust": [
+        0,
+        "      2       3       8\n",
+        false
+      ]
+    },
+    "C/nul": {
+      "fsh": [
+        0,
+        "2\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "2\n",
+        false
+      ],
+      "rust": [
+        0,
+        "2\n",
+        false
+      ]
+    },
+    "C/invalid": {
+      "fsh": [
+        0,
+        "3\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "2\n",
+        false
+      ],
+      "rust": [
+        0,
+        "3\n",
+        false
+      ]
+    },
+    "C/unicode-space": {
+      "fsh": [
+        0,
+        "2\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "1\n",
+        false
+      ],
+      "rust": [
+        0,
+        "3\n",
+        false
+      ]
+    },
+    "C/cross": {
+      "fsh": [
+        0,
+        "2\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "2\n",
+        false
+      ],
+      "rust": [
+        0,
+        "2\n",
+        false
+      ]
+    },
+    "C/files0": {
+      "fsh": [
+        0,
+        "4 中文 input\n2 second\n6 total\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "3 中文 input\n2 second\n5 total\n",
+        false
+      ],
+      "rust": [
+        0,
+        "4 中文 input\n2 second\n6 total\n",
+        false
+      ]
+    },
+    "C/total": {
+      "fsh": [
+        0,
+        "6\n",
+        false
+      ],
+      "gnu": [
+        1,
+        "",
+        true
+      ],
+      "rust": [
+        0,
+        "6\n",
+        false
+      ]
+    },
+    "C/missing": {
+      "fsh": [
+        1,
+        "",
+        true
+      ],
+      "gnu": [
+        1,
+        "",
+        true
+      ],
+      "rust": [
+        1,
+        "",
+        true
+      ]
+    },
+    "C.UTF-8/S177": {
+      "fsh": [
+        0,
+        "4\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "4\n",
+        false
+      ],
+      "rust": [
+        0,
+        "4\n",
+        false
+      ]
+    },
+    "C.UTF-8/crlf": {
+      "fsh": [
+        0,
+        "      2       3       8\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "      2       3       8\n",
+        false
+      ],
+      "rust": [
+        0,
+        "      2       3       8\n",
+        false
+      ]
+    },
+    "C.UTF-8/nul": {
+      "fsh": [
+        0,
+        "2\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "2\n",
+        false
+      ],
+      "rust": [
+        0,
+        "2\n",
+        false
+      ]
+    },
+    "C.UTF-8/invalid": {
+      "fsh": [
+        0,
+        "3\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "2\n",
+        false
+      ],
+      "rust": [
+        0,
+        "3\n",
+        false
+      ]
+    },
+    "C.UTF-8/unicode-space": {
+      "fsh": [
+        0,
+        "3\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "3\n",
+        false
+      ],
+      "rust": [
+        0,
+        "3\n",
+        false
+      ]
+    },
+    "C.UTF-8/cross": {
+      "fsh": [
+        0,
+        "2\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "2\n",
+        false
+      ],
+      "rust": [
+        0,
+        "2\n",
+        false
+      ]
+    },
+    "C.UTF-8/files0": {
+      "fsh": [
+        0,
+        "4 中文 input\n2 second\n6 total\n",
+        false
+      ],
+      "gnu": [
+        0,
+        "4 中文 input\n2 second\n6 total\n",
+        false
+      ],
+      "rust": [
+        0,
+        "4 中文 input\n2 second\n6 total\n",
+        false
+      ]
+    },
+    "C.UTF-8/total": {
+      "fsh": [
+        0,
+        "6\n",
+        false
+      ],
+      "gnu": [
+        1,
+        "",
+        true
+      ],
+      "rust": [
+        0,
+        "6\n",
+        false
+      ]
+    },
+    "C.UTF-8/missing": {
+      "fsh": [
+        1,
+        "",
+        true
+      ],
+      "gnu": [
+        1,
+        "",
+        true
+      ],
+      "rust": [
+        1,
+        "",
+        true
+      ]
+    }
+  },
+  "compare_cp": {
+    "decline": {
+      "fsh": [
+        1,
+        "",
+        true
+      ],
+      "gnu": [
+        0,
+        "",
+        true
+      ],
+      "rust": [
+        1,
+        "",
+        true
+      ]
+    },
+    "eof": {
+      "fsh": [
+        1,
+        "",
+        true
+      ],
+      "gnu": [
+        0,
+        "",
+        true
+      ],
+      "rust": [
+        1,
+        "",
+        true
+      ]
+    },
+    "yes": {
+      "fsh": [
+        0,
+        "",
+        true
+      ],
+      "gnu": [
+        0,
+        "",
+        true
+      ],
+      "rust": [
+        0,
+        "",
+        true
+      ]
+    },
+    "missing": {
+      "fsh": [
+        1,
+        "",
+        true
+      ],
+      "gnu": [
+        1,
+        "",
+        true
+      ],
+      "rust": [
+        1,
+        "",
+        true
+      ]
+    },
+    "noclobber": {
+      "fsh": [
+        0,
+        "",
+        false
+      ],
+      "gnu": [
+        0,
+        "",
+        false
+      ],
+      "rust": [
+        0,
+        "",
+        false
+      ]
+    },
+    "same": {
+      "fsh": [
+        1,
+        "",
+        true
+      ],
+      "gnu": [
+        1,
+        "",
+        true
+      ],
+      "rust": [
+        1,
+        "",
+        true
+      ]
+    }
+  },
+  "compare_diff": {
+    "crlf": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    },
+    "no-lf": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    },
+    "unicode": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    },
+    "nul": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    },
+    "invalid": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    },
+    "empty": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    },
+    "hunks": {
+      "fsh-u": [
+        true,
+        true
+      ],
+      "gnu-u": [
+        true,
+        true
+      ],
+      "rust-u": [
+        true,
+        true
+      ],
+      "fsh-c": [
+        true,
+        null
+      ],
+      "gnu-c": [
+        true,
+        null
+      ],
+      "fsh-C1": [
+        true,
+        null
+      ],
+      "gnu-C1": [
+        true,
+        null
+      ]
+    }
+  },
+  "repeat_diffy": {
+    "1": {
+      "threads": 1,
+      "handles": 45,
+      "working_set": 3743744,
+      "private_bytes": 499712
+    },
+    "100": {
+      "threads": 1,
+      "handles": 45,
+      "working_set": 3743744,
+      "private_bytes": 499712
+    },
+    "500": {
+      "threads": 1,
+      "handles": 45,
+      "working_set": 3743744,
+      "private_bytes": 499712
+    },
+    "1000": {
+      "threads": 1,
+      "handles": 45,
+      "working_set": 3751936,
+      "private_bytes": 507904
+    }
+  },
+  "compare_system": {
+    "samples": [
+      {
+        "caller_exe": 1,
+        "system_pid": 1,
+        "system_exe": 0,
+        "ram": 25283457024,
+        "available": 7182225408,
+        "free": 7182225408,
+        "volume": 1022948798464,
+        "volume_free": 823957135360,
+        "process_us": 23712,
+        "memory_us": 327,
+        "volume_us": 904,
+        "available_delta": 1204224,
+        "volume_free_delta": 20480
+      },
+      {
+        "caller_exe": 1,
+        "system_pid": 1,
+        "system_exe": 0,
+        "ram": 25283457024,
+        "available": 7170846720,
+        "free": 7170846720,
+        "volume": 1022948798464,
+        "volume_free": 823957118976,
+        "process_us": 14494,
+        "memory_us": 432,
+        "volume_us": 1060,
+        "available_delta": 8130560,
+        "volume_free_delta": 4096
+      },
+      {
+        "caller_exe": 1,
+        "system_pid": 1,
+        "system_exe": 0,
+        "ram": 25283457024,
+        "available": 7178567680,
+        "free": 7178567680,
+        "volume": 1022948798464,
+        "volume_free": 823957118976,
+        "process_us": 12282,
+        "memory_us": 168,
+        "volume_us": 663,
+        "available_delta": 409600,
+        "volume_free_delta": 4096
+      }
+    ],
+    "before": {
+      "ram": 25283457024,
+      "available": 7178977280,
+      "volume": 1022948798464,
+      "volume_free": 823957164032,
+      "caller_free": 823957164032
+    },
+    "after": {
+      "ram": 25283457024,
+      "available": 7181021184,
+      "volume": 1022948798464,
+      "volume_free": 823957114880,
+      "caller_free": 823957114880
+    }
+  },
+  "timings": {
+    "0": {
+      "fsh": [
+        11.238,
+        14.322,
+        8.806,
+        12.434,
+        8.572,
+        10.221,
+        9.518,
+        10.12,
+        9.392
+      ],
+      "gnu": [
+        27.066,
+        24.138,
+        23.723,
+        22.243,
+        27.56,
+        22.017,
+        22.111,
+        23.684,
+        26.369
+      ],
+      "rust": [
+        12.127,
+        10.309,
+        11.156,
+        9.576,
+        11.848,
+        8.051,
+        8.457,
+        6.994,
+        7.389
+      ]
+    },
+    "4194304": {
+      "fsh": [
+        15.826,
+        20.222,
+        18.621,
+        12.737,
+        13.372,
+        14.128,
+        20.964,
+        12.294,
+        20.29
+      ],
+      "gnu": [
+        39.217,
+        51.737,
+        47.587,
+        41.224,
+        41.652,
+        47.423,
+        47.908,
+        42.24,
+        52.859
+      ],
+      "rust": [
+        28.176,
+        39.493,
+        25.497,
+        24.119,
+        21.123,
+        30.83,
+        28.048,
+        25.352,
+        27.012
+      ]
+    }
+  },
+  "standby": {
+    "client": {
+      "1": {
+        "threads": 4,
+        "handles": 164,
+        "working_set": 22904832,
+        "private_bytes": 13938688
+      },
+      "100": {
+        "threads": 4,
+        "handles": 164,
+        "working_set": 22917120,
+        "private_bytes": 13938688
+      },
+      "500": {
+        "threads": 4,
+        "handles": 164,
+        "working_set": 22929408,
+        "private_bytes": 13938688
+      },
+      "1000": {
+        "threads": 4,
+        "handles": 164,
+        "working_set": 22982656,
+        "private_bytes": 13967360
+      }
+    },
+    "ready": {
+      "1": {
+        "threads": 4,
+        "handles": 64,
+        "working_set": 4448256,
+        "private_bytes": 749568
+      },
+      "100": {
+        "threads": 3,
+        "handles": 64,
+        "working_set": 4423680,
+        "private_bytes": 708608
+      },
+      "500": {
+        "threads": 4,
+        "handles": 64,
+        "working_set": 4440064,
+        "private_bytes": 741376
+      },
+      "1000": {
+        "threads": 4,
+        "handles": 64,
+        "working_set": 4448256,
+        "private_bytes": 749568
+      }
+    },
+    "completed": 996,
+    "cancelled": 4,
+    "median_ms": 17.00870000058785
+  }
+}

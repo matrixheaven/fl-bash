@@ -32,7 +32,12 @@ try {
     Assert-Result ((Get-ItemPropertyValue "$key\Apps" UninstallString) -eq ('"'+$dir+'\uninstall.exe"')) 'uninstall entry'
     $env:PATH = "$dir\bin"
     $exe = "$dir\fsh.exe"
+    $info = (Get-Command $exe).FileVersionInfo
+    Assert-Result ($info.ProductName -eq 'fsh' -and $info.OriginalFilename -eq 'fsh.exe') 'missing file resources'
+    Assert-Result ((Get-ItemPropertyValue "$key\Apps" DisplayVersion) -ceq $info.ProductVersion) 'installed version'
+    Assert-Result ((Get-Command $exe).Version.ToString() -eq $info.FileVersionRaw.ToString()) 'Get-Command version'
     $names = Get-Content "$stage\tools.txt"
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq (($names | Sort-Object) -join ',')) 'export full'
     foreach ($name in $names) {
         $result = @(& "$dir\bin\$name.exe" --help)
         Assert-Result ($result[0] -like "Usage: $name*") "$name --help"
@@ -53,6 +58,19 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Invoke-Setup '/TOOLS=awk,sed'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 3) 'partial selection'
     Assert-Result ((Read-TestPath) -ceq "$initial;$dir;$dir\bin") 'duplicate PATH'
+    $choice = & "$repo\packaging\Get-Selection.ps1" $dir
+    Assert-Result ($choice -ceq 'awk,sed') 'export partial selection'
+    $before = Get-FileHash "$dir\fsh.exe"
+    $stream = [System.IO.File]::OpenRead("$dir\bin\sed.exe")
+    try { Invoke-Setup '/TOOLS=none' 1 } finally { $stream.Dispose() }
+    Assert-Result ((Get-FileHash "$dir\fsh.exe").Hash -eq $before.Hash -and
+        (& "$repo\packaging\Get-Selection.ps1" $dir) -eq $choice) 'rollback after locked file'
+    Invoke-Setup '/TOOLS=unknown' 1
+    Invoke-Setup '/TOOLS=awk,awk' 1
+    Invoke-Setup '/TOOLS=none'
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -eq 'none') 'export core only'
+    Invoke-Setup "/TOOLS=$choice"
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 3) 'import selection'
     Set-Content "$dir\bin\jq.exe" 'foreign'
     Invoke-Setup '' 1
     Assert-Result ((Get-Content "$dir\bin\jq.exe") -eq 'foreign') 'overwrote foreign file'

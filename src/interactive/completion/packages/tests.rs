@@ -90,8 +90,16 @@ fn signed_catalog_lifecycle() {
     change(&dir, load(), "pin", "ship").unwrap();
     assert!(run("update", "ship").unwrap().contains("skip"));
     let h = load().rows["ship"].active.hash.clone();
+    let cache = Lookup::default();
+    assert!(cache.installed(&root, "ship").unwrap().is_some());
+    let object = dir.join(&h);
+    let good = fs::read(&object).unwrap();
+    fs::write(&object, vec![b'x'; good.len()]).unwrap();
+    assert!(cache.installed(&root, "ship").is_err());
+    fs::write(&object, good).unwrap();
+    assert!(cache.installed(&root, "ship").unwrap().is_some());
     sync(3, 1, end, &json(&h), false).unwrap();
-    assert!(installed(&root, "ship").is_err());
+    assert!(cache.installed(&root, "ship").is_err());
     sync(4, 1, end, "", false).unwrap();
     assert!(run("install", "ship").is_err());
     fs::remove_dir_all(root).unwrap();

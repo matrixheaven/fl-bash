@@ -5,6 +5,12 @@ SetCompressor /SOLID lzma
 !include FileFunc.nsh
 !include LogicLib.nsh
 Name "fsh"
+VIProductVersion "${FSH_NUMERIC}"
+VIAddVersionKey "ProductName" "fsh"
+VIAddVersionKey "ProductVersion" "${FSH_VERSION}"
+VIAddVersionKey "FileVersion" "${FSH_VERSION}"
+VIAddVersionKey "FileDescription" "fsh setup and uninstall"
+VIAddVersionKey "LegalCopyright" "MIT license. See LICENSE."
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\fsh"
 !ifndef SANDBOX
@@ -47,6 +53,10 @@ Section "fsh.exe"
   ClearErrors
   ${GetOptions} $params "/TOOLS=" $want
   ${IfNot} ${Errors}
+    ${If} $want == ""
+      SetErrorLevel 1
+      Abort
+    ${EndIf}
     ${If} $want != "none"
       StrCpy $selected ",$want,"
     ${EndIf}

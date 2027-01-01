@@ -1,0 +1,17 @@
+entry,spelling,status,evidence,gap
+dos2unix,-n,partial,S206,单对 UTF-8 文件且输出须不存在并支持硬链接
+dos2unix,--newfile,partial,S206,同 -n
+unix2dos,-n,partial,S206,单对 UTF-8 文件且输出须不存在并支持硬链接
+unix2dos,--newfile,partial,S206,同 -n
+du,--time,partial,S205,仅子树最近修改时间
+ls,--color,partial,S205,仅目录和链接着色
+ls,-i,partial,S205,依赖卷的文件标识
+ls,--inode,partial,S205,同 -i
+sort,--buffer-size,partial,S201,控制分块目标而非总内存
+sort,-S,partial,S201,同 --buffer-size
+sort,--parallel,partial,S201,仅内存排序
+sort,--temporary-directory,partial,S201,仅最后一个目录且使用单线程分块
+sort,-T,partial,S201,同 --temporary-directory
+tee,--ignore-interrupts,partial,S203,Windows 控制台 Ctrl+C
+tee,-i,partial,S203,同 --ignore-interrupts
+timeout,--foreground,unsupported,S208,返回 125 且不启动命令

@@ -17,6 +17,12 @@ pointer = c.c_void_p
 size = c.c_size_t
 
 
+def test_path(*directories):
+    """Keep the isolated PATH. Only include tools explicitly staged for this test."""
+    tools = os.environ.get("FSH_TEST_BIN")
+    return os.pathsep.join(([os.path.abspath(tools)] if tools else []) + [str(p) for p in directories])
+
+
 class Coord(c.Structure):
     _fields_ = [("x", w.SHORT), ("y", w.SHORT)]
 
@@ -123,6 +129,7 @@ class Console:
             stack.callback(win.CloseHandle, job)
             session.started_at = time.perf_counter()
             session.process = session._spawn(argv, cwd, env, job)
+            session.spawned_at = time.perf_counter()
             stack.callback(win.CloseHandle, session.process)
             stack.callback(terminate_job, job, 1)
             try:

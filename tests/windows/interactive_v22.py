@@ -294,9 +294,9 @@ def hangup(exe, root, flags):
     with sentinel() as peer, session(exe, root, flags, login=True) as c:
         prompt(c)
         run(c, "shopt -s huponexit checkjobs")
-        run(c, "{ trap 'echo running >> hup' HUP; echo ready > ready; sleep 30; } &")
+        run(c, "{ trap 'echo running >> hup' HUP; echo ready > ready; read -r running; } &")
         file_text(root / "ready", "ready\n")
-        run(c, "{ trap 'echo stopped >> paused' HUP; echo armed; sleep 30; } &")
+        run(c, "{ trap 'echo stopped >> paused' HUP; echo armed; read -r pending; } &")
         # A prompt can precede the asynchronous echo. Wait for a separate
         # command to verify the job installed its handler before stopping it.
         run(c, "p=$!; sleep .2; kill -STOP $p; wait $p; echo $? > state")

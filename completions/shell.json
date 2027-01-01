@@ -150,16 +150,16 @@
           {"name": "--file", "takes": "file"},
           "--json",
           {"name": "--match", "values": ["prefix", "fallback", "fuzzy"]},
-          "--project"
+          "--project", "--live"
         ],
         "files": "never",
-        "exclusive": [["--file", "--fixture", "--project"]]
+        "exclusive": [["--file", "--fixture", "--project"], ["--file", "--fixture", "--live"]]
       },
       {
         "name": "explain",
-        "options": [{"name": "--fixture", "takes": "file"}, {"name": "--file", "takes": "file"}, "--json"],
+        "options": [{"name": "--fixture", "takes": "file"}, {"name": "--file", "takes": "file"}, "--json", "--live"],
         "files": "never",
-        "exclusive": [["--file", "--fixture"]]
+        "exclusive": [["--file", "--fixture", "--live"]]
       },
       {
         "name": "provider",
@@ -188,8 +188,8 @@
         "subcommands": [{"name": "refresh", "options": [{"name": "--file", "takes": "file"}]}]
       },
       {
-        "name": "recommend", "files": "never", "options": ["--all", "--json", "--select"],
-        "exclusive": [["--json", "--select"]]
+        "name": "recommend", "files": "never", "options": ["--all", "--json", "--select", "--details"],
+        "exclusive": [["--json", "--select", "--details"]]
       },
       {
         "name": "install",

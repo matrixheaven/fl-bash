@@ -50,7 +50,7 @@ class Install {
         string source = AppDomain.CurrentDomain.BaseDirectory;
         string[] known = File.ReadAllLines(Path.Combine(source, "tools.txt"));
         string[] selected = remove ? new string[0] : args[2].Split(new[]{','}, StringSplitOptions.RemoveEmptyEntries);
-        if (selected.Except(known).Any()) throw new IOException("Unknown command");
+        if (selected.Except(known).Any() || selected.Distinct().Count() != selected.Length) throw new IOException("Unknown command");
         string[] core = { "fsh.exe", "uninstall.exe", "LICENSE", "NOTICE", "THIRD_PARTY_LICENSE_TEXTS.txt" };
         string image = @"bin\fsh-tools.exe";
         var allowed = new HashSet<string>(core.Concat(known.Select(n => @"bin\" + n + ".exe")));
@@ -155,6 +155,7 @@ class Install {
                         else using (var key = Registry.CurrentUser.CreateSubKey(Apps)) {
                             string command = "\"" + Path.Combine(root,"uninstall.exe") + "\"";
                             key.SetValue("DisplayName","fsh");
+                            key.SetValue("DisplayVersion",System.Diagnostics.FileVersionInfo.GetVersionInfo(Path.Combine(root,"fsh.exe")).ProductVersion);
                             key.SetValue("InstallLocation",root);
                             key.SetValue("DisplayIcon",Path.Combine(root,"fsh.exe"));
                             key.SetValue("UninstallString",command);

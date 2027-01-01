@@ -12,7 +12,7 @@ import tempfile
 import time
 
 from classic_console import until
-from conpty import Console
+from conpty import Console, test_path, SYSTEM
 
 
 HERE = Path(__file__).resolve().parent
@@ -27,7 +27,7 @@ def environment(root, flags):
     clean = {k: v for k, v in os.environ.items() if not k.upper().startswith("FSH_")}
     clean.pop("NO_COLOR", None)
     clean.update(HOME=str(root), USERPROFILE=str(root), INPUTRC=str(root / "inputrc"),
-                 HISTFILE=str(root / "history"), PATH=str(Path(os.environ["SystemRoot"]) / "System32"),
+                 HISTFILE=str(root / "history"), PATH=test_path(Path(os.environ["SystemRoot"]) / "System32"),
                  PS1="v16> ", FSH_MODERN=flags, FSH_TERMINAL="vscode")
     return clean
 
@@ -482,10 +482,13 @@ def paste_and_integration(exe, root):
     print("bracketed paste, cancellation, foreground handoff and both OSC profiles")
 
 
-def suggestion_cursor(exe, root):
-    (root / "history").write_text("whoami\n")
-    for mode in ("all", "suggest"):
-        with Console.open([exe, "--norc"], root, environment(root, mode), columns=80) as c:
+def suggestion_cursor(exe, root, host=SYSTEM):
+    for mode in ("default", "all", "suggest"):
+        (root / "history").write_text("whoami\n")
+        env = environment(root, mode)
+        if mode == "default":
+            env.pop("FSH_MODERN")
+        with Console.open([exe, "--norc"], root, env, columns=80, host=host) as c:
             prompt(c)
             start = len(raw(c))
             c.keys(b"who")

@@ -82,9 +82,9 @@ def run(args, sample, check_load):
         system = Path(os.environ["SystemRoot"])
         env = {key: os.environ[key] for key in ("SystemRoot", "WINDIR", "COMSPEC", "PATHEXT")
                if key in os.environ}
-        env.update(HOME=str(root), USERPROFILE=str(root), PATH=str(system / "System32"),
+        env.update(HOME=str(root), USERPROFILE=str(root), PATH=os.pathsep.join([os.environ["FSH_TEST_BIN"], str(system / "System32")]),
                    TEMP=str(tmp), TMP=str(tmp), PS1="soak> ", HISTFILE="session.hist",
-                   HISTSIZE="500", HISTFILESIZE="2000", HISTCONTROL="ignorespace", FLASH_SH_JQ="builtin")
+                   HISTSIZE="500", HISTFILESIZE="2000", HISTCONTROL="ignorespace")
         with Console.open([str(exe), "--norc"], root, env, columns=120) as session:
             session.expect(rb"soak>", plain=True)
             # Each interactive line is acknowledged and checked before sending the next.

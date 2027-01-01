@@ -5,9 +5,23 @@
 
 **简体中文** | [English](./README.en.md)
 
-[源码构建](#快速开始) · [2.3 迁移指南](docs/ROADMAP-v2.3.md) · [Shell 选项](docs/SHELL-OPTIONS.md) · [2.4 补全计划](docs/ROADMAP-v2.4.md) · [2.5 补全生态与智能交互](docs/ROADMAP-v2.5.md) · [2.6 内置工具兼容性](docs/ROADMAP-v2.6.md) · [2.7 核心收敛、架构治理与开放工具生态](docs/ROADMAP-v2.7.md) · [历版路线图](docs/ROADMAP.md) · [更新日志](CHANGELOG.md)
+面向 Windows 的 Rust Bash 兼容 Shell，支持交互、脚本、CLI 和单帧 standby。核心单文件运行，71 个外部工具可按需安装。切换 awk 或 jq 只需调整 PATH。
 
-面向 Windows 的 Rust Bash 兼容 Shell，支持交互终端、脚本、CLI 和 Agent 单帧 standby。71 个可选工具已迁至 [fsh-tools](https://github.com/matrixheaven/fsh-tools)，补全扩展继续由 [fsh-completions](https://github.com/matrixheaven/fsh-completions) 提供。
+| 你要找什么 | 对应版本和入口 |
+|---|---|
+| 已发布的 Windows x64 压缩包 | [v2.0.0](https://github.com/matrixheaven/fsh/releases/tag/v2.0.0) 沿用旧布局，见[原版安装指南](docs/RELEASE_CANDIDATE.md) |
+| 当前源码 | Cargo `2.3.0`，开发构建。[安装器、选择工具及卸载](docs/SETUP.md) · [升级前检查和回退](docs/PRODUCT-v2.7.md) |
+| 开发进度 | [Roadmap 2.7](docs/ROADMAP-v2.7.md) · [各版计划](docs/ROADMAP.md) · [更新日志](CHANGELOG.md) |
+| 工具和补全 | [fsh-tools](https://github.com/matrixheaven/fsh-tools) 提供可执行程序。[内置规则](completions/README.md)随核心提供，独立 [catalog-2](https://github.com/matrixheaven/fsh-completions) 有 200 个可选补全包 |
+
+在 PowerShell 查看实际使用的程序。同一个版本号可能对应多个构建。
+
+~~~powershell
+Get-Command fsh -All | Select-Object Source, Version
+fsh --version
+fsh -c 'type -a awk jq gzip'
+fsh --doctor --find awk jq gzip
+~~~
 
 ## 快速开始
 

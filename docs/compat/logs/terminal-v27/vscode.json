@@ -1,0 +1,154 @@
+{
+  "host": "VS Code",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "sha256": "6b0e4960f91b842e66a8d7a538607a50d49e3c0869c9b843f800c462cabd7725",
+  "console_font": {
+    "face": "新宋体",
+    "cell": [
+      0,
+      16
+    ]
+  },
+  "frame_upper_ms": [
+    {
+      "tab": 40.618,
+      "next": 47.841,
+      "filter": 28.869,
+      "cancel": 26.428
+    },
+    {
+      "tab": 37.861,
+      "next": 27.979,
+      "filter": 27.834,
+      "cancel": 27.143
+    },
+    {
+      "tab": 38.133,
+      "next": 41.609,
+      "filter": 42.102,
+      "cancel": 54.808
+    },
+    {
+      "tab": 37.825,
+      "next": 41.797,
+      "filter": 41.993,
+      "cancel": 27.919
+    },
+    {
+      "tab": 22.962,
+      "next": 13.906,
+      "filter": 28.262,
+      "cancel": 27.703
+    },
+    {
+      "tab": 29.746,
+      "next": 28.083,
+      "filter": 27.893,
+      "cancel": 28.148
+    },
+    {
+      "tab": 30.925,
+      "next": 34.385,
+      "filter": 27.673,
+      "cancel": 27.698
+    },
+    {
+      "tab": 38.475,
+      "next": 28.263,
+      "filter": 26.989,
+      "cancel": 41.645
+    },
+    {
+      "tab": 23.73,
+      "next": 28.629,
+      "filter": 40.922,
+      "cancel": 27.523
+    },
+    {
+      "tab": 24.237,
+      "next": 28.071,
+      "filter": 41.862,
+      "cancel": 27.987
+    },
+    {
+      "tab": 29.632,
+      "next": 27.704,
+      "filter": 28.427,
+      "cancel": 27.165
+    },
+    {
+      "tab": 38.421,
+      "next": 27.51,
+      "filter": 27.8,
+      "cancel": 41.476
+    },
+    {
+      "tab": 24.034,
+      "next": 28.203,
+      "filter": 27.081,
+      "cancel": 27.945
+    },
+    {
+      "tab": 24.664,
+      "next": 33.338,
+      "filter": 42.553,
+      "cancel": 28.034
+    },
+    {
+      "tab": 36.662,
+      "next": 27.304,
+      "filter": 27.414,
+      "cancel": 14.475
+    },
+    {
+      "tab": 23.846,
+      "next": 27.994,
+      "filter": 27.378,
+      "cancel": 13.523
+    },
+    {
+      "tab": 24.386,
+      "next": 42.291,
+      "filter": 27.087,
+      "cancel": 14.317
+    },
+    {
+      "tab": 37.243,
+      "next": 34.93,
+      "filter": 26.843,
+      "cancel": 28.109
+    },
+    {
+      "tab": 30.935,
+      "next": 27.421,
+      "filter": 34.584,
+      "cancel": 27.876
+    },
+    {
+      "tab": 37.6,
+      "next": 27.436,
+      "filter": 28.417,
+      "cancel": 27.637
+    },
+    {
+      "tab": 37.215,
+      "next": 28.129,
+      "filter": 27.92,
+      "cancel": 27.743
+    }
+  ],
+  "stdin_mode": "0x1f7",
+  "restored_stdin_mode": "0x1f7",
+  "windows_terminal": false,
+  "terminal_program": "vscode",
+  "scenarios": [
+    "read",
+    "native console input",
+    "alternate screen",
+    "nested fsh",
+    "editor recovery",
+    "foreground Ctrl+C",
+    "Python same PID and variable after Ctrl+C",
+    "Python -c status 130"
+  ]
+}

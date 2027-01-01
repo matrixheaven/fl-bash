@@ -1,0 +1,154 @@
+{
+  "host": "Windows Terminal",
+  "windows": "Windows-11-10.0.26300-SP0",
+  "sha256": "6b0e4960f91b842e66a8d7a538607a50d49e3c0869c9b843f800c462cabd7725",
+  "console_font": {
+    "face": "新宋体",
+    "cell": [
+      0,
+      16
+    ]
+  },
+  "frame_upper_ms": [
+    {
+      "tab": 10.34,
+      "next": 12.726,
+      "filter": 13.957,
+      "cancel": 7.291
+    },
+    {
+      "tab": 10.214,
+      "next": 13.785,
+      "filter": 6.492,
+      "cancel": 14.891
+    },
+    {
+      "tab": 8.846,
+      "next": 13.95,
+      "filter": 7.402,
+      "cancel": 13.629
+    },
+    {
+      "tab": 10.585,
+      "next": 12.847,
+      "filter": 7.119,
+      "cancel": 13.817
+    },
+    {
+      "tab": 10.784,
+      "next": 12.551,
+      "filter": 7.164,
+      "cancel": 13.597
+    },
+    {
+      "tab": 11.22,
+      "next": 12.896,
+      "filter": 7.207,
+      "cancel": 13.708
+    },
+    {
+      "tab": 9.481,
+      "next": 13.961,
+      "filter": 6.903,
+      "cancel": 14.285
+    },
+    {
+      "tab": 10.184,
+      "next": 13.558,
+      "filter": 6.889,
+      "cancel": 13.602
+    },
+    {
+      "tab": 10.365,
+      "next": 13.817,
+      "filter": 7.31,
+      "cancel": 13.8
+    },
+    {
+      "tab": 10.032,
+      "next": 13.853,
+      "filter": 6.554,
+      "cancel": 13.879
+    },
+    {
+      "tab": 10.346,
+      "next": 13.557,
+      "filter": 6.882,
+      "cancel": 13.69
+    },
+    {
+      "tab": 10.313,
+      "next": 13.891,
+      "filter": 6.554,
+      "cancel": 13.894
+    },
+    {
+      "tab": 10.511,
+      "next": 19.999,
+      "filter": 7.285,
+      "cancel": 14.233
+    },
+    {
+      "tab": 10.944,
+      "next": 20.291,
+      "filter": 13.196,
+      "cancel": 6.809
+    },
+    {
+      "tab": 9.872,
+      "next": 14.052,
+      "filter": 7.045,
+      "cancel": 13.715
+    },
+    {
+      "tab": 10.744,
+      "next": 13.767,
+      "filter": 13.024,
+      "cancel": 13.929
+    },
+    {
+      "tab": 10.474,
+      "next": 13.477,
+      "filter": 7.545,
+      "cancel": 13.163
+    },
+    {
+      "tab": 10.147,
+      "next": 13.995,
+      "filter": 6.797,
+      "cancel": 13.726
+    },
+    {
+      "tab": 9.905,
+      "next": 13.851,
+      "filter": 7.439,
+      "cancel": 13.24
+    },
+    {
+      "tab": 10.382,
+      "next": 14.027,
+      "filter": 6.542,
+      "cancel": 13.995
+    },
+    {
+      "tab": 10.049,
+      "next": 14.491,
+      "filter": 13.595,
+      "cancel": 13.608
+    }
+  ],
+  "stdin_mode": "0x1f7",
+  "restored_stdin_mode": "0x1f7",
+  "windows_terminal": true,
+  "terminal_program": "",
+  "scenarios": [
+    "read",
+    "native console input",
+    "alternate screen",
+    "nested fsh",
+    "editor recovery",
+    "foreground Ctrl+C",
+    "Python same PID and variable after Ctrl+C",
+    "Python -c status 130"
+  ]
+}

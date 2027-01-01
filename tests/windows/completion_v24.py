@@ -94,14 +94,11 @@ def routing(exe, root, menu):
         prompt(c)
         probe("git chec", ["checkout"], "checkout")
         probe("jq --raw", ["--raw-fixture"], "--raw-fixture")
-        run("FLASH_SH_NO_APPLETS=1")
         probe("gzip --decomp", ["--decomp-file"], "--decomp-file")
-        run("unset FLASH_SH_NO_APPLETS; FLASH_SH_JQ=builtin; hash -r")
-        c.keys(b"jq --raw-o\t")
-        c.expect(b"utput", plain=True)
-        c.interrupt()
-        prompt(c)
-        run("unset FLASH_SH_JQ")
+        # Explicit local rules take precedence for arbitrary programs.
+        run("complete -W '--raw-own' jq")
+        probe("jq --raw", ["--raw-own"], "--raw-own")
+        run("complete -r jq")
         if menu:
             for keys, selection, expected in [
                 (b"cargo \t\t\t", b"build", "build"),
@@ -166,6 +163,7 @@ def routing(exe, root, menu):
         assert not (root / "side-effect").exists()
         probe("git che│out after", ["checkout", "after"], "checkout")
         probe("git -C '项目 A' chec", ["-C", "项目 A", "checkout"], "checkout")
+        probe("git -C '项目 A\\' che│out '尾 部\\'", ["-C", "项目 A\\", "checkout", "尾 部\\"], "checkout")
         probe("cargo build --message-format=hu", ["build", "--message-format=human"], "human")
         # Last item lies outside both display limits and changes the common prefix.
         (root / "many").write_text("complete -W '" + " ".join(f"za{i:03}" for i in range(257)) + " zb' git")
