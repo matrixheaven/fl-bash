@@ -1155,5 +1155,10 @@
   {"schema": 1, "command": "column", "options": ["-t", "-s", "-o", "-c", "--table", "--separator", "--output-separator", "--output-width", "-h", "--help"], "files": "paths"},
   {"schema": 1, "command": "xxd", "options": ["-r", "-p", "-u", "-c", "-g", "-s", "-l", "-o", "-h", "--help"], "files": "paths"},
   {"schema": 1, "command": "iconv", "options": ["-f", "-t", "-l", "--from-code", "--to-code", "--list", "-h", "--help"], "files": "paths"},
-  {"schema": 1, "command": "file", "options": ["-b", "-i", "--brief", "--mime", "--mime-type", "--mime-encoding", "-h", "--help"], "files": "paths"}
+  {"schema": 1, "command": "file", "options": ["-b", "-i", "--brief", "--mime", "--mime-type", "--mime-encoding", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "xz", "options": ["-h", "--help", "-c", "-d", "-f", "-k", "-t", "--stdout", "--decompress", "--force", "--keep", "--test", "-M", "--memlimit", "-z", "--compress", "-0", "-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9"], "files": "paths", "aliases": ["unxz", "lzma", "unlzma"]},
+  {"schema": 1, "command": "xzcat", "options": ["-h", "--help", "-c", "-d", "-f", "-k", "-t", "--stdout", "--decompress", "--force", "--keep", "--test", "-M", "--memlimit"], "files": "paths", "aliases": ["lzcat"]},
+  {"schema": 1, "command": "bzip2", "options": ["-h", "--help", "-c", "-d", "-f", "-k", "-t", "--stdout", "--decompress", "--force", "--keep", "--test", "-z", "--compress", "-1", "-2", "-3", "-4", "-5", "-6", "-7", "-8", "-9"], "files": "paths", "aliases": ["bunzip2"]},
+  {"schema": 1, "command": "bzcat", "options": ["-h", "--help", "-c", "-d", "-f", "-k", "-t", "--stdout", "--decompress", "--force", "--keep", "--test"], "files": "paths"},
+  {"schema": 1, "command": "zcat", "options": ["-h", "--help"], "files": "paths"}
 ]

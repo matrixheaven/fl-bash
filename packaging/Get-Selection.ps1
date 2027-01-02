@@ -11,7 +11,7 @@ $state = @(Get-Content -LiteralPath (Join-Path $InstallDir '.fsh-install') -Enco
 if ($state.Count -eq 0 -or !$state[0].StartsWith('fsh1 ')) { throw 'Invalid installation record' }
 $names = @(foreach ($line in $state | Select-Object -Skip 1) {
     if ($line.StartsWith('bin\')) {
-        if ($line -cnotmatch '^bin\\(fsh-(?:tools|checks|text|system)|[a-z0-9]+)\.exe\|(?:[A-F0-9]{2}-){31}[A-F0-9]{2}$') {
+        if ($line -cnotmatch '^bin\\(fsh-(?:tools|checks|text|system|xz|bz)|[a-z0-9]+)\.exe\|(?:[A-F0-9]{2}-){31}[A-F0-9]{2}$') {
             throw 'Invalid command record'
         }
         if (!$Matches[1].StartsWith('fsh-')) { $Matches[1] }

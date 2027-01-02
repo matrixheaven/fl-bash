@@ -116,7 +116,11 @@ def generate(tools, stage, version):
     for crate, (locked, url, users) in registry["crates"].items():
         if not url or f"{crate} {locked} [" not in notices:
             raise ValueError(f"incorrect crate version or missing source: {crate}")
-        terms = "MIT AND BSD-3-Clause" if crate == "encoding_rs" else "MIT"
+        terms = {
+            "encoding_rs": "MIT AND BSD-3-Clause",
+            "lzma-rust2": "Apache-2.0",
+            "libbz2-rs-sys": "bzip2-1.0.6",
+        }.get(crate, "MIT")
         sources.insert(-1, f"{users} | {crate} {locked} | {terms} | unmodified | {url}")
     commands, sections, sizes, restore, extract = [], [], [], [], []
     seal = json.loads((tools / "target/payloads.json").read_text("utf8"))

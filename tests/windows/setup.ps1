@@ -112,11 +112,35 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     }
     Assert-Result ($credits.Contains('Copyright © WHATWG') -and
         (Select-String -SimpleMatch 'MIT AND BSD-3-Clause' -Path "$dir\SOURCES.txt" -Quiet)) 'encoding_rs terms'
+    $probe = Join-Path $stage '原文.bin'
+    [IO.File]::WriteAllBytes($probe, [byte[]](0..255))
+    foreach ($pair in 'xz:xz','lzma:lzma','bzip2:bz2','gzip:gz') {
+        $codec, $suffix = $pair.Split(':')
+        & "$dir\bin\$codec.exe" -kc $probe > "$probe.$suffix"
+    }
     Invoke-Setup '/TOOLS=column,file,iconv,xxd'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
         (& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'column,file,iconv,xxd') 'text selection'
     Invoke-Setup '/TOOLS=iconv'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 1 -and (Test-Path "$dir\bin\iconv.exe")) 'iconv only'
+    Assert-Result ($credits.Contains('Apache License') -and $credits.Contains('Julian R Seward')) 'codec terms'
+    foreach ($alias in 'unxz','xzcat','unlzma','lzcat','bunzip2','bzcat','zcat') {
+        Invoke-Setup "/TOOLS=$alias"
+        Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq $alias) "alias-only $alias"
+        Assert-Result ((& "$dir\bin\$alias.exe" --help)[0] -like "Usage: $alias*") "launch $alias"
+        $suffix = switch ($alias) {
+            'unxz' {'xz'}
+            'xzcat' {'xz'}
+            'unlzma' {'lzma'}
+            'lzcat' {'lzma'}
+            'bunzip2' {'bz2'}
+            'bzcat' {'bz2'}
+            'zcat' {'gz'}
+        }
+        $flags = @(if ($alias.StartsWith('un') -or $alias -eq 'bunzip2') { '-c' })
+        & "$dir\bin\$alias.exe" @flags "$probe.$suffix" > "$probe.out"
+        Assert-Result ((Get-FileHash "$probe.out").Hash -eq (Get-FileHash $probe).Hash) "decode $alias"
+    }
     Invoke-Setup '/TOOLS=less,free,ps'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
         !(Test-Path "$dir\bin\df.exe") -and (Test-Path "$dir\bin\less.exe") -and

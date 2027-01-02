@@ -1,4 +1,4 @@
-"""Offline selected-tool, source, PATH and shell entry regressions (S225–S240)."""
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S244)."""
 
 import hashlib
 import time
@@ -95,7 +95,7 @@ def exercise(tmp):
             ).returncode
             == 127
         )
-    for name in ("ps","df","free","less","column","xxd","iconv","file"):
+    for name in names:
         path = sp.check_output([EXE, "-c", "type -a " + name], cwd=tmp, env=env)
         assert (name + ".exe").encode() in path.lower(), path
     other = tmp / "外部 bin"
@@ -128,6 +128,10 @@ printf '中文,1\\r\\nx,2\\n' | column -t -s , > aligned
 xxd -p '中文 file' | xxd -rp > decoded
 printf '中文' | iconv -t GBK | iconv -f GBK > utf8
 file -b --mime-type utf8 > mime
+xz -0c '中文 file' | xzcat > unxz.out
+lzma -0c '中文 file' | lzcat > unlzma.out
+bzip2 -1c '中文 file' | bzcat > bunzip.out
+gzip -nc '中文 file' | zcat > gunzip.out
 """
     entry = tmp / "entry.sh"
     entry.write_text(code, encoding="utf8")
@@ -174,6 +178,8 @@ file -b --mime-type utf8 > mime
             assert (d / "decoded").read_bytes() == b"a\0b"
             assert (d / "utf8").read_bytes() == "中文".encode()
             assert (d / "mime").read_bytes() == b"text/plain\n"
+            for result in ("unxz.out", "unlzma.out", "bunzip.out", "gunzip.out"):
+                assert (d / result).read_bytes() == b"a\0b", (mode, sub, result)
             current = (
                 p.stdout.removeprefix(b"FSHR"),
                 {x.name: x.read_bytes() for x in d.iterdir()},
@@ -187,9 +193,11 @@ file -b --mime-type utf8 > mime
     with os.fdopen(wr, "wb") as sink:
         for n in names:
             proc = sp.run(
-                [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, timeout=5
+                [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, stderr=sp.PIPE, timeout=5
             )
             assert proc.returncode == (0 if n == "less" else 141), (n, proc.returncode)
+            if n in {"xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat"}:
+                assert proc.stderr, n
     with Console.open([str(BIN / "csplit.exe"), "-", "/missing/"], tmp, env) as tty:
         deadline = time.monotonic() + 5
         while not (tmp / "xx00").exists() and time.monotonic() < deadline:

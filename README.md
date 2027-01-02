@@ -5,7 +5,7 @@
 
 **简体中文** | [English](./README.en.md)
 
-面向 Windows 的 Rust Bash 兼容 Shell，支持交互、脚本、CLI 和单帧 standby。核心单文件运行，可选装 87 个外部命令，默认安装原有 71 项。可按需安装 [ps、df、free 和 less](docs/compat/system-v2.8.md)以及 [column、xxd、iconv 和 file](docs/compat/text-v2.8.md)。切换 awk 或 jq 只需调整 PATH。
+面向 Windows 的 Rust Bash 兼容 Shell，支持交互、脚本、CLI 和单帧 standby。核心单文件运行，可选装 97 个外部命令，默认安装原有 71 项。可按需安装 [ps、df、free 和 less](docs/compat/system-v2.8.md)、[column、xxd、iconv 和 file](docs/compat/text-v2.8.md)，以及 [XZ、LZMA、bzip2 和 zcat](docs/compat/compression-v2.8.md)。切换 awk 或 jq 只需调整 PATH。
 
 | 你要找什么 | 对应版本和入口 |
 |---|---|

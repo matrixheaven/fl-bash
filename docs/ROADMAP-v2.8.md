@@ -2,11 +2,11 @@
 
 [路线图索引](ROADMAP.md) · [上版进度](ROADMAP-v2.7.md) · [工具目录](https://github.com/matrixheaven/fsh-tools/tree/main/tools) · [库与上游](https://github.com/matrixheaven/fsh-tools/tree/main/integrations) · [Windows 性能基线](compat/tools-windows-v2.7.md)
 
-**前四批已完成。** Windows 可装 87 个入口，默认 71 个，新增 16 个按需勾选。见[组件与小工具](compat/components-v2.8.md)及[系统工具与分页实测](compat/system-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
+**前五批已完成。** Windows 可装 97 个入口，默认 71 个，新增 26 个按需勾选。见[组件与小工具](compat/components-v2.8.md)、[系统工具与分页](compat/system-v2.8.md)、[文本工具](compat/text-v2.8.md)及[流式压缩](compat/compression-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
 
 目标是让用户只装需要的工具，能看见每项增加多少空间、代码来自哪里、当前会运行哪一个程序。例如只选 `tar` 和 `xz` 就能解开 `.tar.xz`，不必同时安装编辑器、搜索工具或整个归档套件。始终通过 PATH 启动工具。保留仅 Shell 安装，不在 fsh 中加入工具包管理器。
 
-## 进度 · 16/40
+## 进度 · 20/40
 
 | 批次 | 编号 | 进度 | 优先级 | 可以验收的结果 |
 |---|---|---:|---|---|
@@ -14,7 +14,7 @@
 | [二](#batch-2) | S229–S232 | 4/4 | P1 | 补齐 8 个校验、转换与文件命令 |
 | [三](#batch-3) | S233–S236 | 4/4 | P1 | `ps df free less` 能用于日常交互和脚本 |
 | [四](#batch-4) | S237–S240 | 4/4 | P1 | `column xxd iconv file` 处理中文与二进制数据 |
-| [五](#batch-5) | S241–S244 | 0/4 | P0 | XZ、LZMA、bzip2、gzip 的流式转换和解压别名 |
+| [五](#batch-5) | S241–S244 | 4/4 | P0 | XZ、LZMA、bzip2、gzip 的流式转换和解压别名 |
 | [六](#batch-6) | S245–S248 | 0/4 | P0 | tar、ZIP、7z 可跨工具互读，解包限于目标目录 |
 | [七](#batch-7) | S249–S252 | 0/4 | P1 | Zstandard、LZ4、Brotli 与压缩归档组合 |
 | [八](#batch-8) | S253–S256 | 0/4 | P1 | `patch` 和 `rsync` 先预演再写入，可核对失败结果 |
@@ -72,10 +72,12 @@ Windows x64 已开放选装。见[参数、来源、实测及回退](compat/syst
 <a id="batch-5"></a>
 ## 第五批 · 流式压缩和解压
 
-- [ ] **S241　共用安全写入与流式测试。** 沿用 [gzip 文件保护](https://github.com/matrixheaven/fsh-tools/blob/main/src/applets/gzip.rs)的经验。逐格式核对 stdin、stdout、测试模式、保留源文件、强制覆盖和损坏退出码。文件写入先验证再提交，处理同文件、硬链接、断链、磁盘满与中断。管道已发字节无法撤回，失败必须返回非零并写 stderr。
-- [ ] **S242　xz、lzma。** 评估 lzma-rust2。分别验证 XZ 和旧 LZMA 格式的头、拼接支持、字典和内存上限、尾部损坏与上下游互读。同步验收 `unxz xzcat unlzma lzcat`，单选别名也可运行。
-- [ ] **S243　bzip2。** 核对 bzip2-rs 的实际后端、特性与原生依赖。覆盖块大小、CRC、拼接、空输入、扩展名和错误恢复。`bunzip2 bzcat` 与主程序对应模式逐字节对照。
-- [ ] **S244　zcat 与 gzip 后端。** 复用现有 gzip 解压能力，核对多成员、文件串接和断管。沿用 [zlib-rs 三方样本](compat/tools-windows-v2.7.md)，追加等压缩率比较、峰值内存、文件元数据和 `--rsyncable`。保留原实现作为基线，后端去留与 zcat 是否通过分别记录。
+Windows 已验证 10 个选装入口和 7 种只装别名的组合。见[兼容边界、三方测量与复跑](compat/compression-v2.8.md)。旧 LZMA 只支持单流，zcat 只读 gzip。gzip 保留 miniz_oxide。Linux 仅交叉检查。
+
+- [x] **S241　共用安全写入与流式测试。** 沿用 [gzip 文件保护](https://github.com/matrixheaven/fsh-tools/blob/main/src/applets/gzip.rs)的经验。逐格式核对 stdin、stdout、测试模式、保留源文件、强制覆盖和损坏退出码。文件写入先验证再提交，处理同文件、硬链接、断链、磁盘满与中断。管道已发字节无法撤回，失败必须返回非零并写 stderr。**待验**　磁盘满通过注入验证。断开的目录联接已测，文件符号链接受 WinError 1314 限制，有权限时复跑工具仓 tests/optional28.py。
+- [x] **S242　xz、lzma。** 评估 lzma-rust2。分别验证 XZ 和旧 LZMA 格式的头、拼接支持、字典和内存上限、尾部损坏与上下游互读。同步验收 `unxz xzcat unlzma lzcat`，单选别名也可运行。
+- [x] **S243　bzip2。** 核对 bzip2-rs 的实际后端、特性与原生依赖。覆盖块大小、CRC、拼接、空输入、扩展名和错误恢复。`bunzip2 bzcat` 与主程序对应模式逐字节对照。
+- [x] **S244　zcat 与 gzip 后端。** 复用现有 gzip 解压能力，核对多成员、文件串接和断管。沿用 [zlib-rs 三方样本](compat/tools-windows-v2.7.md)，追加等压缩率比较、峰值内存、文件元数据和 `--rsyncable`。保留原实现作为基线，后端去留与 zcat 是否通过分别记录。
 
 <a id="batch-6"></a>
 ## 第六批 · tar、ZIP 与 7z
@@ -126,5 +128,6 @@ Windows x64 已开放选装。见[参数、来源、实测及回退](compat/syst
 | 二 · S229–S232 | 编码、CRC、两项摘要、数值、制表、切分、文件长度 | [工具仓选型](https://github.com/matrixheaven/fsh-tools/tree/b49e49e25e0e247cce8b64b2c9c38e7a3037ce20/integrations) | 100 组 GNU 对照、362 个编码用例、六种脚本执行组合。三份新增程序共 1,690,112 字节 | 新增均默认关闭，重跑安装器即可取消 |
 | 三 · S233–S236 | Windows ps、df、free、上游 less 710 | [工具仓清单](https://github.com/matrixheaven/fsh-tools/blob/46e7f62d80abc755066dbe288d7d206163b536e2/sources.json)与安装目录 SOURCES.txt | [读数和终端回归](../tests/windows/system28.py)、378 个编码用例、83 项安装与卸载。新增程序共 820,736 字节 | 默认关闭，可按命令取消。真实 NTFS 配额待验 |
 | 四 · S237–S240 | column、xxd、iconv、file | [锁定来源](https://github.com/matrixheaven/fsh-tools/blob/306722313d948a34704bf7f1d3c9e1dd208d310d/sources.json)与随包许可 | [Windows 验收](compat/text-v2.8.md)，394 个编码用例，87 项安装与卸载。四项共 1,297,920 字节 | 默认关闭。xxd 严格还原，iconv 四种编码，file 不带 magic 数据库 |
+| 五 · S241–S244 | XZ、LZMA、bzip2、zcat 共十项 | [工具来源](https://github.com/matrixheaven/fsh-tools/blob/b5e17d17bedaf67137c7e48cfcf136c37ecf5302/sources.json)与随包许可 | [165 次压缩检查及 Windows 验收](compat/compression-v2.8.md)，434 个编码用例，97 项安装与卸载。三份程序共 1,092,096 字节 | 默认关闭。两个共享组和一个独立程序，取消组内最后一项移除对应程序 |
 
 每次完成一批，同步更新上表、页首计数、任务复选框和工具仓对应目录。某项只有部分平台或参数通过时，在任务旁写明边界和下一次验证方式。
