@@ -31,7 +31,7 @@ def inventory():
     rules = json.loads((ROOT / "completions/applets.json").read_text(encoding="utf8"))
     for r in rules:
         for name in [r["command"], *r.get("aliases", [])]:
-            if name in {"base32","cksum","sha1sum","sha512sum","numfmt","unexpand","csplit","truncate","ps","df","free","less","column","xxd","iconv","file","xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat"}:
+            if name in {"base32","cksum","sha1sum","sha512sum","numfmt","unexpand","csplit","truncate","ps","df","free","less","column","xxd","iconv","file","xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat","tar","zip","unzip","7z"}:
                 continue
             assert name in names, name
             for opt in r.get("options", []):

@@ -62,7 +62,7 @@ def inventory(tools):
             if not (tools / file).exists():
                 raise ValueError("missing source " + file)
         for name in g["commands"]:
-            if name in names or not re.fullmatch("[a-z][a-z0-9]*", name):
+            if name in names or not re.fullmatch("(?:[a-z][a-z0-9]*|7z)", name):
                 raise ValueError("duplicate or invalid command")
             names.add(name)
     return groups
@@ -119,6 +119,7 @@ def generate(tools, stage, version):
         terms = {
             "encoding_rs": "MIT AND BSD-3-Clause",
             "lzma-rust2": "Apache-2.0",
+            "sevenz-rust2": "Apache-2.0",
             "libbz2-rs-sys": "bzip2-1.0.6",
         }.get(crate, "MIT")
         sources.insert(-1, f"{users} | {crate} {locked} | {terms} | unmodified | {url}")

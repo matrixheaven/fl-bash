@@ -46,7 +46,7 @@ pub(super) fn name(raw: &str) -> Cow<'_, str> {
 
 #[derive(Clone)]
 pub(super) struct Policy<'a> {
-    pub unknown_tool: bool,
+    pub selected_tool: Option<bool>,
     pub matching: Option<matching::Mode>,
     pub mode: &'a str,
     pub disabled: &'a str,
@@ -55,7 +55,7 @@ pub(super) struct Policy<'a> {
 impl<'a> Policy<'a> {
     pub fn new(mode: &str, disabled: &'a str) -> Self {
         Self {
-            unknown_tool: false,
+            selected_tool: None,
             matching: None,
             mode: match mode {
                 "off" => "off",
@@ -357,13 +357,30 @@ pub(super) fn decide(
         d.reason = "shadowed";
         return d;
     }
-    let built = if policy.unknown_tool || fixtures
+    // These commands had upstream rules before they became optional tools.
+    // Keep static previews and external PATH providers on the full catalog.
+    let upstream = matches!(d.command.as_str(), "tar" | "7z");
+    let built = if (policy.selected_tool == Some(false) && !upstream) || fixtures
         .iter()
         .any(|r| r.source == "builtin" && name(&r.command) == d.command)
     {
         None
     } else {
-        builtin(&d.command)
+        builtin(&d.command).map(|mut rule| {
+            if upstream && policy.selected_tool == Some(true) {
+                if d.command == "tar" {
+                    rule.options.retain(|k| k == "--help" || (!k.starts_with("--") && k != "-v"));
+                } else {
+                    rule.options.retain(|k| k != "-?");
+                    rule.subcommands.retain(|k| matches!(k.as_str(), "a" | "l" | "t" | "x"));
+                    rule.children.retain(|k, _| rule.subcommands.contains(k));
+                    for (name, child) in &mut rule.children {
+                        child.options.retain(|k| name == "x" && k == "-o");
+                    }
+                }
+            }
+            rule
+        })
     };
     let disabled = fixtures.iter().any(|r| {
         r.source == "installed" && r.command == d.command && r.version.is_empty() && !r.enabled

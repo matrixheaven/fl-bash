@@ -201,6 +201,7 @@ pub(crate) fn tool(file: &Path) -> bool {
         "ps" | "df" | "free" => "fsh-system",
         "xz" | "unxz" | "xzcat" | "lzma" | "unlzma" | "lzcat" => "fsh-xz",
         "bzip2" | "bunzip2" | "bzcat" => "fsh-bz",
+        "tar" | "zip" | "unzip" | "7z" => "fsh-archive",
         "zcat" | "truncate" | "less" | "column" | "xxd" | "iconv" | "file" => {
             #[cfg(windows)]
             return local(file).is_some() && compatible(file);

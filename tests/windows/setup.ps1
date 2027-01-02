@@ -124,6 +124,11 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Invoke-Setup '/TOOLS=iconv'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 1 -and (Test-Path "$dir\bin\iconv.exe")) 'iconv only'
     Assert-Result ($credits.Contains('Apache License') -and $credits.Contains('Julian R Seward')) 'codec terms'
+    Compress-Archive -LiteralPath $probe -DestinationPath "$probe.zip"
+    Invoke-Setup '/TOOLS=unzip'
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'unzip' -and !(Test-Path "$dir\bin\zip.exe")) 'unzip only'
+    & "$dir\bin\unzip.exe" "$probe.zip" -d "$probe.extracted"
+    Assert-Result ($LASTEXITCODE -eq 0 -and (Get-FileHash "$probe.extracted\$(Split-Path $probe -Leaf)").Hash -eq (Get-FileHash $probe).Hash) 'unzip content'
     foreach ($alias in 'unxz','xzcat','unlzma','lzcat','bunzip2','bzcat','zcat') {
         Invoke-Setup "/TOOLS=$alias"
         Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq $alias) "alias-only $alias"

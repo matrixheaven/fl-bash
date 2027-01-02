@@ -1359,31 +1359,6 @@
   },
   {
     "schema": 1,
-    "command": "tar",
-    "files": "paths",
-    "options": [
-      "-c",
-      "-t",
-      "-x",
-      "-v",
-      "-z",
-      "-j",
-      "-J",
-      {"name": "-f", "takes": "file"},
-      {"name": "-C", "takes": "directory", "repeatable": true},
-      "--create",
-      "--list",
-      "--extract",
-      {"name": "--file", "takes": "file"},
-      {"name": "--directory", "takes": "directory", "repeatable": true},
-      {"name": "--exclude", "takes": "text", "repeatable": true},
-      "--gzip",
-      "--help"
-    ],
-    "exclusive": [["-c", "-t", "-x", "--create", "--list", "--extract"]]
-  },
-  {
-    "schema": 1,
     "command": "where",
     "files": "never",
     "options": [
@@ -1497,29 +1472,6 @@
       {"name": "--directory-prefix", "takes": "directory"},
       {"name": "--header", "takes": "text", "repeatable": true},
       {"name": "--user-agent", "takes": "text"}
-    ]
-  },
-  {
-    "schema": 1,
-    "command": "7z",
-    "files": "paths",
-    "options": ["-h", "-?"],
-    "subcommands": [
-      {"name": "a", "description": "添加文件", "options": ["-r", "-y"]},
-      {
-        "name": "x",
-        "description": "保留路径解压",
-        "options": ["-y", "-r", "-p", {"name": "-o", "takes": "directory"}, "-aoa", "-aos"]
-      },
-      {
-        "name": "e",
-        "description": "解压到同一目录",
-        "options": ["-y", "-r", "-p", {"name": "-o", "takes": "directory"}, "-aoa", "-aos"]
-      },
-      {"name": "t", "description": "测试压缩包", "options": ["-r", "-y"]},
-      {"name": "l", "description": "列出文件", "options": ["-r", "-y"]},
-      {"name": "d", "description": "删除文件", "options": ["-r", "-y"]},
-      {"name": "u", "description": "更新文件", "options": ["-r", "-y"]}
     ]
   },
   {

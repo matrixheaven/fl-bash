@@ -2,7 +2,7 @@
 
 运行本地构建的 `target\release\setup.exe`。默认目录为 `%LOCALAPPDATA%\Programs\fsh`。请使用支持硬链接的本地 NTFS 卷。安装与卸载需要 Windows .NET Framework 4.x。运行 Shell 无需 Rust、Python 或 Git Bash。
 
-首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 97 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
+首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 101 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
 
 ~~~text
 fsh/
@@ -22,7 +22,7 @@ fsh/
 
 | 选择 | 入口 | 文件 |
 |---|---|---|
-| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/b5e17d17bedaf67137c7e48cfcf136c37ecf5302/tools.txt) | fsh-tools.exe |
+| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/d8c1c1a0aa3757b590a69a4a8e5981688835bba9/tools.txt) | fsh-tools.exe |
 | 编码与校验 | base32、cksum、sha1sum、sha512sum | fsh-checks.exe |
 | 数值、制表与切分 | numfmt、unexpand、csplit | fsh-text.exe |
 | 调整文件长度 | truncate | 独立 truncate.exe |
@@ -32,6 +32,9 @@ fsh/
 | XZ 与旧版 LZMA | xz、unxz、xzcat、lzma、unlzma、lzcat | fsh-xz.exe |
 | bzip2 | bzip2、bunzip2、bzcat | fsh-bz.exe |
 | 读取 gzip | zcat | 独立 zcat.exe |
+| [归档](compat/archive-v2.8.md) | tar、zip、unzip、7z | fsh-archive.exe |
+
+仅解压 ZIP 可用 `/S /TOOLS=unzip`，无需选择 zip。tar 自带 gzip、xz 和 bzip2 编解码。安装器不会修改系统 tar 或注册 7zz。若系统目录排在前面，`tar` 仍指向 Windows 版本。用 `type -a tar` 或 `fsh --doctor --find tar` 核实。
 
 [第五批压缩与解压](compat/compression-v2.8.md)支持只选别名。例如 `/S /TOOLS=xzcat,bzcat,zcat` 安装三个读取命令，压缩和解压到文件时用 `-k` 保留输入。
 
@@ -110,7 +113,7 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout b5e17d17bedaf67137c7e48cfcf136c37ecf5302
+git -C ../fsh-tools checkout d8c1c1a0aa3757b590a69a4a8e5981688835bba9
 python -B -X utf8 packaging/licenses.py --check
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1

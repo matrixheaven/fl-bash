@@ -1,4 +1,4 @@
-"""Offline selected-tool, source, PATH and shell entry regressions (S225–S244)."""
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S248)."""
 
 import hashlib
 import time
@@ -110,6 +110,19 @@ def exercise(tmp):
             [EXE, "--doctor", "--find", "base32"], env=first, cwd=tmp
         ).splitlines()[0]
     )
+    def live(line, environment):
+        import json
+        return json.loads(sp.check_output(
+            [EXE, "--completions", "query", "--live", "--json", "--line", line],
+            env=environment, cwd=tmp))["candidates"]
+
+    assert live("7z ", env) == ["a", "l", "t", "x"]
+    assert "-p" not in live("7z x -", env)
+    assert "--exclude" not in live("tar --ex", env)
+    for name in ("7z", "tar"):
+        shutil.copyfile(BIN / "truncate.exe", other / (name + ".exe"))
+    assert "d" in live("7z ", first)
+    assert "--exclude" in live("tar --ex", first)
     code = """set -e
 printf 'a\\0b' | base32 | base32 -d > '中文 file'
 cksum '中文 file'
@@ -132,6 +145,11 @@ xz -0c '中文 file' | xzcat > unxz.out
 lzma -0c '中文 file' | lzcat > unlzma.out
 bzip2 -1c '中文 file' | bzcat > bunzip.out
 gzip -nc '中文 file' | zcat > gunzip.out
+tar -cf - '中文 file' | tar -xf - -C untar
+zip data.zip '中文 file'
+unzip data.zip -d unzip
+7z a data.7z '中文 file'
+7z x data.7z -oun7z
 """
     entry = tmp / "entry.sh"
     entry.write_text(code, encoding="utf8")
@@ -178,11 +196,12 @@ gzip -nc '中文 file' | zcat > gunzip.out
             assert (d / "decoded").read_bytes() == b"a\0b"
             assert (d / "utf8").read_bytes() == "中文".encode()
             assert (d / "mime").read_bytes() == b"text/plain\n"
-            for result in ("unxz.out", "unlzma.out", "bunzip.out", "gunzip.out"):
+            for result in ("unxz.out", "unlzma.out", "bunzip.out", "gunzip.out", "untar/中文 file", "unzip/中文 file", "un7z/中文 file"):
                 assert (d / result).read_bytes() == b"a\0b", (mode, sub, result)
             current = (
                 p.stdout.removeprefix(b"FSHR"),
-                {x.name: x.read_bytes() for x in d.iterdir()},
+                {x.relative_to(d): x.read_bytes() for x in d.rglob("*")
+                 if x.is_file() and x.name not in ("data.zip", "data.7z")},
             )
             if expected_out is None:
                 expected_out = current

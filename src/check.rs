@@ -518,7 +518,7 @@ impl Checker {
             | "rev" | "seq" | "basename" | "dirname" | "realpath" | "readlink" | "md5sum"
             | "base32" | "cksum" | "sha1sum" | "sha512sum" | "unexpand" | "csplit" | "numfmt" | "truncate"
             | "ps" | "df" | "free" | "less" | "column" | "xxd" | "iconv" | "file"
-            | "xz" | "unxz" | "xzcat" | "lzma" | "unlzma" | "lzcat" | "bzip2" | "bunzip2" | "bzcat" | "zcat"
+            | "xz" | "unxz" | "xzcat" | "lzma" | "unlzma" | "lzcat" | "bzip2" | "bunzip2" | "bzcat" | "zcat" | "tar" | "zip" | "unzip" | "7z"
             | "sha256sum" | "du" | "nproc" | "uname" | "whoami" | "id" | "cmp" | "diff"
             | "od" | "grep" | "egrep" | "fgrep" => {}
             // Inspection commands that in some implementations accept -o / --output

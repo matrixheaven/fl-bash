@@ -239,12 +239,12 @@ fn run(args: Vec<String>) -> Result<String, String> {
     if live {
         if file.is_some() { return Err("--live cannot load fixtures".into()); }
         if super::catalog::bundled_tool(&command) {
-            policy.unknown_tool = !crate::discovery::selected_tool(
+            policy.selected_tool = Some(crate::discovery::selected_tool(
                 &std::env::current_dir().map_err(|e| e.to_string())?,
                 &std::env::var("PATH").unwrap_or_default(),
                 &std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into()),
                 &args.words[rules::command_index(&args)], None,
-            );
+            ));
         }
     }
     let rules = match file.as_deref() {

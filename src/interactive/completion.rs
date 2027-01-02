@@ -408,11 +408,11 @@ fn editor_rule(sh: &Shell, ctx: &Context, policy: &rules::Policy, cache: Option<
     } else { Vec::new() };
     let mut live = policy.clone();
     if ctx.index > offset && !shadowed && catalog::bundled_tool(&rules::name(name)) && !crate::path::is_explicit(name) {
-        live.unknown_tool = !crate::discovery::selected_tool(
+        live.selected_tool = Some(crate::discovery::selected_tool(
             &sh.cwd, &sh.get_str("PATH").unwrap_or_default(),
             &sh.get_str("PATHEXT").unwrap_or_else(|| ".COM;.EXE;.BAT;.CMD".into()),
             name, sh.command_hash().and_then(|c| c.get(name)),
-        );
+        ));
     }
     rules::decide(ctx, &live, &local, shadowed)
 }

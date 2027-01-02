@@ -2,11 +2,11 @@
 
 [路线图索引](ROADMAP.md) · [上版进度](ROADMAP-v2.7.md) · [工具目录](https://github.com/matrixheaven/fsh-tools/tree/main/tools) · [库与上游](https://github.com/matrixheaven/fsh-tools/tree/main/integrations) · [Windows 性能基线](compat/tools-windows-v2.7.md)
 
-**前五批已完成。** Windows 可装 97 个入口，默认 71 个，新增 26 个按需勾选。见[组件与小工具](compat/components-v2.8.md)、[系统工具与分页](compat/system-v2.8.md)、[文本工具](compat/text-v2.8.md)及[流式压缩](compat/compression-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
+**前六批已完成。** Windows 可装 101 个入口，默认 71 个，新增 30 个按需勾选。见[组件与小工具](compat/components-v2.8.md)、[系统工具与分页](compat/system-v2.8.md)、[文本工具](compat/text-v2.8.md)、[流式压缩](compat/compression-v2.8.md)及[归档](compat/archive-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
 
-目标是让用户只装需要的工具，能看见每项增加多少空间、代码来自哪里、当前会运行哪一个程序。例如只选 `tar` 和 `xz` 就能解开 `.tar.xz`，不必同时安装编辑器、搜索工具或整个归档套件。始终通过 PATH 启动工具。保留仅 Shell 安装，不在 fsh 中加入工具包管理器。
+目标是让用户只装需要的工具，能看见每项增加多少空间、代码来自哪里、当前会运行哪一个程序。例如只选 `tar` 就能解开 `.tar.xz`，不必同时安装编辑器、搜索工具或整个归档套件。始终通过 PATH 启动工具。保留仅 Shell 安装，不在 fsh 中加入工具包管理器。
 
-## 进度 · 20/40
+## 进度 · 24/40
 
 | 批次 | 编号 | 进度 | 优先级 | 可以验收的结果 |
 |---|---|---:|---|---|
@@ -15,7 +15,7 @@
 | [三](#batch-3) | S233–S236 | 4/4 | P1 | `ps df free less` 能用于日常交互和脚本 |
 | [四](#batch-4) | S237–S240 | 4/4 | P1 | `column xxd iconv file` 处理中文与二进制数据 |
 | [五](#batch-5) | S241–S244 | 4/4 | P0 | XZ、LZMA、bzip2、gzip 的流式转换和解压别名 |
-| [六](#batch-6) | S245–S248 | 0/4 | P0 | tar、ZIP、7z 可跨工具互读，解包限于目标目录 |
+| [六](#batch-6) | S245–S248 | 4/4 | P0 | tar、ZIP、7z 可跨工具互读，解包限于目标目录 |
 | [七](#batch-7) | S249–S252 | 0/4 | P1 | Zstandard、LZ4、Brotli 与压缩归档组合 |
 | [八](#batch-8) | S253–S256 | 0/4 | P1 | `patch` 和 `rsync` 先预演再写入，可核对失败结果 |
 | [九](#batch-9) | S257–S260 | 0/4 | P1 | Microsoft Edit、ripgrep、fd、bat 按原名选用 |
@@ -82,10 +82,12 @@ Windows 已验证 10 个选装入口和 7 种只装别名的组合。见[兼容�
 <a id="batch-6"></a>
 ## 第六批 · tar、ZIP 与 7z
 
-- [ ] **S245　先限制解包写入范围。** 在带外部哨兵的临时目录中验证绝对路径、盘符、UNC、父目录、设备名、备用数据流、大小写碰撞、末尾点空格、归档内链接和已存在的目录联接。限制条目数、展开字节、路径深度和资源消耗。覆盖流式输入、部分失败和取消，目标外字节与原有文件不变。
-- [ ] **S246　tar。** 比较 tar-rs、Windows 已有 tar 和独立程序。先打通 `-cf -tf -xf -C -`、PAX、长路径、空目录、时间与链接，再验 `.tar.gz .tar.xz .tar.bz2`。编解码库可以共享，不能要求额外勾选同名 CLI。明确已有系统 tar 的优先级，核对解包结果、路径和文件内容。
-- [ ] **S247　zip、unzip。** 评估 zip-rs。分别验证创建、列举、测试、指定解包目录、覆盖询问、中文文件名、Zip64、时间戳和重复条目。只装解包命令也可用。加密、分卷及不支持的算法在写入前明确报告，保留旧包。
-- [ ] **S248　7z。** 评估 sevenz-rust2 与独立上游程序。按列表、测试、解包、写入四项登记能力，覆盖固实、损坏、加密和分卷样例。区分 `7z`、`7zz` 与库接口，避免劫持已装命令。对口令输入和日志做泄露检查。
+[验收记录与复跑命令](compat/archive-v2.8.md) · 只装 unzip 即可解压 ZIP。tar 仅恢复引用包内先前普通文件的硬链接，拒绝恢复符号链接。Zip64 验证结构兼容，受资源上限约束。7z 固实读、非固实写。加密、分卷和原包更新交给外部工具。
+
+- [x] **S245　先限制解包写入范围。** 在带外部哨兵的临时目录中验证绝对路径、盘符、UNC、父目录、设备名、备用数据流、大小写碰撞、末尾点空格、归档内链接和已存在的目录联接。限制条目数、展开字节、路径深度和资源消耗。覆盖流式输入、部分失败和取消，目标外字节与原有文件不变。
+- [x] **S246　tar。** 比较 tar-rs、Windows 已有 tar 和独立程序。先打通 `-cf -tf -xf -C -`、PAX、长路径、空目录、时间与链接，再验 `.tar.gz .tar.xz .tar.bz2`。编解码库可以共享，不能要求额外勾选同名 CLI。明确已有系统 tar 的优先级，核对解包结果、路径和文件内容。
+- [x] **S247　zip、unzip。** 评估 zip-rs。分别验证创建、列举、测试、指定解包目录、覆盖询问、中文文件名、Zip64、时间戳和重复条目。只装解包命令也可用。加密、分卷及不支持的算法在写入前明确报告，保留旧包。
+- [x] **S248　7z。** 评估 sevenz-rust2 与独立上游程序。按列表、测试、解包、写入四项登记能力，覆盖固实、损坏、加密和分卷样例。区分 `7z`、`7zz` 与库接口，避免劫持已装命令。对口令输入和日志做泄露检查。
 
 <a id="batch-7"></a>
 ## 第七批 · 更多压缩格式与组合工作流
@@ -129,5 +131,6 @@ Windows 已验证 10 个选装入口和 7 种只装别名的组合。见[兼容�
 | 三 · S233–S236 | Windows ps、df、free、上游 less 710 | [工具仓清单](https://github.com/matrixheaven/fsh-tools/blob/46e7f62d80abc755066dbe288d7d206163b536e2/sources.json)与安装目录 SOURCES.txt | [读数和终端回归](../tests/windows/system28.py)、378 个编码用例、83 项安装与卸载。新增程序共 820,736 字节 | 默认关闭，可按命令取消。真实 NTFS 配额待验 |
 | 四 · S237–S240 | column、xxd、iconv、file | [锁定来源](https://github.com/matrixheaven/fsh-tools/blob/306722313d948a34704bf7f1d3c9e1dd208d310d/sources.json)与随包许可 | [Windows 验收](compat/text-v2.8.md)，394 个编码用例，87 项安装与卸载。四项共 1,297,920 字节 | 默认关闭。xxd 严格还原，iconv 四种编码，file 不带 magic 数据库 |
 | 五 · S241–S244 | XZ、LZMA、bzip2、zcat 共十项 | [工具来源](https://github.com/matrixheaven/fsh-tools/blob/b5e17d17bedaf67137c7e48cfcf136c37ecf5302/sources.json)与随包许可 | [165 次压缩检查及 Windows 验收](compat/compression-v2.8.md)，434 个编码用例，97 项安装与卸载。三份程序共 1,092,096 字节 | 默认关闭。两个共享组和一个独立程序，取消组内最后一项移除对应程序 |
+| 六 · S245–S248 | tar、zip、unzip、7z | [库版本与来源](https://github.com/matrixheaven/fsh-tools/blob/d8c1c1a0aa3757b590a69a4a8e5981688835bba9/sources.json)及随包许可 | [63 次归档检查与 Windows 互读](compat/archive-v2.8.md)，450 个编码用例，101 项安装与卸载 | 共享 965,120 字节，四项默认关闭。已装系统 tar 优先级由 PATH 决定 |
 
 每次完成一批，同步更新上表、页首计数、任务复选框和工具仓对应目录。某项只有部分平台或参数通过时，在任务旁写明边界和下一次验证方式。

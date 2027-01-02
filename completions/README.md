@@ -94,9 +94,9 @@ fsh --completions validate ~/.fsh/completions-generated/ship.json
 
 维护者为本仓库 fsh 补全维护者。各项只覆盖 JSON 中列出的拼写和参数位置。新增或调整命令时同时维护数据和 [catalog.py](../tests/completions/catalog.py) 的正反例。
 
-- **97 个外部工具共 85 条规则**。共享规则包括 xz/unxz/lzma/unlzma、xzcat/lzcat、bzip2/bunzip2、 awk/gawk、cygpath/unixpath/winpath、dos2unix/unix2dos、grep/egrep/fgrep、md5sum/sha256sum/sha1sum/sha512sum。每个入口都对照工具仓的 components.json 和 tools.txt，检查选项集合、无效前缀 `--invalid-24` 和 `--` 后的回退。expr、yes 无建议开关。gzip 和 gunzip 分开维护。外部 jq 或其他外部工具实际被选中时，交互跳过同名 applet 规则。
+- **101 个外部工具共 89 条规则**。共享规则包括 xz/unxz/lzma/unlzma、xzcat/lzcat、bzip2/bunzip2、 awk/gawk、cygpath/unixpath/winpath、dos2unix/unix2dos、grep/egrep/fgrep、md5sum/sha256sum/sha1sum/sha512sum。每个入口都对照工具仓的 components.json 和 tools.txt，检查选项集合、无效前缀 `--invalid-24` 和 `--` 后的回退。expr、yes 无建议开关。gzip 和 gunzip 分开维护。外部 jq 或其他外部工具实际被选中时，交互跳过同名 applet 规则。
 - **35 个 Shell 入口共 32 条规则**。fsh/flash-sh、declare/typeset 和 mapfile/readarray 各自共享。cd 保留目录过滤，help、set、shopt、complete 提供部分选项或名称。仅针对常用位置，未模拟完整的 Shell 语法或所有组合。
-- **20 个外部命令**。原有十项参考环境如下，新增十项、版本证据和语法边界见[2.5 记录](../docs/COMPLETION-v2.5.md)。测试使用空 PATH，不启动这些工具。
+- **18 个其他外部命令（tar 与 7z 规则已归入选装工具）**。原有十项参考环境如下，新增十项、版本证据和语法边界见[2.5 记录](../docs/COMPLETION-v2.5.md)。测试使用空 PATH，不启动这些工具。
 
 | 工具 | 参考版本 | 已覆盖的代表位置 | 未覆盖示例 |
 |---|---|---|---|

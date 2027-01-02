@@ -81,10 +81,10 @@ with tempfile.TemporaryDirectory() as tmp:
                     assert "--help" in query(cmd + " --hel")["candidates"], cmd
                     assert "-h" in query(cmd + " -h")["candidates"], cmd
                     flags = {o["name"]: o.get("description") for o in r["options"] if isinstance(o, dict)}
-                    reserved = cmd in "du ls sort grep egrep fgrep nl od touch".split()
+                    reserved = cmd in "du ls sort grep egrep fgrep nl od touch df free".split()
                     assert flags["-h"] and (flags["-h"] == flags["--help"]) == (not reserved), cmd
                 base = query(cmd+" ")
-                assert base["candidates"] == sorted(r.get("positions", [])), (cmd, base)
+                assert base["candidates"] == sorted(r.get("positions", []) + [s["name"] for s in r.get("subcommands", []) if group == "applets"]), (cmd, base)
                 for opt in r.get("options", []):
                     if not isinstance(opt, dict) or not ("takes" in opt or "values" in opt):
                         continue
