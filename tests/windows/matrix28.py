@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess as sp
 import sys
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT.parent / "fsh-tools"
@@ -21,6 +22,10 @@ def sha(p):
 
 
 def generate(output):
+    tools_version = load(TOOLS / "sources.json")["version"]
+    for repo in (ROOT, TOOLS):
+        with (repo / "Cargo.toml").open("rb") as manifest:
+            assert tomllib.load(manifest)["package"]["version"] == tools_version
     catalog = load(ROOT / "completions/applets.json")
     rules = {
         name: r["command"]
@@ -58,7 +63,7 @@ def generate(output):
             else:
                 assert (TOOLS / "tools" / name / "README.md").is_file()
             provider = "fsh-tools"
-            version = "2.7.0"
+            version = tools_version
             if name in lock:
                 assert digest == lock[name]["sha256"]
                 provider = lock[name]["owner"]

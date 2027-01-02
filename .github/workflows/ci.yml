@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: matrixheaven/fsh-tools
-          ref: 1d5e49a2b2718630819f84f116a61b532b0197c5
+          ref: 564539dd39c3c3bda046734a468384a8c9b801a3
           path: target/fsh-tools
           persist-credentials: false
 
@@ -166,7 +166,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: matrixheaven/fsh-tools
-          ref: 1d5e49a2b2718630819f84f116a61b532b0197c5
+          ref: 564539dd39c3c3bda046734a468384a8c9b801a3
           path: target/fsh-tools
           persist-credentials: false
 

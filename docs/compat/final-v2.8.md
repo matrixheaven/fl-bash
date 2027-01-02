@@ -2,7 +2,15 @@
 
 2027-01-02 · Windows 11 x64 10.0.26300 · [路线图](../ROADMAP-v2.8.md#batch-8) · [安装与回退](../SETUP.md) · [逐入口清单](delivery-v2.8.csv) · [原始性能记录](measurements-v2.8.json)
 
-**本轮可安装 110 个命令，71 个默认，39 个按需勾选。** 版本保持 2.7.0。新增 patch、rg、fd、bat 共 16,965,120 字节。Edit 沿用系统安装，rsync 只评估外部程序。未更改用户安装，未签发或发布。S256 和 S263 缺独立环境，系统 ConPTY 延迟仍超预算。
+**候选构建可安装 110 个命令，71 个默认，39 个按需勾选。** 版本保持 2.7.0。新增 patch、rg、fd、bat 共 16,965,120 字节。Edit 沿用系统安装，rsync 只评估外部程序。未更改用户安装，未签发或发布。S256 和 S263 缺独立环境，系统 ConPTY 延迟仍超预算。
+
+## 2.8.0 本机升级复验
+
+2027-01-02 · 以上候选数据和原始性能样本保留原版本。此次将两个仓库同步到 2.8.0，[工具仓提交](https://github.com/matrixheaven/fsh-tools/tree/564539dd39c3c3bda046734a468384a8c9b801a3)与安装目录的 SOURCES.txt 一致。
+
+- 沙盒覆盖默认 71 项、全选 110 项、切换组件、便携升级、降级及卸载。另用签名安装器从本机 2.7.0 全选升级，返回 0。核对全部 125 条安装文件摘要、110 条命令映射、卸载登记和 PATH。机器已有系统 tar 优先。
+- 本地签名安装器 8,868,376 字节，SHA-256 为 `1A1DC04F2033E27F536F8650834ADD82A37773B414D5489626AE1B05ABAF5FE6`。本地签发者与旧版一致，Windows 不信任其根证书。rg、fd、bat 保留上游摘要。未上传安装器。
+- 构建树 486 项编码检查通过。安装树首轮在 CP936 的 `mv --help` 等待终端标记超时，完整重跑 486 项无差异。`printf "fsh test" | zstd | unzstd` 往返通过，两端暂不支持 `-q`。
 
 ## 补丁和恢复
 
@@ -21,6 +29,14 @@ patch --dry-run -R -p1 -i change.diff
 - [Windows 回归](../../tests/windows/patch28.py)使用本地 diff 输出，对照 GNU patch 2.8.1 与测试侧 diffy。五组换行组合双向验证，另查偏移、重复、拒绝文件、第二目标锁定后反向恢复、联接与外部哨兵。工具仓另有六次调用。GNU patch 和 diffy 均不随安装器分发。
 
 ## rsync 选型
+
+2027-01-02 再查上游并复测，oc-rsync 0.6.4 中断后仍留下 196,608 字节的未完成文件。另核对三个项目的 README，未将它们打包为 rsync。
+
+| 候选 | 适用范围 |
+| --- | --- |
+| [rsync-win](https://github.com/rn7s2/rsync-win) | Rust 包装器，运行依赖随附的 Cygwin 程序 |
+| [rusync](https://github.com/your-tools/rusync) | 精简本地同步，缺少所需的预演和排除选项 |
+| [fast_rsync](https://github.com/dropbox/fast_rsync) | 增量计算库，未提供完整同步命令 |
 
 [oc-rsync v0.6.4](https://github.com/oferchen/rsync/releases/tag/v0.6.4) · [对应源码](https://github.com/oferchen/rsync/tree/v0.6.4) · GPL-3.0-or-later · [本地回归](../../tests/windows/sync28.py)
 
