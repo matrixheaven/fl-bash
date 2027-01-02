@@ -30,6 +30,13 @@ patch --dry-run -R -p1 -i change.diff
 
 ## rsync 选型
 
+**2027-01-02 · Windows 本地修复复验。** [补丁、GPL 许可与构建方法](https://github.com/matrixheaven/fsh-tools/tree/24a354a02e3cae62862c6a71054709bc874bfb29/tools/rsync)基于上游 `94226093b02650dde1e6f264dbfdf9f00716a078`。补丁在干净的上游索引中重放，所得源码与本地修订 `53753c1` 相同。以下原版测试数据保留作对照。
+
+默认本地复制普通文件时先写入同目录临时文件，写入期间启用 Windows 关闭时删除，完成后才改名。新建时若另一进程已创建目标，保留对方内容并返回 23。原版源码自编译后可复现。修复版连续五轮通过，每轮分别在新建、覆盖时等待进程至少写入 64 KiB 再强制终止，检查目录无残留、旧内容与时间不变、重跑内容和时间一致。另测并发创建、递归、只读及显式模式正常完成。
+
+保护范围限默认本地文件内容。解除删除标记到改名之间仍可能留下完整临时文件。元数据、整棵目录、显式 `--inplace` 等选项和断电不在保证范围内。构建时 zlib-ng 静态链接报告 LNK4098/LNK4217，分发前需核对运行库。远端仍待 S256。没有改动已安装的 2.8.0。
+
+
 2027-01-02 再查上游并复测，oc-rsync 0.6.4 中断后仍留下 196,608 字节的未完成文件。另核对三个项目的 README，未将它们打包为 rsync。
 
 | 候选 | 适用范围 |
@@ -117,7 +124,7 @@ $img = "$tree/bin/fsh-tools.exe"
 python -B ../fsh-tools/build.py --all-tools --stage-shell $exe
 python -B ../fsh-tools/build.py --stage-shell $exe
 python -B tests/windows/patch28.py "$gitBin/patch.exe" $patchBytes
-python -B tests/windows/sync28.py $rsync
+python -B -X utf8 tests/windows/sync28.py ../fsh-rsync/target/release/oc-rsync.exe
 python -B tests/windows/independent28.py
 python -B tests/windows/components28.py
 python -B tests/windows/tool_encoding.py "$tree/fsh.exe" --bin "$tree/bin" --all-tools

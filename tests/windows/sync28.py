@@ -1,23 +1,31 @@
-"""S255. Local-only observations for a supplied, standalone oc-rsync."""
+"""S255. Windows local publication regression for a supplied, standalone oc-rsync."""
 
+import ctypes
 import os
-from pathlib import Path
 import subprocess as sp
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 
 def exercise(exe, root):
-    env = dict(
-        PATH="",
-        HOME=str(root),
-        USERPROFILE=str(root),
-        SYSTEMROOT=os.environ["SYSTEMROOT"],
-    )
+    env = {
+        "PATH": "",
+        "HOME": str(root),
+        "USERPROFILE": str(root),
+        "SYSTEMROOT": os.environ["SYSTEMROOT"],
+    }
 
     def run(*args, ok=True):
-        p = sp.run([exe, *args], cwd=root, env=env, capture_output=True, timeout=15)
+        p = sp.run(
+            [exe, *args],
+            check=False,
+            cwd=root,
+            env=env,
+            capture_output=True,
+            timeout=15,
+        )
         if ok:
             assert not p.returncode, (args, p.stderr)
         return p
@@ -93,34 +101,100 @@ def exercise(exe, root):
         assert (outside / "marker").read_bytes() == b"guard"
     finally:
         (src / "link").rmdir()
-    large = src / "large"
-    large.write_bytes(os.urandom(4 << 20))
-    with sp.Popen(
-        [exe, "-rt", "--bwlimit=512", "src/", "dst/"],
+    run("-rt", "src/", "dst/")
+    assert target.read_bytes() == f.read_bytes()
+    for existing in (False, True):
+        interrupt(exe, root, env, run, existing)
+    race(exe, root, env)
+    # Keep the original recursive transfer scenario and explicit opt-outs.
+    for i, flags in enumerate(([], ["--partial"], ["--inplace"], ["--delay-updates"])):
+        f.write_bytes(os.urandom(4097 + i))
+        run("-rt", *flags, "src/", "dst/")
+        assert target.read_bytes() == f.read_bytes()
+    print("recursive and explicit modes passed")
+
+
+def start_copy(exe, root, env, name):
+    return sp.Popen(
+        [
+            exe,
+            "-rt",
+            "--bwlimit=512",
+            "src/" + name if name else "src/",
+            "dst/" + name if name else "dst/",
+        ],
         env=env,
         cwd=root,
         stdout=sp.PIPE,
         stderr=sp.PIPE,
-    ) as p:
-        time.sleep(0.35)
-        interrupted = p.poll() is None
-        assert interrupted
-        if interrupted:
-            p.terminate()
-        print(
-            "interrupted",
-            interrupted,
-            p.communicate(timeout=5)[1][:120],
-            sorted(x.name for x in dst.iterdir()),
-        )
-    print(
-        "partial size",
-        (dst / "large").stat().st_size if (dst / "large").exists() else None,
     )
-    run("-rt", "src/", "dst/")
-    assert (dst / "large").read_bytes() == large.read_bytes()
-    assert target.read_bytes() == f.read_bytes()
-    print("restart complete", sorted(x.name for x in dst.iterdir()))
+
+
+def wait_for_write(proc, dst, before):
+    # Observe actual writes rather than killing a process still starting up.
+    # Windows may report size zero until the last write handle closes.
+    counters = (ctypes.c_uint64 * 6)()
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline and proc.poll() is None:
+        if not ctypes.windll.kernel32.GetProcessIoCounters(
+            ctypes.c_void_p(int(proc._handle)), ctypes.byref(counters)
+        ):
+            raise ctypes.WinError()
+        for entry in dst.iterdir():
+            if entry.name not in before and counters[4] >= 65536:
+                return entry
+        time.sleep(0.01)
+    raise AssertionError(("no transfer in progress", proc.poll(), list(dst.iterdir())))
+
+
+def interrupt(exe, root, env, run, existing):
+    name = "覆盖 旧" if existing else "新 文件"
+    src, dst = root / "src" / name, root / "dst"
+    final = dst / name
+    src.write_bytes(os.urandom(4 << 20))
+    if existing:
+        final.write_bytes(b"preserve me")
+    before = {p.name for p in dst.iterdir()}
+    original = (final.read_bytes(), final.stat().st_mtime_ns) if existing else None
+    with start_copy(exe, root, env, name if existing else "") as proc:
+        try:
+            active = wait_for_write(proc, dst, before)
+            assert active != final, ("writing directly", active, active.stat().st_size)
+            assert final.exists() == existing
+            if existing:
+                assert final.read_bytes() == original[0]
+        finally:
+            proc.terminate()
+            proc.communicate(timeout=5)
+    assert proc.returncode != 0
+    assert {p.name for p in dst.iterdir()} == before, list(dst.iterdir())
+    if existing:
+        assert (final.read_bytes(), final.stat().st_mtime_ns) == original
+    run("-rt", "src/" + name, "dst/" + name)
+    assert final.read_bytes() == src.read_bytes()
+    assert final.stat().st_mtime_ns == src.stat().st_mtime_ns
+    print(name, "interrupt and restart passed")
+
+
+def race(exe, root, env):
+    name = "race"
+    dst = root / "dst"
+    final = dst / name
+    (root / "src" / name).write_bytes(os.urandom(512 << 10))
+    before = {p.name for p in dst.iterdir()}
+    with start_copy(exe, root, env, name) as proc:
+        try:
+            assert wait_for_write(proc, dst, before) != final
+            with final.open("xb") as winner:
+                winner.write(b"other writer")
+            _, err = proc.communicate(timeout=10)
+            assert proc.returncode == 23, (proc.returncode, err)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+    assert final.read_bytes() == b"other writer"
+    assert {p.name for p in dst.iterdir()} == before | {name}
+    print("concurrent create preserved")
 
 
 if __name__ == "__main__":
