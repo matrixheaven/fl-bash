@@ -203,7 +203,7 @@ pub(crate) fn tool(file: &Path) -> bool {
         "bzip2" | "bunzip2" | "bzcat" => "fsh-bz",
         "zstd" | "unzstd" | "zstdcat" => "fsh-zstd",
         "tar" | "zip" | "unzip" | "7z" => "fsh-archive",
-        "brotli" | "lz4" | "zcat" | "truncate" | "less" | "column" | "xxd" | "iconv" | "file" => {
+        "patch" | "brotli" | "lz4" | "zcat" | "truncate" | "less" | "column" | "xxd" | "iconv" | "file" => {
             #[cfg(windows)]
             return local(file).is_some() && compatible(file);
             #[cfg(not(windows))]

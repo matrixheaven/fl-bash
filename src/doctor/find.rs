@@ -27,13 +27,14 @@ fn known() -> Vec<PathBuf> {
 
 fn hint(name: &str) -> &'static str {
     match name {
-        "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate"|"column"|"xxd"|"iconv"|"file"|"xz"|"unxz"|"xzcat"|"lzma"|"unlzma"|"lzcat"|"bzip2"|"bunzip2"|"bzcat"|"zcat"|"zstd"|"unzstd"|"zstdcat"|"lz4"|"brotli"|"tar"|"zip"|"unzip"|"7z" => tr(
+        "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate"|"column"|"xxd"|"iconv"|"file"|"xz"|"unxz"|"xzcat"|"lzma"|"unlzma"|"lzcat"|"bzip2"|"bunzip2"|"bzcat"|"zcat"|"zstd"|"unzstd"|"zstdcat"|"lz4"|"brotli"|"patch"|"rg"|"fd"|"bat"|"tar"|"zip"|"unzip"|"7z" => tr(
             "重新运行 setup.exe 勾选此命令，或将自己的程序目录加入 PATH。",
             "Select this command in setup.exe or add your own program directory to PATH."),
         "ps"|"df"|"free"|"less" if cfg!(windows) => tr(
             "在 setup.exe 勾选系统工具或 less，或将自己的程序目录加入 PATH。",
             "Select system tools or less in setup.exe, or add your program directory to PATH."),
-        "less"|"patch"|"diff3"|"perl"|"openssl"|"rsync" => tr(
+        "edit" => tr("请检查 Windows 系统目录或从 Microsoft Edit 官方发行页选装。","Check System32 or install Microsoft Edit from its official releases."),
+        "less"|"diff3"|"perl"|"openssl"|"rsync" => tr(
             "检查 Git 或 MSYS2 的完整安装，保留相邻 DLL。可用 --dir 指定其 bin 目录。",
             "Check a complete Git or MSYS2 installation with its DLLs. Pass its bin directory with --dir."),
         _ => tr("检查安装器选项或把可信程序的目录放到 PATH 前面，再运行 hash -r。",
@@ -42,6 +43,24 @@ fn hint(name: &str) -> &'static str {
 }
 
 fn runtime(p: &Path) -> &'static str {
+    #[cfg(windows)]
+    if let Some(name) = p.file_stem().and_then(|n|n.to_str()) {
+        use sha2::{Digest,Sha256};
+        let pinned = match name.to_ascii_lowercase().as_str() {
+            "rg" => Some(("a140ac0ec5346e6aa59e13bdb09f001237632bafcede54c13b885e08efcecf64", "upstream-rg-16.0.0")),
+            "fd" => Some(("2fe8ed92c57e0d1b3a84b66cf69ec8fac15330d0012147a64b4be521bbddfa83", "upstream-fd-v10.5.2")),
+            "bat" => Some(("2bbc1d075854847671e92646fa3b8df65265683d82a4e0011dfbcd87e94b40f4", "upstream-bat-v0.27.0")),
+            _ => None,
+        };
+        if let Some((expected,label))=pinned {
+            use std::io::Read;
+            let mut bytes=Vec::new();
+            if local(p).is_some() && std::fs::File::open(p).and_then(|f|f.take(16<<20).read_to_end(&mut bytes)).is_ok()
+                && Sha256::digest(&bytes).iter().map(|b|format!("{b:02x}")).collect::<String>()==expected {
+                return label;
+            }
+        }
+    }
     if tool(p) {
         return "fsh-tools";
     }
@@ -64,7 +83,7 @@ fn runtime(p: &Path) -> &'static str {
     "unknown"
 }
 
-fn label(kind: &str) -> &'static str {
+fn label(kind: &str) -> &str {
     match kind {
         "builtin" => tr("Shell 内建", "Shell builtin"),
         "first" => tr("PATH 首选", "First on PATH"),
@@ -75,6 +94,7 @@ fn label(kind: &str) -> &'static str {
             "No adjacent msys-2.0.dll, check the full installation",
         ),
         "fsh-tools" => "fsh-tools",
+        s if s.starts_with("upstream-") => s,
         _ => tr("版本及运行时未验证", "Version and runtime unverified"),
     }
 }
@@ -170,6 +190,8 @@ pub(crate) fn run(args: Vec<String>) -> io::Result<i32> {
             let status = runtime(&p);
             let version = if status == "fsh-tools" && cfg!(windows) {
                 Some(env!("CARGO_PKG_VERSION"))
+            } else if status.starts_with("upstream-") {
+                status.rsplit('-').next().map(|v| v.trim_start_matches('v'))
             } else {
                 None
             };

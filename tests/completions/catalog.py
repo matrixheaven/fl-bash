@@ -43,7 +43,7 @@ def check(tmp):
                 assert not stopped["candidates"] and stopped["fallback"] == {
                     "paths": "files", "directories": "directories", "never": "none"}[row["files"]], name
         if group == "applets":
-            assert len(set(names)) == len(names) == 106
+            assert len(set(names)) == len(names) == 110
             if tool_list.exists():
                 legacy = tool_list.read_text("utf8").split()
                 assert len(legacy) == 71

@@ -2,7 +2,7 @@
 
 运行本地构建的 `target\release\setup.exe`。默认目录为 `%LOCALAPPDATA%\Programs\fsh`。请使用支持硬链接的本地 NTFS 卷。安装与卸载需要 Windows .NET Framework 4.x。运行 Shell 无需 Rust、Python 或 Git Bash。
 
-首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 106 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
+首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 110 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
 
 ~~~text
 fsh/
@@ -22,7 +22,7 @@ fsh/
 
 | 选择 | 入口 | 文件 |
 |---|---|---|
-| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/f77b7ab83f6f31c1cfcde0593281aa42257da0d2/tools.txt) | fsh-tools.exe |
+| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/1d5e49a2b2718630819f84f116a61b532b0197c5/tools.txt) | fsh-tools.exe |
 | 编码与校验 | base32、cksum、sha1sum、sha512sum | fsh-checks.exe |
 | 数值、制表与切分 | numfmt、unexpand、csplit | fsh-text.exe |
 | 调整文件长度 | truncate | 独立 truncate.exe |
@@ -35,6 +35,12 @@ fsh/
 | [归档](compat/archive-v2.8.md) | tar、zip、unzip、7z | fsh-archive.exe |
 | [Zstandard](compat/modern-compression-v2.8.md) | zstd、unzstd、zstdcat | fsh-zstd.exe |
 | LZ4 和 Brotli | lz4、brotli | 各自独立的 EXE |
+| 统一补丁 | patch | 独立 patch.exe |
+| 搜索与高亮 | rg、fd、bat | Windows x64 上游原版，各自独立 |
+
+**搜索与补丁**　`/S /TOOLS=patch,rg,fd,bat` 只选这四项。`patch --dry-run -p1 -i change.diff` 预演后再应用。用 `rg needle src` 搜索、`fd pattern` 找文件、`bat --paging=never file` 高亮查看。上游程序保留原帮助。Microsoft Edit 优先使用系统版本，缺少时可从 [Microsoft Edit](https://github.com/microsoft/edit/releases) 安装。rsync 仅外部，详见[中断风险及选型记录](compat/final-v2.8.md)。
+
+**Search and patches**　Select patch, rg, fd and bat individually. Run `patch --dry-run -p1 -i change.diff` first. The upstream commands keep their original help. Existing programs earlier on PATH take precedence. Deselect a component to remove the managed copy. Edit and rsync remain external.
 
 `/S /TOOLS=zstdcat` 只安装流式解码入口。只用 `.tar.zst` 可选 `/S /TOOLS=tar`。归档组共享 1,407,488 字节的程序，较第六批增加 442,368 字节，单选 zip、unzip 或 7z 同样承担这份成本。
 
@@ -113,11 +119,13 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ## 开发与复跑
 
+Windows x64 完整打包首次从上游 GitHub 下载 rg、fd 和 bat 的固定 ZIP。离线构建可预先按 [upstream.json](https://github.com/matrixheaven/fsh-tools/blob/1d5e49a2b2718630819f84f116a61b532b0197c5/upstream.json) 中的原名放入 `../fsh-tools/target/upstream/` 并设置 `$env:FSH_BUILD_OFFLINE=1`。缺包、归档或程序摘要不匹配、许可不匹配均会停止打包。安装时无需网络。上游三份 EXE 保留原始字节，不用本地证书重签。
+
 需要 PowerShell 7、Rust、Windows SDK 的 rc.exe、Git、Python 3.12+、Visual Studio x64 C++ 工具（含 nmake 和 vswhere）、NSIS 3 和 .NET Framework 4.x 编译器。两仓各自携带 runtime/ 和 Cargo.lock。分别运行 cargo fetch --locked 缓存依赖后，可在任意独立目录运行 cargo build --release --locked --offline，无需 Git 历史。
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout f77b7ab83f6f31c1cfcde0593281aa42257da0d2
+git -C ../fsh-tools checkout 1d5e49a2b2718630819f84f116a61b532b0197c5
 python -B -X utf8 packaging/licenses.py --check
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1

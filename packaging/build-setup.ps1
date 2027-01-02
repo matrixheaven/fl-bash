@@ -47,11 +47,13 @@ if (!$SkipBuild) {
     python -X utf8 "$Tools\build.py"
 }
 python -X utf8 "$PSScriptRoot\licenses.py" --tools $Tools --check
+$vendor = @(Get-Content "$Tools/components.json" -Raw | ConvertFrom-Json | Where-Object upstream | ForEach-Object { "$($_.payload).exe" })
 $images = @(Get-Content "$Tools\components.json" -Raw | ConvertFrom-Json | ForEach-Object {
     if ($_.payload -cnotmatch '^[a-z][a-z0-9-]*$') { throw 'Invalid payload name' }
     "$Tools\target\$($_.payload).exe"
 })
 foreach ($image in @("$root\target\release\flash-sh.exe") + $images) {
+    if ((Split-Path $image -Leaf) -cin $vendor) { continue } # Exact upstream digests checked by components.py
     $meta = (Get-Item -LiteralPath $image).VersionInfo
     if ($meta.ProductVersion -cne $version -or $meta.FileVersionRaw.ToString() -ne $numeric) {
         throw "Rebuild $image before packaging. Expected $version / $numeric"
@@ -68,6 +70,7 @@ if ($SigningThumbprint) {
     # Sign private staging copies only, before NSIS embeds them. Keep both
     # Cargo outputs and any existing installer intact if a signing step fails.
     foreach ($file in @('fsh.exe','Install.exe') + ($images | ForEach-Object { Split-Path $_ -Leaf })) {
+        if ($file -cin $vendor) { continue }
         & $SignTool sign /fd SHA256 /sha1 $SigningThumbprint "$stage\$file"
     }
 }

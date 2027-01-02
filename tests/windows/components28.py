@@ -1,4 +1,4 @@
-"""Offline selected-tool, source, PATH and shell entry regressions (S225–S252)."""
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S264)."""
 
 import hashlib
 import time
@@ -53,6 +53,27 @@ def sources(tmp):
                 continue
             raise AssertionError(key)
     print("4 input classes, 16 negative attribution checks")
+    from unittest.mock import patch
+    import json
+    sys.path.insert(0, str(TOOLS))
+    import upstream
+    fake = tmp / "offline"
+    (fake / 'target').mkdir(parents=True)
+    shutil.copyfile(TOOLS / "upstream.json", fake / "upstream.json")
+    row = next(iter(json.loads((fake / "upstream.json").read_text("utf8")).values()))
+    with patch.dict(os.environ, FSH_BUILD_OFFLINE="1"), patch.object(
+        upstream, "urlopen", side_effect=AssertionError("offline fetch")
+    ):
+        for error in (FileNotFoundError, ValueError):
+            try:
+                upstream.stage(fake)
+            except error:
+                pass
+            else:
+                raise AssertionError(error)
+            (fake / "target/upstream" / row["url"].split("/")[-1]).write_bytes(b"stale")
+        assert not (fake / "target/release").exists()
+    print("Missing and stale caches rejected offline")
 
 
 def field(s):
@@ -85,7 +106,8 @@ def exercise(tmp):
         result = sp.check_output(
             [EXE, "--doctor", "--find", name], cwd=tmp, env=env
         ).splitlines()[0]
-        assert b"fsh-tools" in result and os.fsencode(str(BIN)) in result, result
+        provider = ("upstream-" + name + "-").encode() if name in {"rg","fd","bat"} else b"fsh-tools"
+        assert provider in result and os.fsencode(str(BIN)) in result, result
         assert (
             sp.run(
                 [EXE, "-c", name + " --help"],
@@ -116,6 +138,11 @@ def exercise(tmp):
             [EXE, "--completions", "query", "--live", "--json", "--line", line],
             env=environment, cwd=tmp))["candidates"]
 
+    for name, option in [("rg", "--hidden"), ("fd", "--hidden"), ("bat", "--paging"), ("patch", "--dry-run")]:
+        assert option in live(name + " --", env), name
+        shutil.copyfile(BIN / "truncate.exe", other / (name + ".exe"))
+        report = sp.check_output([EXE, "--doctor", "--find", name], env=first, cwd=tmp)
+        assert b"upstream-" not in report.splitlines()[0]
     assert live("7z ", env) == ["a", "l", "t", "x"]
     assert "-p" not in live("7z x -", env)
     assert "--exclude" not in live("tar --ex", env)
@@ -154,6 +181,11 @@ zstd -c '中文 file' | unzstd -c > zstd.out
 zstd -c '中文 file' | zstdcat > zcat.out
 lz4 -c '中文 file' | lz4 -dc > lz4.out
 brotli -c '中文 file' | brotli -dc > brotli.out
+printf 'old\\n' > change
+printf '%s\\n' '--- change' '+++ change' '@@ -1 +1 @@' '-old' '+new' | patch -p0 > plan
+rg --no-config -F new change > hit
+fd --no-ignore -0 '^change$' | xargs -0 cat > found
+bat --no-config --paging=never --color=never --style=plain change > shown
 tar --zstd -cf - '中文 file' | tar -xf - -C untzst
 tar -cf - '中文 file' | lz4 -c | lz4 -dc | tar -xf - -C untlz4
 tar -cf - '中文 file' | brotli -c | brotli -dc | tar -xf - -C untbr
@@ -203,6 +235,8 @@ tar -cf - '中文 file' | brotli -c | brotli -dc | tar -xf - -C untbr
             assert (d / "decoded").read_bytes() == b"a\0b"
             assert (d / "utf8").read_bytes() == "中文".encode()
             assert (d / "mime").read_bytes() == b"text/plain\n"
+            for name in ("hit", "found", "shown"):
+                assert (d / name).read_bytes().replace(b"\r\n",b"\n") == b"new\n", name
             for result in ("unxz.out", "unlzma.out", "bunzip.out", "gunzip.out", "untar/中文 file", "unzip/中文 file", "un7z/中文 file", "untzst/中文 file", "untlz4/中文 file", "untbr/中文 file", "zstd.out", "zcat.out", "lz4.out", "brotli.out"):
                 assert (d / result).read_bytes() == b"a\0b", (mode, sub, result)
             current = (
@@ -221,7 +255,7 @@ tar -cf - '中文 file' | brotli -c | brotli -dc | tar -xf - -C untbr
             proc = sp.run(
                 [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, stderr=sp.PIPE, timeout=5
             )
-            assert proc.returncode == (0 if n == "less" else 141), (n, proc.returncode)
+            assert proc.returncode == (0 if n in {"less","rg","fd","bat"} else 141), (n, proc.returncode)
             if n in {"xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat","zstd","unzstd","zstdcat","lz4","brotli"}:
                 assert proc.stderr, n
     with Console.open([str(BIN / "csplit.exe"), "-", "/missing/"], tmp, env) as tty:

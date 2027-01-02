@@ -58,6 +58,8 @@ try {
             ($length -eq 951 -and $message.Contains('Invalid selection')))) "selection boundary $length $message"
     }
     Invoke-Setup
+    Measure-Selection 'default'
+    Write-Output "Setup SHA256 $((Get-FileHash "$stage\setup.exe").Hash)"
     foreach ($file in 'NOTICE','THIRD_PARTY_LICENSE_TEXTS.txt') {
         Assert-Result ((Get-FileHash "$dir\$file").Hash -eq (Get-FileHash "$repo\$file").Hash) "incorrect installed $file"
     }
@@ -116,7 +118,10 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Measure-Selection 'all'
     foreach ($tool in $delivered) {
         $help = & "$dir\bin\$tool.exe" --help
-        if ($tool -eq 'less') {
+        if ($tool -in 'rg','fd','bat') {
+            Assert-Result ($help.Count -gt 10) "upstream help $tool"
+            Assert-Result (Select-String -SimpleMatch "$tool | " -Path "$dir\SOURCES.txt" -Quiet) "upstream $tool"
+        } elseif ($tool -eq 'less') {
             Assert-Result ((($help -join " ") -replace ".`b","") -match "SUMMARY OF LESS COMMANDS") 'less upstream help'
             Assert-Result (Select-String -SimpleMatch 'Mark Nudelman' -Path "$dir\SOURCES.txt" -Quiet) 'less license'
         } else {
@@ -132,7 +137,15 @@ timeout 3 awk 'BEGIN{print "timeout"}'
         $codec, $suffix = $pair.Split(':')
         & "$dir\bin\$codec.exe" -kc $probe > "$probe.$suffix"
     }
+    Assert-Result (Select-String -SimpleMatch 'PCRE2 10.45' "$dir\SOURCES.txt" -Quiet) 'PCRE2 notice'
+    Invoke-Setup '/TOOLS=rg,fd,bat,patch'
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'bat,fd,patch,rg') 'standalone selection'
+    foreach ($name in 'rg','fd','bat','patch') {
+        Assert-Result ((Get-FileHash "$dir\bin\$name.exe").Hash -eq (Get-FileHash "$stage\$name.exe").Hash) "payload mismatch $name"
+    }
+    Measure-Selection 'standalone'
     Invoke-Setup '/TOOLS=tar'
+    Assert-Result (!(Test-Path "$dir\bin\rg.exe")) 'upstream left behind'
     Measure-Selection 'tar'
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'tar' -and !(Test-Path "$dir\bin\zstd.exe")) 'tar only'
     try {
