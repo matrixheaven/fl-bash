@@ -1,7 +1,7 @@
 # 第三方 Rust 组件许可清单
 
 按各仓库 Cargo.lock 汇总，包括平台专用、构建时和可选依赖。实际链接范围用 cargo tree --locked -e normal --target 目标三元组 核对。
-各组件选用 MIT 许可。unicode-ident 另附 Unicode-3.0。见[完整声明](THIRD_PARTY_LICENSE_TEXTS.txt)。
+各组件选用 MIT 许可。encoding_rs 另附 WHATWG BSD-3-Clause。unicode-ident 另附 Unicode-3.0。见[完整声明](THIRD_PARTY_LICENSE_TEXTS.txt)。
 
 独立程序 less 710 使用 Less License，附带 regexp.c 声明。见[随包来源和许可](https://github.com/matrixheaven/fsh-tools/blob/main/tools/less/NOTICE)及安装目录 SOURCES.txt。
 
@@ -11,12 +11,14 @@
 | aho-corasick | 1.1.5 | fsh, fsh-tools | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick |
 | block-buffer | 0.12.1 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | cfg-if | 1.0.5 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/rust-lang/cfg-if |
+| core_detect | 1.0.0 | fsh-tools | MIT/Apache-2.0 | https://github.com/thomcc/core_detect |
 | cpufeatures | 0.3.1 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | crc32fast | 1.5.6 | fsh-tools | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | crypto-common | 0.2.2 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | data-encoding | 2.12.0 | fsh-tools | MIT | https://github.com/ia0/data-encoding |
 | digest | 0.11.3 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | ed25519-compact | 2.8.0 | fsh | MIT | https://github.com/jedisct1/rust-ed25519-compact |
+| encoding_rs | 0.8.44 | fsh-tools | (Apache-2.0 OR MIT) AND BSD-3-Clause | https://github.com/hsivonen/encoding_rs |
 | equivalent | 1.0.3 | fsh | Apache-2.0 OR MIT | https://github.com/indexmap-rs/equivalent |
 | flate2 | 1.1.11 | fsh-tools | MIT OR Apache-2.0 | https://github.com/rust-lang/flate2-rs |
 | hashbrown | 0.17.2 | fsh | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown |
@@ -27,12 +29,15 @@
 | md-5 | 0.11.0 | fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | memchr | 2.8.3 | fsh, fsh-tools | Unlicense OR MIT | https://github.com/BurntSushi/memchr |
 | miniz_oxide | 0.9.1 | fsh-tools | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
+| multiversion_no_op | 1.0.0 | fsh-tools | Apache-2.0 OR MIT | https://github.com/hsivonen/multiversion_no_op |
 | proc-macro2 | 1.0.107 | fsh | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
 | quote | 1.0.47 | fsh | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | regex | 1.13.2 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | regex-automata | 0.4.19 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | regex-syntax | 0.8.12 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | rustc-hash | 2.1.3 | fsh, fsh-tools | Apache-2.0 OR MIT | https://github.com/rust-lang/rustc-hash |
+| rustversion | 1.0.23 | fsh-tools | MIT OR Apache-2.0 | https://github.com/dtolnay/rustversion |
+| scopeguard | 1.2.0 | fsh-tools | MIT OR Apache-2.0 | https://github.com/bluss/scopeguard |
 | serde | 1.0.230 | fsh | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | serde_core | 1.0.230 | fsh | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | serde_derive | 1.0.230 | fsh | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
@@ -41,6 +46,7 @@
 | sha1 | 0.11.0 | fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | sha2 | 0.11.1 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | simd-adler32 | 0.3.10 | fsh-tools | MIT | https://github.com/mcountryman/simd-adler32 |
+| simdutf8 | 0.1.5 | fsh-tools | MIT OR Apache-2.0 | https://github.com/rusticstuff/simdutf8 |
 | syn | 3.0.10 | fsh | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | toml | 1.2.1+spec-1.1.0 | fsh | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
 | toml_datetime | 1.1.3+spec-1.1.0 | fsh | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
@@ -50,6 +56,7 @@
 | unicode-ident | 1.0.27 | fsh | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/dtolnay/unicode-ident |
 | unicode-segmentation | 1.13.3 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
 | unicode-width | 0.2.2 | fsh | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-width |
+| unicode-width | 0.2.3 | fsh-tools | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-width |
 | windows-link | 0.2.1 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | windows-sys | 0.61.2 | fsh, fsh-tools | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | winnow | 1.0.5 | fsh | MIT | https://github.com/winnow-rs/winnow |

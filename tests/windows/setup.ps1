@@ -110,6 +110,13 @@ timeout 3 awk 'BEGIN{print "timeout"}'
         }
         Assert-Result (Select-String -SimpleMatch "$tool | " -Path "$dir\SOURCES.txt" -Quiet) "missing source $tool"
     }
+    Assert-Result ($credits.Contains('Copyright © WHATWG') -and
+        (Select-String -SimpleMatch 'MIT AND BSD-3-Clause' -Path "$dir\SOURCES.txt" -Quiet)) 'encoding_rs terms'
+    Invoke-Setup '/TOOLS=column,file,iconv,xxd'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
+        (& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'column,file,iconv,xxd') 'text selection'
+    Invoke-Setup '/TOOLS=iconv'
+    Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 1 -and (Test-Path "$dir\bin\iconv.exe")) 'iconv only'
     Invoke-Setup '/TOOLS=less,free,ps'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
         !(Test-Path "$dir\bin\df.exe") -and (Test-Path "$dir\bin\less.exe") -and

@@ -1,4 +1,4 @@
-"""Offline selected-tool, source, PATH and shell entry regressions (S225–S236)."""
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S240)."""
 
 import hashlib
 import time
@@ -95,7 +95,7 @@ def exercise(tmp):
             ).returncode
             == 127
         )
-    for name in ("ps","df","free","less"):
+    for name in ("ps","df","free","less","column","xxd","iconv","file"):
         path = sp.check_output([EXE, "-c", "type -a " + name], cwd=tmp, env=env)
         assert (name + ".exe").encode() in path.lower(), path
     other = tmp / "外部 bin"
@@ -124,6 +124,10 @@ ps -p $$ -o pid > /dev/null
 df -b . > /dev/null
 free -b > /dev/null
 printf 'x\\r\\ny\\0' | less > paged
+printf '中文,1\\r\\nx,2\\n' | column -t -s , > aligned
+xxd -p '中文 file' | xxd -rp > decoded
+printf '中文' | iconv -t GBK | iconv -f GBK > utf8
+file -b --mime-type utf8 > mime
 """
     entry = tmp / "entry.sh"
     entry.write_text(code, encoding="utf8")
@@ -166,6 +170,10 @@ printf 'x\\r\\ny\\0' | less > paged
                 d / "xx01"
             ).read_bytes() == b"b\n\0\0"
             assert (d / "paged").read_bytes() == b"x\r\ny\0"
+            assert (d / "aligned").read_bytes() == "中文  1\nx     2\n".encode()
+            assert (d / "decoded").read_bytes() == b"a\0b"
+            assert (d / "utf8").read_bytes() == "中文".encode()
+            assert (d / "mime").read_bytes() == b"text/plain\n"
             current = (
                 p.stdout.removeprefix(b"FSHR"),
                 {x.name: x.read_bytes() for x in d.iterdir()},

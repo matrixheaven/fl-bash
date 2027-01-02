@@ -199,7 +199,7 @@ pub(crate) fn tool(file: &Path) -> bool {
         "base32" | "cksum" | "sha1sum" | "sha512sum" => "fsh-checks",
         "numfmt" | "unexpand" | "csplit" => "fsh-text",
         "ps" | "df" | "free" => "fsh-system",
-        "truncate" | "less" => {
+        "truncate" | "less" | "column" | "xxd" | "iconv" | "file" => {
             #[cfg(windows)]
             return local(file).is_some() && compatible(file);
             #[cfg(not(windows))]

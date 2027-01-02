@@ -30,7 +30,7 @@ def render(root, projects, check):
         "# 第三方 Rust 组件许可清单",
         "",
         "按各仓库 Cargo.lock 汇总，包括平台专用、构建时和可选依赖。实际链接范围用 cargo tree --locked -e normal --target 目标三元组 核对。",
-        "各组件选用 MIT 许可。unicode-ident 另附 Unicode-3.0。见[完整声明](THIRD_PARTY_LICENSE_TEXTS.txt)。",
+        "各组件选用 MIT 许可。encoding_rs 另附 WHATWG BSD-3-Clause。unicode-ident 另附 Unicode-3.0。见[完整声明](THIRD_PARTY_LICENSE_TEXTS.txt)。",
         "",
         "独立程序 less 710 使用 Less License，附带 regexp.c 声明。见[随包来源和许可](https://github.com/matrixheaven/fsh-tools/blob/main/tools/less/NOTICE)及安装目录 SOURCES.txt。",
         "",
@@ -44,6 +44,8 @@ def render(root, projects, check):
         folder = Path(p["manifest_path"]).parent
         assert p["license"] in (
             "MIT",
+            "MIT/Apache-2.0",
+            "(Apache-2.0 OR MIT) AND BSD-3-Clause",
             "MIT OR Apache-2.0",
             "Apache-2.0 OR MIT",
             "Unlicense OR MIT",
@@ -59,6 +61,9 @@ def render(root, projects, check):
         }.get(name, "LICENSE-MIT")
         text = (folder / filename).read_text("utf8").strip()
         assert "Permission is hereby granted" in text, key
+        if "BSD-3-Clause" in p["license"]:
+            assert name == "encoding_rs"
+            text += "\n\n" + (folder / "LICENSE-WHATWG").read_text("utf8").strip()
         if "Unicode-3.0" in p["license"]:
             text += "\n\n" + (folder / "LICENSE-UNICODE").read_text("utf8").strip()
         texts[text].append(f"{name} {version}")

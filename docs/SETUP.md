@@ -2,7 +2,7 @@
 
 运行本地构建的 `target\release\setup.exe`。默认目录为 `%LOCALAPPDATA%\Programs\fsh`。请使用支持硬链接的本地 NTFS 卷。安装与卸载需要 Windows .NET Framework 4.x。运行 Shell 无需 Rust、Python 或 Git Bash。
 
-首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 83 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
+首次安装选中原有 71 个入口。可选「仅 Shell」、按组勾选、单选或全选 87 项。重跑安装器时，选好目录后会恢复该目录上次的选择。星号表示安装环境中已找到同名 EXE。具体优先级以终端内的 `type -a` 为准。安装器把目录追加到当前用户 PATH。完成后完全关闭终端宿主并重新打开。
 
 ~~~text
 fsh/
@@ -22,12 +22,15 @@ fsh/
 
 | 选择 | 入口 | 文件 |
 |---|---|---|
-| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/46e7f62d80abc755066dbe288d7d206163b536e2/tools.txt) | fsh-tools.exe |
+| 原有工具 | [71 项](https://github.com/matrixheaven/fsh-tools/blob/306722313d948a34704bf7f1d3c9e1dd208d310d/tools.txt) | fsh-tools.exe |
 | 编码与校验 | base32、cksum、sha1sum、sha512sum | fsh-checks.exe |
 | 数值、制表与切分 | numfmt、unexpand、csplit | fsh-text.exe |
 | 调整文件长度 | truncate | 独立 truncate.exe |
 | Windows 进程、磁盘和内存 | ps、df、free | fsh-system.exe |
 | 分页阅读器 | less | 独立 less.exe，上游 710 |
+| 文本与二进制 | column、xxd、iconv、file | 每项一个独立 EXE，可分别取消 |
+
+[第四批选项和差异](compat/text-v2.8.md)涵盖表格排版、十六进制修补、严格转码及文件识别。静默安装只选这四项可使用 `/S /TOOLS=column,xxd,iconv,file`。
 
 `ps -f` 查看 Windows 进程及命令行，当前 Shell 作业用 `jobs`。`df -h .` 查看当前卷，`free -h` 查看内存。两者用 `--help` 查看帮助。
 
@@ -102,7 +105,7 @@ if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
 
 ~~~powershell
 git clone https://github.com/matrixheaven/fsh-tools.git ../fsh-tools
-git -C ../fsh-tools checkout 46e7f62d80abc755066dbe288d7d206163b536e2
+git -C ../fsh-tools checkout 306722313d948a34704bf7f1d3c9e1dd208d310d
 python -B -X utf8 packaging/licenses.py --check
 pwsh -File packaging/build-setup.ps1
 pwsh -File tests/windows/setup.ps1

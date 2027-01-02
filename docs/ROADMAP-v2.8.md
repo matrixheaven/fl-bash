@@ -2,18 +2,18 @@
 
 [路线图索引](ROADMAP.md) · [上版进度](ROADMAP-v2.7.md) · [工具目录](https://github.com/matrixheaven/fsh-tools/tree/main/tools) · [库与上游](https://github.com/matrixheaven/fsh-tools/tree/main/integrations) · [Windows 性能基线](compat/tools-windows-v2.7.md)
 
-**前三批已完成。** Windows 可装 83 个入口，默认 71 个，新增 12 个按需勾选。见[组件与小工具](compat/components-v2.8.md)及[系统工具与分页实测](compat/system-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
+**前四批已完成。** Windows 可装 87 个入口，默认 71 个，新增 16 个按需勾选。见[组件与小工具](compat/components-v2.8.md)及[系统工具与分页实测](compat/system-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
 
 目标是让用户只装需要的工具，能看见每项增加多少空间、代码来自哪里、当前会运行哪一个程序。例如只选 `tar` 和 `xz` 就能解开 `.tar.xz`，不必同时安装编辑器、搜索工具或整个归档套件。始终通过 PATH 启动工具。保留仅 Shell 安装，不在 fsh 中加入工具包管理器。
 
-## 进度 · 12/40
+## 进度 · 16/40
 
 | 批次 | 编号 | 进度 | 优先级 | 可以验收的结果 |
 |---|---|---:|---|---|
 | [一](#batch-1) | S225–S228 | 4/4 | P0 | 可选组件真正节省空间，支持改选、卸载和来源核对 |
 | [二](#batch-2) | S229–S232 | 4/4 | P1 | 补齐 8 个校验、转换与文件命令 |
 | [三](#batch-3) | S233–S236 | 4/4 | P1 | `ps df free less` 能用于日常交互和脚本 |
-| [四](#batch-4) | S237–S240 | 0/4 | P1 | `column xxd iconv file` 处理中文与二进制数据 |
+| [四](#batch-4) | S237–S240 | 4/4 | P1 | `column xxd iconv file` 处理中文与二进制数据 |
 | [五](#batch-5) | S241–S244 | 0/4 | P0 | XZ、LZMA、bzip2、gzip 的流式转换和解压别名 |
 | [六](#batch-6) | S245–S248 | 0/4 | P0 | tar、ZIP、7z 可跨工具互读，解包限于目标目录 |
 | [七](#batch-7) | S249–S252 | 0/4 | P1 | Zstandard、LZ4、Brotli 与压缩归档组合 |
@@ -62,10 +62,12 @@ Windows x64 已开放选装。见[参数、来源、实测及回退](compat/syst
 <a id="batch-4"></a>
 ## 第四批 · 文本、编码和文件识别
 
-- [ ] **S237　column。** 对照表格对齐、指定分隔符、空列、中文、组合字符、制表符、ANSI 与窄终端。以屏幕列和重定向字节分别验收。
-- [ ] **S238　xxd。** 正向显示和反向写入分别验证。覆盖偏移、分组、纯十六进制、空文件、坏输入及已有目标。hexyl 只作显示对照。
-- [ ] **S239　iconv。** 对照 encoding_rs 与系统转换接口。列明编码名称、别名、BOM、跨块截断、错误位置和无法表示的字符。用 UTF-8、UTF-16LE/BE、GBK 与二进制负例检查，默认不静默丢字。
-- [ ] **S240　file。** 对照 infer、文件头规则与外部 file。验证误导扩展名、空文件、文本编码、常用图片、PE、压缩格式和标准输入。类型未知时保守返回，单独核对识别数据库来源与更新成本。
+四个独立选装项已在 Windows 验收。[52 组新增对照、性能、许可与范围](compat/text-v2.8.md)另列。Linux 只做交叉检查。
+
+- [x] **S237　column。** 对照表格对齐、指定分隔符、空列、中文、组合字符、制表符、ANSI 与窄终端。以屏幕列和重定向字节分别验收。
+- [x] **S238　xxd。** 正向显示和反向写入分别验证。覆盖偏移、分组、纯十六进制、空文件、坏输入及已有目标。hexyl 只作显示对照。
+- [x] **S239　iconv。** 对照 encoding_rs 与系统转换接口。列明编码名称、别名、BOM、跨块截断、错误位置和无法表示的字符。用 UTF-8、UTF-16LE/BE、GBK 与二进制负例检查，默认不静默丢字。
+- [x] **S240　file。** 对照 infer、文件头规则与外部 file。验证误导扩展名、空文件、文本编码、常用图片、PE、压缩格式和标准输入。类型未知时保守返回，单独核对识别数据库来源与更新成本。
 
 <a id="batch-5"></a>
 ## 第五批 · 流式压缩和解压
@@ -123,5 +125,6 @@ Windows x64 已开放选装。见[参数、来源、实测及回退](compat/syst
 | 一 · S225–S228 | 71 默认、79 全选、单选、仅 Shell | [来源检查](../packaging/components.py)与安装目录 SOURCES.txt | [隔离安装](../tests/windows/setup.ps1)、旧版便携升级、16 个反例 | 升级保留选择，降级先导出再卸载。未测强制断电 |
 | 二 · S229–S232 | 编码、CRC、两项摘要、数值、制表、切分、文件长度 | [工具仓选型](https://github.com/matrixheaven/fsh-tools/tree/b49e49e25e0e247cce8b64b2c9c38e7a3037ce20/integrations) | 100 组 GNU 对照、362 个编码用例、六种脚本执行组合。三份新增程序共 1,690,112 字节 | 新增均默认关闭，重跑安装器即可取消 |
 | 三 · S233–S236 | Windows ps、df、free、上游 less 710 | [工具仓清单](https://github.com/matrixheaven/fsh-tools/blob/46e7f62d80abc755066dbe288d7d206163b536e2/sources.json)与安装目录 SOURCES.txt | [读数和终端回归](../tests/windows/system28.py)、378 个编码用例、83 项安装与卸载。新增程序共 820,736 字节 | 默认关闭，可按命令取消。真实 NTFS 配额待验 |
+| 四 · S237–S240 | column、xxd、iconv、file | [锁定来源](https://github.com/matrixheaven/fsh-tools/blob/306722313d948a34704bf7f1d3c9e1dd208d310d/sources.json)与随包许可 | [Windows 验收](compat/text-v2.8.md)，394 个编码用例，87 项安装与卸载。四项共 1,297,920 字节 | 默认关闭。xxd 严格还原，iconv 四种编码，file 不带 magic 数据库 |
 
 每次完成一批，同步更新上表、页首计数、任务复选框和工具仓对应目录。某项只有部分平台或参数通过时，在任务旁写明边界和下一次验证方式。

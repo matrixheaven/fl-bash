@@ -1151,5 +1151,9 @@
   {"schema": 1, "command": "ps", "options": ["-A", "-e", "-f", "-p", "--pid", "--ppid", "-o", "--format", "--no-headers", "-h", "--help"], "files": "never"},
   {"schema": 1, "command": "df", "options": ["-b", "-k", "-m", "-g", "-h", "--human-readable", "--help"], "files": "paths"},
   {"schema": 1, "command": "free", "options": ["-b", "-k", "-m", "-g", "-h", "--human", "-s", "--seconds", "-c", "--count", "--help"], "files": "never"},
-  {"schema": 1, "command": "less", "options": ["-F", "-i", "-N", "-R", "-S", "-X", "--help", "--version"], "files": "paths"}
+  {"schema": 1, "command": "less", "options": ["-F", "-i", "-N", "-R", "-S", "-X", "--help", "--version"], "files": "paths"},
+  {"schema": 1, "command": "column", "options": ["-t", "-s", "-o", "-c", "--table", "--separator", "--output-separator", "--output-width", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "xxd", "options": ["-r", "-p", "-u", "-c", "-g", "-s", "-l", "-o", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "iconv", "options": ["-f", "-t", "-l", "--from-code", "--to-code", "--list", "-h", "--help"], "files": "paths"},
+  {"schema": 1, "command": "file", "options": ["-b", "-i", "--brief", "--mime", "--mime-type", "--mime-encoding", "-h", "--help"], "files": "paths"}
 ]
