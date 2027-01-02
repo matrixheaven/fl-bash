@@ -111,7 +111,7 @@ def cases(exe, tools, root, env, language, all_tools):
             names = set(listing.read_text("ascii").split())
         assert names == installed, names ^ installed
         for name in sorted(names):
-            if name in {"rg","fd","bat"}:
+            if name in {"rg","fd","bat","rsync"}:
                 page = subprocess.check_output([tools / (name+".exe"), "--version"], env=env).decode()
                 assert page.startswith(("ripgrep " if name=="rg" else name+" "))
                 checks.append((shell + [name+" --version"], 0, page))

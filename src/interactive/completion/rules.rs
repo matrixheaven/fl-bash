@@ -360,7 +360,7 @@ pub(super) fn decide(
     // These commands had upstream rules before they became optional tools.
     // Keep static previews and external PATH providers on the full catalog.
     let upstream = matches!(d.command.as_str(), "tar" | "7z");
-    let built = if (policy.selected_tool == Some(false) && !upstream && !matches!(d.command.as_str(), "rg" | "fd" | "bat")) || fixtures
+    let built = if (policy.selected_tool == Some(false) && !upstream && !matches!(d.command.as_str(), "rg" | "fd" | "bat" | "rsync")) || fixtures
         .iter()
         .any(|r| r.source == "builtin" && name(&r.command) == d.command)
     {

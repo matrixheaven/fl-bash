@@ -4,6 +4,10 @@ Changes to fsh and its companion tools.
 
 ## [Unreleased]
 
+### 2.8.0 选装更新 · 2027-01-02
+
+Windows 新增独立 rsync 选项，原有 71 项默认值不变，全选共 111 项。采用 oc-rsync 0.6.4 并修复默认本地同步被强制中断时暴露未写完目标的问题。勾选该项同时安装 GPL 对应源码。远端、守护进程和 ACL 仍待验证。
+
 ### 2.8.0 本地安装构建 · 2027-01-02
 
 fsh 与 fsh-tools 同步升级。安装器默认选择 71 项，全选 110 项。新增工具覆盖系统信息、文本与编码、压缩归档、补丁和独立的 rg、fd、bat。已有安装请显式选择全部工具以增加选装项。rsync 仍由用户 PATH 提供。参见[安装说明](docs/SETUP.md)与[候选版验收记录](docs/compat/final-v2.8.md)。

@@ -70,7 +70,9 @@ def generate(output):
                 version = lock[name]["version"]
             if name == "less":
                 provider, version = "Mark Nudelman (local build)", "710"
-            probe = "--version" if name in lock or name == "less" else "--help"
+            if name == "rsync":
+                provider, version = "oc-rsync (fsh Windows patch)", "0.6.4"
+            probe = "--version" if name in lock or name in {"less", "rsync"} else "--help"
             if probe == "--version":
                 assert version.lstrip("v").encode() in sp.check_output([path, probe])
             rows.append(
@@ -91,7 +93,7 @@ def generate(output):
                 ]
             )
     assert [r[0] for r in rows] == (TREE / "commands.txt").read_text("ascii").split()
-    assert len(rows) == len(rules) == 110
+    assert len(rows) == len(rules) == 111
     assert sha(TOOLS / "target/test-install/fsh.exe") == core
     with output.open("w", encoding="utf8", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
@@ -100,12 +102,11 @@ def generate(output):
         )
         writer.writerows(rows)
         writer.writerow(["edit", "system", "Microsoft", "1.2.1"] + [""] * 9)
-        writer.writerow(["rsync", "external-deferred", "oc-rsync", "0.6.4"] + [""] * 9)
     print(
         len(rows),
         "verified payload mappings,",
         len(groups),
-        "images, plus two external decisions",
+        "images, plus system edit",
     )
 
 

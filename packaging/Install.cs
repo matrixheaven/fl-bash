@@ -54,6 +54,8 @@ class Install {
         string[] known = payload.Keys.ToArray();
         string[] core = { "fsh.exe", "uninstall.exe", "LICENSE", "NOTICE", "THIRD_PARTY_LICENSE_TEXTS.txt", "SOURCES.txt", "commands.txt" };
         var allowed = new HashSet<string>(core.Concat(known.Concat(payload.Values).Select(n => @"bin\" + n + ".exe")));
+        const string SyncSource = "rsync-source.tar.xz";
+        allowed.Add(SyncSource);
         var old = new Dictionary<string,string>();
         CheckDirectory(root);
         CheckDirectory(bin);
@@ -95,6 +97,7 @@ class Install {
         var next = new List<string>();
         if (!remove) {
             next.AddRange(core);
+            if (selected.Contains("rsync")) next.Add(SyncSource);
             next.AddRange(images.Except(selected).Select(n => @"bin\" + n + ".exe"));
             next.AddRange(selected.Select(n => @"bin\" + n + ".exe"));
         }
@@ -120,6 +123,12 @@ class Install {
             if (!remove) {
                 foreach (string name in core)
                     if (name != "commands.txt") File.Copy(Path.Combine(source,name), Path.Combine(stage,name));
+                if (selected.Contains("rsync")) {
+                    string companion = Path.Combine(stage,SyncSource);
+                    File.Copy(Path.Combine(source,SyncSource),companion);
+                    if (Hash(companion).Replace("-","").ToLowerInvariant() != File.ReadAllText(Path.Combine(source,"rsync-source.sha256")).Trim())
+                        throw new IOException("Unexpected rsync source digest");
+                }
                 File.WriteAllLines(Path.Combine(stage,"commands.txt"),selected);
                 if (selected.Length > 0) {
                     foreach (string image in images) {

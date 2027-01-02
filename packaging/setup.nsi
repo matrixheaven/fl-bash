@@ -1,6 +1,6 @@
 Unicode true
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+SetCompressor lzma
 ; NSIS sums temporary extraction sizes. Show the unique tool bytes instead.
 SpaceTexts none
 !include MUI2.nsh
@@ -15,7 +15,7 @@ VIAddVersionKey "ProductName" "fsh"
 VIAddVersionKey "ProductVersion" "${FSH_VERSION}"
 VIAddVersionKey "FileVersion" "${FSH_VERSION}"
 VIAddVersionKey "FileDescription" "fsh setup and uninstall"
-VIAddVersionKey "LegalCopyright" "MIT license. See LICENSE."
+VIAddVersionKey "LegalCopyright" "See LICENSE and SOURCES.txt for component licenses."
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\fsh"
 !ifndef SANDBOX
@@ -66,6 +66,8 @@ LangString group_rg ${LANG_ENGLISH} "Search text (ripgrep 16.0.0)"
 LangString group_rg ${LANG_SIMPCHINESE} "搜索文本（ripgrep 16.0.0）"
 LangString group_fd ${LANG_ENGLISH} "Find files (fd 10.5.2)"
 LangString group_fd ${LANG_SIMPCHINESE} "查找文件（fd 10.5.2）"
+LangString group_rsync ${LANG_ENGLISH} "File sync (rsync, GPL, includes source)"
+LangString group_rsync ${LANG_SIMPCHINESE} "文件同步（rsync，GPL，含对应源码）"
 LangString group_bat ${LANG_ENGLISH} "Highlight files (bat 0.27.0)"
 LangString group_bat ${LANG_SIMPCHINESE} "语法高亮阅读（bat 0.27.0）"
 LangString group_brotli ${LANG_ENGLISH} "Brotli streams"

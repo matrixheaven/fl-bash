@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -151,6 +152,22 @@ def generate(tools, stage, version):
             raise ValueError("rebuild changed payload " + image)
         digest = sha(file)
         size = file.stat().st_size
+        if image == "rsync":
+            archive = tools / "target/rsync-source.tar.xz"
+            source_sha = sha(archive)
+            if seal[archive.name] != source_sha:
+                raise ValueError("rsync source digest mismatch")
+            shutil.copyfile(archive, stage / archive.name)
+            (stage / "rsync-source.sha256").write_text(source_sha, encoding="ascii")
+            extract.extend(["SetCompress off", "File rsync-source.tar.xz", "SetCompress auto", "File rsync-source.sha256"])
+            credits.extend([
+                "rsync | oc-rsync 0.6.4 | Ofer Chen and contributors | GPL-3.0-or-later",
+                "https://github.com/oferchen/rsync/tree/94226093b02650dde1e6f264dbfdf9f00716a078",
+                "Modified by fsh contributors 2027-01-02: Windows local file staging, miniz_oxide, PE resource.",
+                "See rsync-source.tar.xz for patched source, build instructions, GPL and dependency notices.",
+                "rsync-source.tar.xz SHA-256 " + source_sha,
+            ])
+            size += archive.stat().st_size
         label = image.replace("-", "_")
         sections.append(f'SectionGroup "$(group_{label})   {size:,} B"')
         sizes.append("StrCpy $1 0")
@@ -162,7 +179,7 @@ def generate(tools, stage, version):
                         name,
                         file.name,
                         g["kind"],
-                        str(size),
+                        str(file.stat().st_size),
                         digest,
                         g["source"],
                         ", ".join(g["dependencies"]),

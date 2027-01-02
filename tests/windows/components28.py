@@ -138,7 +138,7 @@ def exercise(tmp):
             [EXE, "--completions", "query", "--live", "--json", "--line", line],
             env=environment, cwd=tmp))["candidates"]
 
-    for name, option in [("rg", "--hidden"), ("fd", "--hidden"), ("bat", "--paging"), ("patch", "--dry-run")]:
+    for name, option in [("rg", "--hidden"), ("fd", "--hidden"), ("bat", "--paging"), ("patch", "--dry-run"), ("rsync", "--dry-run")]:
         assert option in live(name + " --", env), name
         shutil.copyfile(BIN / "truncate.exe", other / (name + ".exe"))
         report = sp.check_output([EXE, "--doctor", "--find", name], env=first, cwd=tmp)
@@ -255,7 +255,11 @@ tar -cf - '中文 file' | brotli -c | brotli -dc | tar -xf - -C untbr
             proc = sp.run(
                 [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, stderr=sp.PIPE, timeout=5
             )
-            assert proc.returncode == (0 if n in {"less","rg","fd","bat"} else 141), (n, proc.returncode)
+            if n == "rsync":
+                # oc-rsync reports a closed output pipe as an ordinary I/O error.
+                assert proc.returncode == 1 and not proc.stderr, proc
+            else:
+                assert proc.returncode == (0 if n in {"less","rg","fd","bat"} else 141), (n, proc.returncode)
             if n in {"xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat","zstd","unzstd","zstdcat","lz4","brotli"}:
                 assert proc.stderr, n
     with Console.open([str(BIN / "csplit.exe"), "-", "/missing/"], tmp, env) as tty:

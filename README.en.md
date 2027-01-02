@@ -5,7 +5,7 @@
 
 [简体中文](./README.md) | **English**
 
-A Windows-first Bash-compatible shell in Rust for interactive sessions, scripts, CLI use and one-shot standby requests. The shell runs as a single file. Choose any of 71 external tools or put your own awk or jq first on PATH.
+A Windows-first Bash-compatible shell in Rust for interactive sessions, scripts, CLI use and one-shot standby requests. The shell runs as a single file. Choose among 111 external commands on Windows (71 selected by default), including optional [rsync](docs/SETUP.md), or put your own awk or jq first on PATH.
 
 | What you need | Version and documentation |
 |---|---|

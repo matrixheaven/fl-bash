@@ -30,6 +30,7 @@ fn hint(name: &str) -> &'static str {
         "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate"|"column"|"xxd"|"iconv"|"file"|"xz"|"unxz"|"xzcat"|"lzma"|"unlzma"|"lzcat"|"bzip2"|"bunzip2"|"bzcat"|"zcat"|"zstd"|"unzstd"|"zstdcat"|"lz4"|"brotli"|"patch"|"rg"|"fd"|"bat"|"tar"|"zip"|"unzip"|"7z" => tr(
             "重新运行 setup.exe 勾选此命令，或将自己的程序目录加入 PATH。",
             "Select this command in setup.exe or add your own program directory to PATH."),
+        "rsync" if cfg!(windows) => tr("在 setup.exe 勾选 rsync，或使用 PATH 中的现有安装。","Select rsync in setup.exe or use an existing installation on PATH."),
         "ps"|"df"|"free"|"less" if cfg!(windows) => tr(
             "在 setup.exe 勾选系统工具或 less，或将自己的程序目录加入 PATH。",
             "Select system tools or less in setup.exe, or add your program directory to PATH."),

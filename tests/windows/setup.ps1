@@ -59,6 +59,7 @@ try {
     }
     Invoke-Setup
     Measure-Selection 'default'
+    Assert-Result (!(Test-Path "$dir/rsync-source.tar.xz")) 'default installed rsync source'
     Write-Output "Setup SHA256 $((Get-FileHash "$stage\setup.exe").Hash)"
     foreach ($file in 'NOTICE','THIRD_PARTY_LICENSE_TEXTS.txt') {
         Assert-Result ((Get-FileHash "$dir\$file").Hash -eq (Get-FileHash "$repo\$file").Hash) "incorrect installed $file"
@@ -118,7 +119,7 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Measure-Selection 'all'
     foreach ($tool in $delivered) {
         $help = & "$dir\bin\$tool.exe" --help
-        if ($tool -in 'rg','fd','bat') {
+        if ($tool -in 'rg','fd','bat','rsync') {
             Assert-Result ($help.Count -gt 10) "upstream help $tool"
             Assert-Result (Select-String -SimpleMatch "$tool | " -Path "$dir\SOURCES.txt" -Quiet) "upstream $tool"
         } elseif ($tool -eq 'less') {
@@ -138,7 +139,12 @@ timeout 3 awk 'BEGIN{print "timeout"}'
         & "$dir\bin\$codec.exe" -kc $probe > "$probe.$suffix"
     }
     Assert-Result (Select-String -SimpleMatch 'PCRE2 10.45' "$dir\SOURCES.txt" -Quiet) 'PCRE2 notice'
+    Assert-Result ((Get-FileHash "$dir/rsync-source.tar.xz").Hash -eq (Get-Content "$stage/rsync-source.sha256")) 'source mismatch'
+    Invoke-Setup '/TOOLS=rsync'
+    Assert-Result ((Test-Path "$dir/rsync-source.tar.xz") -and (Get-ChildItem "$dir/bin" -File).Count -eq 1) 'rsync only'
+    python -B -X utf8 "$repo/tests/windows/sync28.py" "$dir/bin/rsync.exe"
     Invoke-Setup '/TOOLS=rg,fd,bat,patch'
+    Assert-Result (!(Test-Path "$dir/rsync-source.tar.xz") -and !(Test-Path "$dir/bin/rsync.exe")) 'rsync not removed'
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'bat,fd,patch,rg') 'standalone selection'
     foreach ($name in 'rg','fd','bat','patch') {
         Assert-Result ((Get-FileHash "$dir\bin\$name.exe").Hash -eq (Get-FileHash "$stage\$name.exe").Hash) "payload mismatch $name"
