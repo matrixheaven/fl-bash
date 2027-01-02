@@ -1,4 +1,4 @@
-"""Offline selected-tool, source, PATH and shell entry regressions (S225–S248)."""
+"""Offline selected-tool, source, PATH and shell entry regressions (S225–S252)."""
 
 import hashlib
 import time
@@ -150,6 +150,13 @@ zip data.zip '中文 file'
 unzip data.zip -d unzip
 7z a data.7z '中文 file'
 7z x data.7z -oun7z
+zstd -c '中文 file' | unzstd -c > zstd.out
+zstd -c '中文 file' | zstdcat > zcat.out
+lz4 -c '中文 file' | lz4 -dc > lz4.out
+brotli -c '中文 file' | brotli -dc > brotli.out
+tar --zstd -cf - '中文 file' | tar -xf - -C untzst
+tar -cf - '中文 file' | lz4 -c | lz4 -dc | tar -xf - -C untlz4
+tar -cf - '中文 file' | brotli -c | brotli -dc | tar -xf - -C untbr
 """
     entry = tmp / "entry.sh"
     entry.write_text(code, encoding="utf8")
@@ -196,7 +203,7 @@ unzip data.zip -d unzip
             assert (d / "decoded").read_bytes() == b"a\0b"
             assert (d / "utf8").read_bytes() == "中文".encode()
             assert (d / "mime").read_bytes() == b"text/plain\n"
-            for result in ("unxz.out", "unlzma.out", "bunzip.out", "gunzip.out", "untar/中文 file", "unzip/中文 file", "un7z/中文 file"):
+            for result in ("unxz.out", "unlzma.out", "bunzip.out", "gunzip.out", "untar/中文 file", "unzip/中文 file", "un7z/中文 file", "untzst/中文 file", "untlz4/中文 file", "untbr/中文 file", "zstd.out", "zcat.out", "lz4.out", "brotli.out"):
                 assert (d / result).read_bytes() == b"a\0b", (mode, sub, result)
             current = (
                 p.stdout.removeprefix(b"FSHR"),
@@ -215,7 +222,7 @@ unzip data.zip -d unzip
                 [BIN / (n + ".exe"), "--help"], cwd=tmp, env=env, stdout=sink, stderr=sp.PIPE, timeout=5
             )
             assert proc.returncode == (0 if n == "less" else 141), (n, proc.returncode)
-            if n in {"xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat"}:
+            if n in {"xz","unxz","xzcat","lzma","unlzma","lzcat","bzip2","bunzip2","bzcat","zcat","zstd","unzstd","zstdcat","lz4","brotli"}:
                 assert proc.stderr, n
     with Console.open([str(BIN / "csplit.exe"), "-", "/missing/"], tmp, env) as tty:
         deadline = time.monotonic() + 5

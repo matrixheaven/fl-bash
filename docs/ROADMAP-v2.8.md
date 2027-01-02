@@ -2,11 +2,11 @@
 
 [路线图索引](ROADMAP.md) · [上版进度](ROADMAP-v2.7.md) · [工具目录](https://github.com/matrixheaven/fsh-tools/tree/main/tools) · [库与上游](https://github.com/matrixheaven/fsh-tools/tree/main/integrations) · [Windows 性能基线](compat/tools-windows-v2.7.md)
 
-**前六批已完成。** Windows 可装 101 个入口，默认 71 个，新增 30 个按需勾选。见[组件与小工具](compat/components-v2.8.md)、[系统工具与分页](compat/system-v2.8.md)、[文本工具](compat/text-v2.8.md)、[流式压缩](compat/compression-v2.8.md)及[归档](compat/archive-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
+**前七批已完成。** Windows 可装 106 个入口，默认 71 个，新增 35 个按需勾选。见[组件与小工具](compat/components-v2.8.md)、[系统工具与分页](compat/system-v2.8.md)、[文本工具](compat/text-v2.8.md)、[流式压缩](compat/compression-v2.8.md)、[归档](compat/archive-v2.8.md)及[更多压缩格式与组合工作流](compat/modern-compression-v2.8.md)。新增 41 个命令目录，其中 32 个主入口、9 个便捷别名。另有 6 个库评估目录。即使全部通过，112 也只表示可选择的入口总数，实际安装数量由用户决定。
 
 目标是让用户只装需要的工具，能看见每项增加多少空间、代码来自哪里、当前会运行哪一个程序。例如只选 `tar` 就能解开 `.tar.xz`，不必同时安装编辑器、搜索工具或整个归档套件。始终通过 PATH 启动工具。保留仅 Shell 安装，不在 fsh 中加入工具包管理器。
 
-## 进度 · 24/40
+## 进度 · 28/40
 
 | 批次 | 编号 | 进度 | 优先级 | 可以验收的结果 |
 |---|---|---:|---|---|
@@ -16,7 +16,7 @@
 | [四](#batch-4) | S237–S240 | 4/4 | P1 | `column xxd iconv file` 处理中文与二进制数据 |
 | [五](#batch-5) | S241–S244 | 4/4 | P0 | XZ、LZMA、bzip2、gzip 的流式转换和解压别名 |
 | [六](#batch-6) | S245–S248 | 4/4 | P0 | tar、ZIP、7z 可跨工具互读，解包限于目标目录 |
-| [七](#batch-7) | S249–S252 | 0/4 | P1 | Zstandard、LZ4、Brotli 与压缩归档组合 |
+| [七](#batch-7) | S249–S252 | 4/4 | P1 | Zstandard、LZ4、Brotli 与压缩归档组合 |
 | [八](#batch-8) | S253–S256 | 0/4 | P1 | `patch` 和 `rsync` 先预演再写入，可核对失败结果 |
 | [九](#batch-9) | S257–S260 | 0/4 | P1 | Microsoft Edit、ripgrep、fd、bat 按原名选用 |
 | [十](#batch-10) | S261–S264 | 0/4 | P0 | 兼容、性能、离线安装、迁移和发布判定 |
@@ -92,10 +92,10 @@ Windows 已验证 10 个选装入口和 7 种只装别名的组合。见[兼容�
 <a id="batch-7"></a>
 ## 第七批 · 更多压缩格式与组合工作流
 
-- [ ] **S249　zstd、unzstd、zstdcat。** 评估 zstd-rs 和实际链接的原生库。核对字典、窗口、线程上限、帧校验及多帧拼接。覆盖外部字典缺失、空输入和只装别名。
-- [ ] **S250　lz4。** 评估 lz4_flex，明确标准帧与原始块的区别。验证大文件流式读写、校验、截断、官方命令双向互读以及峰值内存。
-- [ ] **S251　brotli。** 评估 rust-brotli 的组合许可和实现成本。用静态网页、中文 JSON、重复文本和不可压缩样本核对 `.br`、等级、窗口、损坏输入及内存。
-- [ ] **S252　交叉读取与按需依赖。** 验证 `.tar.zst`，再逐项登记 tar 与其他格式的可组合范围。对每种格式分别用上游创建、本工具解开及反向流程核对目录快照。比较仅 Shell、仅 tar、仅解码入口和全选时的实际体积。禁止依赖偶然存在的 Git Bash 或测试机 DLL。
+- [x] **S249　zstd、unzstd、zstdcat。** 评估 zstd-rs 和实际链接的原生库。核对字典、窗口、线程上限、帧校验及多帧拼接。覆盖外部字典缺失、空输入和只装别名。 单线程，字典至多 8 MiB，解码窗口最大 128 MiB。两个别名分别通过单装。
+- [x] **S250　lz4。** 评估 lz4_flex，明确标准帧与原始块的区别。验证大文件流式读写、校验、截断、官方命令双向互读以及峰值内存。 仅标准帧。32 MiB 管道互读通过，本地解码较慢。
+- [x] **S251　brotli。** 评估 rust-brotli 的组合许可和实现成本。用静态网页、中文 JSON、重复文本和不可压缩样本核对 `.br`、等级、窗口、损坏输入及内存。 只接受单流，格式本身没有校验和。
+- [x] **S252　交叉读取与按需依赖。** 验证 `.tar.zst`，再逐项登记 tar 与其他格式的可组合范围。对每种格式分别用上游创建、本工具解开及反向流程核对目录快照。比较仅 Shell、仅 tar、仅解码入口和全选时的实际体积。禁止依赖偶然存在的 Git Bash 或测试机 DLL。 七种格式双向快照通过。详见[体积、限制和复跑命令](compat/modern-compression-v2.8.md)。
 
 <a id="batch-8"></a>
 ## 第八批 · 补丁与同步
@@ -132,5 +132,6 @@ Windows 已验证 10 个选装入口和 7 种只装别名的组合。见[兼容�
 | 四 · S237–S240 | column、xxd、iconv、file | [锁定来源](https://github.com/matrixheaven/fsh-tools/blob/306722313d948a34704bf7f1d3c9e1dd208d310d/sources.json)与随包许可 | [Windows 验收](compat/text-v2.8.md)，394 个编码用例，87 项安装与卸载。四项共 1,297,920 字节 | 默认关闭。xxd 严格还原，iconv 四种编码，file 不带 magic 数据库 |
 | 五 · S241–S244 | XZ、LZMA、bzip2、zcat 共十项 | [工具来源](https://github.com/matrixheaven/fsh-tools/blob/b5e17d17bedaf67137c7e48cfcf136c37ecf5302/sources.json)与随包许可 | [165 次压缩检查及 Windows 验收](compat/compression-v2.8.md)，434 个编码用例，97 项安装与卸载。三份程序共 1,092,096 字节 | 默认关闭。两个共享组和一个独立程序，取消组内最后一项移除对应程序 |
 | 六 · S245–S248 | tar、zip、unzip、7z | [库版本与来源](https://github.com/matrixheaven/fsh-tools/blob/d8c1c1a0aa3757b590a69a4a8e5981688835bba9/sources.json)及随包许可 | [63 次归档检查与 Windows 互读](compat/archive-v2.8.md)，450 个编码用例，101 项安装与卸载 | 共享 965,120 字节，四项默认关闭。已装系统 tar 优先级由 PATH 决定 |
+| 七 · S249–S252 | zstd、unzstd、zstdcat、lz4、brotli、tar --zstd | [库版本与来源](https://github.com/matrixheaven/fsh-tools/blob/f77b7ab83f6f31c1cfcde0593281aa42257da0d2/sources.json)与随包许可 | [双向互读与安装成本](compat/modern-compression-v2.8.md)，470 个编码用例，106 项安装与卸载 | 五项默认关闭。tar 独立读写 .tar.zst，LZ4 与 Brotli 通过管道组合 |
 
 每次完成一批，同步更新上表、页首计数、任务复选框和工具仓对应目录。某项只有部分平台或参数通过时，在任务旁写明边界和下一次验证方式。

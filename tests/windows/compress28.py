@@ -1,4 +1,4 @@
-"""S241-244. Exercise actual Windows cancellation, dangling reparse points and pipes."""
+"""S241-244 and S249-252. Exercise actual Windows cancellation, dangling reparse points and pipes."""
 
 import _winapi
 import statistics
@@ -28,6 +28,9 @@ def exercise(d):
         ("lzma", ".lzma", "lzcat"),
         ("bzip2", ".bz2", "bzcat"),
         ("gzip", ".gz", "zcat"),
+        ("zstd", ".zst", "zstdcat"),
+        ("lz4", ".lz4", "lz4"),
+        ("brotli", ".br", "brotli"),
     ]:
         exe = str(BIN / (n + ".exe"))
         dst = d / (src.name + suffix)
@@ -63,14 +66,16 @@ def exercise(d):
             and not list(d.glob(".fsh-*"))
         ), (n, list(d.iterdir()), src.stat().st_size, dst.stat().st_size)
         dst.unlink()
-        sp.run([exe, "-1k", str(src)], env=ENV, check=True, timeout=90)
+        encode = "-k" if n == "lz4" else "-1k"
+        flags = ["-dc"] if cat == n else []
+        sp.run([exe, encode, str(src)], env=ENV, check=True, timeout=90)
         with sp.Popen(
-            [BIN / (cat + ".exe"), dst], stdout=sp.PIPE, stderr=sp.PIPE, env=ENV
+            [BIN / (cat + ".exe"), *flags, dst], stdout=sp.PIPE, stderr=sp.PIPE, env=ENV
         ) as p:
             assert p.stdout.read(4096) == data[:4096]
             p.stdout.close()
             assert p.wait(timeout=10) == 141 and p.stderr.read(), (n, p.returncode)
-        assert sp.check_output([BIN / (cat + ".exe"), dst], env=ENV, timeout=30) == data
+        assert sp.check_output([BIN / (cat + ".exe"), *flags, dst], env=ENV, timeout=30) == data
         print(
             n,
             len(data),

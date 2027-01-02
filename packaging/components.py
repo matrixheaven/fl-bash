@@ -117,6 +117,9 @@ def generate(tools, stage, version):
         if not url or f"{crate} {locked} [" not in notices:
             raise ValueError(f"incorrect crate version or missing source: {crate}")
         terms = {
+            **dict.fromkeys(("zstd", "zstd-safe", "alloc-stdlib", "alloc-no-stdlib", "brotli-decompressor"), "BSD-3-Clause"),
+            "zstd-sys": "BSD-3-Clause AND BSD-2-Clause",
+            "brotli": "BSD-3-Clause AND MIT",
             "encoding_rs": "MIT AND BSD-3-Clause",
             "lzma-rust2": "Apache-2.0",
             "sevenz-rust2": "Apache-2.0",

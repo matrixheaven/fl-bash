@@ -369,7 +369,7 @@ pub(super) fn decide(
         builtin(&d.command).map(|mut rule| {
             if upstream && policy.selected_tool == Some(true) {
                 if d.command == "tar" {
-                    rule.options.retain(|k| k == "--help" || (!k.starts_with("--") && k != "-v"));
+                    rule.options.retain(|k| matches!(k.as_str(), "--help" | "--zstd") || (!k.starts_with("--") && k != "-v"));
                 } else {
                     rule.options.retain(|k| k != "-?");
                     rule.subcommands.retain(|k| matches!(k.as_str(), "a" | "l" | "t" | "x"));

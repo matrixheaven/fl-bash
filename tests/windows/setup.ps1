@@ -18,6 +18,19 @@ function Invoke-Uninstall {
     for ($n=0; $n -lt 50 -and (Test-Path "$dir\uninstall.exe"); $n++) { Start-Sleep -Milliseconds 100 }
     Assert-Result (!(Test-Path "$dir\uninstall.exe") -and !(Test-Path "$key\Apps")) 'uninstaller left behind'
 }
+# Sum actual file lengths once per hard-linked payload, including metadata.
+function Measure-Selection([string]$label) {
+    $sum = (Get-ChildItem -LiteralPath $dir -File | Measure-Object -Property Length -Sum).Sum
+    $seen = @{}
+    if (Test-Path "$dir\bin") {
+        foreach ($f in Get-ChildItem "$dir\bin" -File) {
+            $id = $f.LinkType
+            $key = if ($id -eq 'HardLink') { (Get-FileHash $f.FullName).Hash } else { $f.Name }
+            if (!$seen.ContainsKey($key)) { $seen[$key] = $true; $sum += $f.Length }
+        }
+    }
+    Write-Output "Installed $label bytes $sum"
+}
 function Read-TestPath {
     (Get-Item "$key\Environment").GetValue("Path", $null, 'DoNotExpandEnvironmentNames')
 }
@@ -100,6 +113,7 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Invoke-Setup '/TOOLS=all'
     $delivered = @(Get-Content "$stage\payloads.txt" | ForEach-Object { $_.Split('|')[0] })
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq (($delivered | Sort-Object) -join ',')) 'export all'
+    Measure-Selection 'all'
     foreach ($tool in $delivered) {
         $help = & "$dir\bin\$tool.exe" --help
         if ($tool -eq 'less') {
@@ -114,10 +128,19 @@ timeout 3 awk 'BEGIN{print "timeout"}'
         (Select-String -SimpleMatch 'MIT AND BSD-3-Clause' -Path "$dir\SOURCES.txt" -Quiet)) 'encoding_rs terms'
     $probe = Join-Path $stage '原文.bin'
     [IO.File]::WriteAllBytes($probe, [byte[]](0..255))
-    foreach ($pair in 'xz:xz','lzma:lzma','bzip2:bz2','gzip:gz') {
+    foreach ($pair in 'xz:xz','lzma:lzma','bzip2:bz2','gzip:gz','zstd:zst') {
         $codec, $suffix = $pair.Split(':')
         & "$dir\bin\$codec.exe" -kc $probe > "$probe.$suffix"
     }
+    Invoke-Setup '/TOOLS=tar'
+    Measure-Selection 'tar'
+    Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'tar' -and !(Test-Path "$dir\bin\zstd.exe")) 'tar only'
+    try {
+        $env:PATH = ''
+        & "$dir\bin\tar.exe" -cf "$probe.tar.zst" -C $stage '原文.bin'
+        & "$dir\bin\tar.exe" -xf "$probe.tar.zst" -C "$stage\extract"
+        Assert-Result ((Get-FileHash "$stage\extract\原文.bin").Hash -eq (Get-FileHash $probe).Hash) 'tar.zst without zstd CLI'
+    } finally { $env:PATH = $oldPath }
     Invoke-Setup '/TOOLS=column,file,iconv,xxd'
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 4 -and
         (& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'column,file,iconv,xxd') 'text selection'
@@ -129,7 +152,7 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq 'unzip' -and !(Test-Path "$dir\bin\zip.exe")) 'unzip only'
     & "$dir\bin\unzip.exe" "$probe.zip" -d "$probe.extracted"
     Assert-Result ($LASTEXITCODE -eq 0 -and (Get-FileHash "$probe.extracted\$(Split-Path $probe -Leaf)").Hash -eq (Get-FileHash $probe).Hash) 'unzip content'
-    foreach ($alias in 'unxz','xzcat','unlzma','lzcat','bunzip2','bzcat','zcat') {
+    foreach ($alias in 'unxz','xzcat','unlzma','lzcat','bunzip2','bzcat','zcat','unzstd','zstdcat') {
         Invoke-Setup "/TOOLS=$alias"
         Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -ceq $alias) "alias-only $alias"
         Assert-Result ((& "$dir\bin\$alias.exe" --help)[0] -like "Usage: $alias*") "launch $alias"
@@ -141,7 +164,10 @@ timeout 3 awk 'BEGIN{print "timeout"}'
             'bunzip2' {'bz2'}
             'bzcat' {'bz2'}
             'zcat' {'gz'}
+            'unzstd' {'zst'}
+            'zstdcat' {'zst'}
         }
+        if ($suffix -eq "zst") { Measure-Selection $alias }
         $flags = @(if ($alias.StartsWith('un') -or $alias -eq 'bunzip2') { '-c' })
         & "$dir\bin\$alias.exe" @flags "$probe.$suffix" > "$probe.out"
         Assert-Result ((Get-FileHash "$probe.out").Hash -eq (Get-FileHash $probe).Hash) "decode $alias"
@@ -165,6 +191,7 @@ timeout 3 awk 'BEGIN{print "timeout"}'
     Invoke-Setup '/TOOLS=awk,awk' 1
     Invoke-Setup '/TOOLS=none'
     Assert-Result ((& "$repo\packaging\Get-Selection.ps1" $dir) -eq 'none') 'export core only'
+    Measure-Selection 'shell'
     Invoke-Setup "/TOOLS=$choice"
     Assert-Result ((Get-ChildItem "$dir\bin" -File).Count -eq 3) 'import selection'
     Set-Content "$dir\bin\jq.exe" 'foreign'

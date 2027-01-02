@@ -27,7 +27,7 @@ fn known() -> Vec<PathBuf> {
 
 fn hint(name: &str) -> &'static str {
     match name {
-        "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate"|"column"|"xxd"|"iconv"|"file"|"xz"|"unxz"|"xzcat"|"lzma"|"unlzma"|"lzcat"|"bzip2"|"bunzip2"|"bzcat"|"zcat"|"tar"|"zip"|"unzip"|"7z" => tr(
+        "base32"|"cksum"|"sha1sum"|"sha512sum"|"numfmt"|"unexpand"|"csplit"|"truncate"|"column"|"xxd"|"iconv"|"file"|"xz"|"unxz"|"xzcat"|"lzma"|"unlzma"|"lzcat"|"bzip2"|"bunzip2"|"bzcat"|"zcat"|"zstd"|"unzstd"|"zstdcat"|"lz4"|"brotli"|"tar"|"zip"|"unzip"|"7z" => tr(
             "重新运行 setup.exe 勾选此命令，或将自己的程序目录加入 PATH。",
             "Select this command in setup.exe or add your own program directory to PATH."),
         "ps"|"df"|"free"|"less" if cfg!(windows) => tr(
